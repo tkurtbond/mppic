@@ -1,0 +1,14 @@
+Vertices where gpic has none: ".v" and ".mid" of a position label
+(gpic crashes) and of a polygon outside its vertices (gpic reads
+past them), and of an object that is not a polygon. mppic gives
+the position, the polygon's start and the object's start.
+mppic differs from gpic here: see docs/dialect-notes.md.
+% mppic: picture 1 (place-vertices.pic:6): .PS
+% A: 1,2
+% print A.v 1 "; " A.mid 3
+% P: polygon right 1 then up 1 then left 1
+% print P.v 0 "; " P.v 5 "; " P.mid 0 "; " P.mid 5
+% print P.v 2 "; " P.v 4 "; " P.mid 4
+% box at (5,5)
+% print last box.v 2 "; " last box.mid 1
+% mppic: end of picture 1 (place-vertices.pic:14): .PE

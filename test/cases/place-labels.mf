@@ -1,0 +1,44 @@
+% mppic: picture 1 (place-labels.pic:1): .PS
+% A: box wid 1 ht 2
+% B: A
+% C: A.n
+% print B.ht " " C.ht " " C
+% D: E: box at 1,1; print D " " E
+% F: up; print F
+% G: 1,2; G: print G
+% G: A.ht, 1; print G
+% H: box; I: last box + (1,0); print I.ht " " I
+% J: 1st box; print J.wid
+% K: {move; box}; print K
+% L: {x=1; {line}; box}; print L
+% M: {print 1; box}; print M
+% [N: circle]
+% mppic: end of picture 1 (place-labels.pic:16): .PE
+% mppic: picture 2 (place-labels.pic:17): .PS
+% print N
+% mppic: end of picture 2 (place-labels.pic:19): .PE
+% mppic: picture 3 (place-labels.pic:20): .PS
+% O: circle; [print O]
+% mppic: end of picture 3 (place-labels.pic:22): .PE
+% mppic: picture 4 (place-labels.pic:23): .PS
+% A: 1,2; print A.ne " " A.start " " A.c " " A.ht " " A.x
+% mppic: end of picture 4 (place-labels.pic:25): .PE
+% mppic: picture 5 (place-labels.pic:26): .PS
+% print A " " A.wid " " A.ht " " B " " C " " D " " K " " M
+% print 1st box
+% mppic: end of picture 5 (place-labels.pic:29): .PE
+% mppic: picture 6 (place-labels.pic:30): .PS
+% Q: box wid 2 ht 3 at 5,5
+% mppic: end of picture 6 (place-labels.pic:32): .PE
+% mppic: picture 7 (place-labels.pic:33): .PS
+% print Q " " Q.wid " " Q.ht " " Q.ne
+% mppic: end of picture 7 (place-labels.pic:35): .PE
+% mppic: picture 8 (place-labels.pic:36): .PS
+% print Z
+% mppic: end of picture 8 (place-labels.pic:38): .PE
+% mppic: picture 9 (place-labels.pic:39): .PS
+% A: (1,2)
+% mppic: end of picture 9 (place-labels.pic:41): .PE
+% mppic: picture 10 (place-labels.pic:42): .PS
+% A: {}
+% mppic: end of picture 10 (place-labels.pic:44): .PE

@@ -30,13 +30,20 @@ MODULE PicObjects;
    arrowht and arrowhead. An arrow is a line with "->" unless it is
    given heads of its own; a polygon has none.
 
-   What the parser cannot follow yet (a place not known, until Phase
-   5.2, or a block's, until 5.3) it records in the Spec as "inexact":
+   What the parser cannot follow yet (a block's places, until Phase
+   5.3, or one found from them) it records in the Spec as "inexact":
    the object is placed, but Here is lost, not known, until the picture
    ends or a "{ }" that saved it before restores it. So it is after a
-   "[ ]" block (Lose). *)
+   "[ ]" block (Lose). An object placed while Here is lost, or from an
+   inexact Spec, is not known either (its unknown).
 
-IMPORT Ropes, PicEnv, PicMath;
+   Labels name objects, or positions. They are kept from one picture
+   to the next, as groff keeps them; one that named an object in the
+   picture before names that object's place (Origin) after it. A "[ ]" block has labels
+   of its own (OpenBlock, CloseBlock), and its objects are not counted
+   by "last" and "nth" after it ends. *)
+
+IMPORT Ropes, PicTables, PicEnv, PicMath;
 
 CONST
   (* the kinds of object *)
@@ -82,6 +89,8 @@ TYPE
     heads*: SET;           (* its arrowheads: StartHead, EndHead *)
     headWid*, headHt*: LONGREAL;  (* arrowwid and arrowht when made *)
     solid*: BOOLEAN;       (* arrowhead # 0 when made: solid heads *)
+    unknown*: BOOLEAN;     (* whether where it is is not known *)
+    inner*: BOOLEAN;       (* in a [ ] block that has ended *)
     next*: Object          (* the next in the picture *)
   END;
 
@@ -146,6 +155,22 @@ TYPE
     inexact*: BOOLEAN       (* whether an attribute could not be followed *)
   END;
 
+  (* A label: the object it names, or, if obj is NIL, the position p;
+     known is whether that is known. *)
+  Label* = POINTER TO LabelDesc;
+  LabelDesc* = RECORD (PicTables.EntryDesc)
+    obj*: Object;
+    p*: Point;          (* the position, if obj is NIL *)
+    known*: BOOLEAN
+  END;
+
+  (* What a "[ ]" block saves: its labels' scope, and the last object
+     before it. *)
+  Block* = RECORD
+    labels: PicTables.Table;
+    last: Object
+  END;
+
   (* The position and direction, as "{ }" saves them. *)
   State* = RECORD
     here*: Point;
@@ -166,12 +191,8 @@ VAR
   boxWid, boxHt, circleRad, ellipseWid, ellipseHt: LONGREAL;
   lineVec, moveVec: Point;  (* from start to end *)
 
-(* Starts a picture: no objects, at (0, 0) going right. What "same"
-   copies is kept. *)
-PROCEDURE Start*;
-BEGIN
-  here.x := 0; here.y := 0; dir := Right; lost := FALSE; first := NIL; last := NIL
-END Start;
+  globalLabels: PicTables.Table;  (* the labels outside any block *)
+  labels: PicTables.Table;        (* the innermost block's *)
 
 (* Here and the direction are not known: after something not followed
    yet. *)
@@ -500,13 +521,164 @@ BEGIN
   END
 END Corner;
 
-(* Whether x is a whole number from 1 to n; i := it. *)
+(* Whether x, truncated as groff truncates it, is from 1 to n; i := it. *)
 PROCEDURE Ordinal(x: LONGREAL; n: INTEGER; VAR i: INTEGER): BOOLEAN;
 BEGIN
-  IF (x >= 1) & (x <= n) & (x = PicMath.Floor(x)) THEN i := SHORT(ENTIER(x)); RETURN TRUE
+  x := PicMath.Trunc(x);
+  IF (x >= 1) & (x <= n) THEN i := SHORT(ENTIER(x)); RETURN TRUE
   ELSE RETURN FALSE
   END
 END Ordinal;
+
+(* p := o's place, where it is when it is named with no corner, as
+   groff's: a closed object's or an arc's center, a move's end, the
+   start of a line, arrow, spline or polygon. *)
+PROCEDURE Origin*(o: Object; VAR p: Point);
+BEGIN
+  WITH o: Closed DO p := o.center
+  | o: ArcObject DO p := o.center
+  ELSE
+    IF o.kind = Move THEN p := o.end ELSE p := o.start END
+  END
+END Origin;
+
+(* Starts a picture: no objects, at (0, 0) going right. What "same"
+   copies, and the labels outside blocks, are kept, those that named
+   objects now naming their places. *)
+PROCEDURE Start*;
+  VAR e: PicTables.Entry;
+BEGIN
+  here.x := 0; here.y := 0; dir := Right; lost := FALSE; first := NIL; last := NIL;
+  IF globalLabels = NIL THEN globalLabels := PicTables.New(NIL) END;
+  labels := globalLabels;
+  e := PicTables.First(labels);
+  WHILE e # NIL DO
+    WITH e: Label DO
+      IF e.obj # NIL THEN Origin(e.obj, e.p); e.known := ~e.obj.unknown; e.obj := NIL END
+    END;
+    e := PicTables.Next(e)
+  END
+END Start;
+
+(* p := o's corner k, as an expression names it: as Corner, but a
+   polygon's center is the mean of its vertices. ("with .c" takes
+   Corner's, halfway from start to end: GPIC-BUGS.md.) *)
+PROCEDURE PlaceCorner*(o: Object; k: INTEGER; VAR p: Point);
+  VAR i: INTEGER;
+BEGIN
+  Corner(o, k, p);
+  IF (k = C) & (o.kind = Polygon) THEN
+    WITH o: Linear DO
+      p.x := 0; p.y := 0;
+      FOR i := 0 TO o.n - 1 DO p.x := p.x + o.points[i].x; p.y := p.y + o.points[i].y END;
+      p.x := p.x / o.n; p.y := p.y / o.n
+    ELSE
+    END
+  END
+END PlaceCorner;
+
+(* p := a polygon's vertex n, or if mid the middle of its side n, from
+   1, n truncated; the last side goes back to the first vertex. Of an
+   object that is not a polygon, or for an n out of range, its start
+   (groff reads memory it has not set: GPIC-BUGS.md). *)
+PROCEDURE Vertex*(o: Object; n: LONGREAL; mid: BOOLEAN; VAR p: Point);
+  VAR i: INTEGER;
+BEGIN
+  Corner(o, StartCorner, p);
+  IF o.kind = Polygon THEN
+    WITH o: Linear DO
+      IF Ordinal(n, o.n, i) THEN
+        IF mid THEN Middle(o.points[i - 1], o.points[i MOD o.n], p)
+        ELSE p := o.points[i - 1]
+        END
+      END
+    ELSE
+    END
+  END
+END Vertex;
+
+(* o's ".ht", ".wid" and ".rad", as groff's: a box's, circle's, ellipse's
+   or text's height and width (a circle's diameter), 0 for others; a
+   circle's, an arc's radius, an ellipse's half its width, 0 for
+   others, a box with "rad" too. *)
+PROCEDURE Height*(o: Object): LONGREAL;
+BEGIN
+  WITH o: Closed DO RETURN o.ht ELSE RETURN 0 END
+END Height;
+
+PROCEDURE Width*(o: Object): LONGREAL;
+BEGIN
+  WITH o: Closed DO RETURN o.wid ELSE RETURN 0 END
+END Width;
+
+PROCEDURE Radius*(o: Object): LONGREAL;
+BEGIN
+  WITH o: Closed DO
+    IF (o.kind = Circle) OR (o.kind = Ellipse) THEN RETURN o.wid / 2 ELSE RETURN 0 END
+  | o: ArcObject DO RETURN o.rad
+  ELSE RETURN 0
+  END
+END Radius;
+
+(* The nth object of the kind given in the picture, n truncated, from
+   the first, or from the last if fromLast; or NIL if there is none.
+   Kinds are exact: a line is not an arrow, nor an arrow a line. The
+   objects in a "[ ]" block that has ended are not counted. *)
+PROCEDURE Nth*(kind: INTEGER; n: LONGREAL; fromLast: BOOLEAN): Object;
+  VAR o: Object; m, i: LONGINT;
+BEGIN
+  n := PicMath.Trunc(n);
+  IF n < 1 THEN RETURN NIL END;
+  m := 0; o := first;
+  WHILE o # NIL DO
+    IF (o.kind = kind) & ~o.inner THEN INC(m) END;
+    o := o.next
+  END;
+  IF n > m THEN RETURN NIL END;
+  IF fromLast THEN i := m + 1 - ENTIER(n) ELSE i := ENTIER(n) END;
+  o := first;
+  LOOP
+    IF (o.kind = kind) & ~o.inner THEN DEC(i); IF i = 0 THEN EXIT END END;
+    o := o.next
+  END;
+  RETURN o
+END Nth;
+
+(* Labels *)
+
+(* The label name names the object obj, or if obj is NIL the position p,
+   known or not, in the innermost "[ ]" block, or outside them. *)
+PROCEDURE SetLabel*(name: Ropes.Rope; obj: Object; p: Point; known: BOOLEAN);
+  VAR l: Label;
+BEGIN
+  NEW(l); l.obj := obj; l.p := p; l.known := known;
+  IF obj # NIL THEN l.known := ~obj.unknown END;
+  PicTables.Put(labels, name, l)
+END SetLabel;
+
+(* The label name, in the innermost block or around it, or NIL. *)
+PROCEDURE FindLabel*(name: Ropes.Rope): Label;
+  VAR e: PicTables.Entry;
+BEGIN
+  e := PicTables.Lookup(labels, name);
+  IF e = NIL THEN RETURN NIL ELSE RETURN e(Label) END
+END FindLabel;
+
+(* A "[ ]" block starts: its labels are its own. *)
+PROCEDURE OpenBlock*(VAR b: Block);
+BEGIN
+  b.labels := labels; b.last := last; labels := PicTables.New(labels)
+END OpenBlock;
+
+(* The block OpenBlock started ends: its labels go, and its objects are
+   no longer counted. *)
+PROCEDURE CloseBlock*(VAR b: Block);
+  VAR o: Object;
+BEGIN
+  IF b.last = NIL THEN o := first ELSE o := b.last.next END;
+  WHILE o # NIL DO o.inner := TRUE; o := o.next END;
+  labels := b.labels
+END CloseBlock;
 
 (* p := the point of o, placed for now, that s's "with" names, to be
    put at s's "at": o's start, or a closed object's center, if it names
@@ -660,8 +832,9 @@ END PlaceLinear;
 (* Places the object s describes and adds it to the picture; o is the
    object. *)
 PROCEDURE Make*(VAR s: Spec; VAR o: Object);
-  VAR wid, ht: LONGREAL;
+  VAR wid, ht: LONGREAL; wasLost: BOOLEAN;
 BEGIN
+  wasLost := lost;
   CASE s.kind OF
     Box:
       IF s.haveWid THEN wid := s.wid ELSIF s.same & sameBox THEN wid := boxWid
@@ -711,6 +884,7 @@ BEGIN
   END;
   o.solid := PicEnv.Get("arrowhead") # 0;
   IF s.inexact THEN lost := TRUE END;
+  o.unknown := wasLost OR s.inexact; o.inner := FALSE;
   Append(o)
 END Make;
 
@@ -786,5 +960,6 @@ END Bounds;
 BEGIN
   sameBox := FALSE; sameCircle := FALSE; sameEllipse := FALSE;
   sameLine := FALSE; sameMove := FALSE;
+  globalLabels := NIL;
   Start
 END PicObjects.

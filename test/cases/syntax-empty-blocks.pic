@@ -1,0 +1,31 @@
+An empty block, "{}" or "[]", with or without a label, is a syntax
+error, as in gpic; a block holding only an assignment is not.
+.PS
+{}
+.PE
+.PS
+{;}
+.PE
+.PS
+[
+]
+.PE
+.PS
+A: { }
+.PE
+.PS
+x = 1; [ ; ]
+.PE
+.PS
+if 1 then {} else { box }
+.PE
+.PS
+for i = 1 to 2 do { }
+.PE
+.PS
+box; [ { } ]
+.PE
+.PS
+A: { x = 1 }
+print x
+.PE

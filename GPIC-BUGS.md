@@ -1,6 +1,7 @@
 # Bugs and oddities in GNU pic
 
-Gathered from this project's history up to Phase 5.1 (2026-11-27):
+Gathered from this project's history up to Phase 5.1 (2026-11-27),
+and added to since:
 `docs/dialect-notes.md`, `docs/grammar.md`, PLAN.md's Decisions and
 State, and the probes run along the way. Every item was found by
 running groff 1.25.0's `pic` (and `groff -Z`) as a black box, never by
@@ -65,6 +66,29 @@ others, as each entry says.
      (`expr-reset-unknown`).
 
    mppic copies all four.
+9. **`.v` or `.mid` of a position label crashes groff.** After
+   `A: 1,2`, `A.v 1` (or `.mid`, or `.v 1 of A`) is a segmentation
+   fault, status 139. mppic gives the position itself, as groff does
+   for a position's corners. (`place-vertices`)
+10. **`.v n` and `.mid n` out of a polygon's range read memory groff
+    has not set.** For a polygon of four points, `.v 0`, `.v 5`,
+    `.mid 0` and `.mid 5` print tiny denormals such as
+    `0, 4.00193e-322`. mppic gives the polygon's start, as for an
+    object that is not a polygon. (`place-vertices`)
+11. **An ordinal past 2^31 is reported as negative.** `` `1e10'th
+    box `` gives `there is no -2147483648th box`. mppic copies it.
+    (`place-ordinals`)
+12. **The suffix in `there is no ...` comes from the last digit,
+    except for 11 to 13.** So `` `111'th box `` is `there is no 111st
+    box`, and 112 is `112nd`. mppic copies it. (`place-ordinals`)
+13. **A token read ahead is carried into the next picture.** After
+    `north` ... `center`, `upper` and `lower` (see the lexer, below),
+    groff reads the next token to see whether `of`, `left` or `right`
+    follows. If the picture is then given up on (`print upper + 1`,
+    `last box.upper left`), that token begins the next picture in the
+    file, which fails with a syntax error before the token after it.
+    mppic reads each picture on its own (decision 29).
+    (`lex-carry-over`)
 
 ## 2. Where the manuals and groff disagree
 
@@ -107,6 +131,15 @@ others, as each entry says.
   and `center` are keywords only before `of`.** Elsewhere they are
   variables. In the same way, `upper` and `lower` are keywords only
   before `left` or `right`.
+- **Such a word at the end of its line is reported at the next
+  line.** groff has read the new line to look for `of`, `left` or
+  `right`, so `print north` then a new line gives `there is no
+  variable 'north'` at the line after; a comment or blanks before the
+  new line make no difference. mppic copies it. (`lex-lookahead`)
+- **After a dot, `lower` is `.l` and `ower`.** `last box.lower right`
+  gives `there is no variable 'ower'`; `.upper` is a syntax error, as
+  is every `upper left` or `lower right` after a dot: they go before
+  `of`. mppic copies it. (`lex-lookahead`, `place-corners`)
 - **`.v` and `.mid` take partial words.** `.v` takes as much of
   `ertex` as follows, so `.ver` is accepted, and `.mid` takes as much
   of `point` as follows.
@@ -132,6 +165,10 @@ others, as each entry says.
   while it parses, so an error such as `there is no variable 'x'` can
   give up on the picture before a syntax error later in it.
   (`docs/grammar.md`)
+- **An empty block is a syntax error.** `{}`, `{;}`, `[]` and `[`
+  with only a new line before `]`, labelled or not, give a syntax
+  error before the `}` or `]`; `{ x = 1 }` is accepted. mppic copies
+  it. (`syntax-empty-blocks`, `place-labels`)
 
 ### Numbers and expressions
 
@@ -202,6 +239,24 @@ others, as each entry says.
   centred on the chord's middle.** So `arc rad -1` ends at (-1, -1)
   about (-0.5, -0.5). An arc given `to` leaves the direction as it
   was. (`place-arcs`)
+- **`last box` is `1st last box` in messages**: `there is no 1st
+  last circle`. (`place-ordinals`)
+- **A polygon's `.c` in a place is the mean of its points**, but
+  `with .c` puts the point halfway from its start to its end.
+  (`place-corners`)
+- **Every corner of a position is the position.** After `A: 1,2`,
+  `A.ne`, `A.start` and `A.c` are (1, 2), and its `.ht` is 0; a
+  label given a corner, `C: A.n`, is a position too. A box's, a
+  line's and text's `.rad` is 0. (`place-labels`, `place-corners`)
+- **`.v` and `.mid` of an object that is not a polygon name its
+  start**: a box's is its centre. (`place-vertices`)
+- **A label on `{ }` names the first object of its first command.**
+  `K: {move; box}` names the move, and `L: {x=1; {line}; box}` the
+  line. (`place-labels`)
+- **Labels outlast their picture, as positions.** In the next
+  picture, `A` is where the object was, and `A.wid` and `A.ht` are
+  0. CSTR 116 says only that labels last from picture to picture.
+  (`place-labels`)
 
 ### Drawing
 
@@ -271,7 +326,7 @@ on each of its claims. mppic follows groff in each case (decision 5).
 4. **`bot` is a corner only after a dot.** CSTR 116 lists `top bot
    left right start end` as the corners that go before `of`. groff
    takes `last box.bot`, but `bot of last box` is `there is no
-   variable 'bot'`; it wants `bottom of`. (To be pinned in Phase 5.2.)
+   variable 'bot'`; it wants `bottom of`. (`place-corners`)
 5. **Syntax errors are reported differently.** troff's pic writes
    `pic: syntax error near line 5, file -` and the context, with
    `>>>` and `<<<` round the token; groff writes `pic:FILE:5: error:

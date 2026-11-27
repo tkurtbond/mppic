@@ -30,8 +30,10 @@ one after another: `PicObjects`, the drivers' interface and the
 geometry dump: `PicOutput`, `PicDump`, `--dump`, and the oracle:
 `tools/groffdump`, `tools/dumpcmp`, `make oracle`), and Phase 5.1,
 moving and joining (paths of segments, `at` and `with`, `chop`,
-`same`, `cw`, `polygon`, arcs by their chord, arrowheads on arcs).
-Phase 5.2, positions and labels, is next. See PLAN.md's State.
+`same`, `cw`, `polygon`, arcs by their chord, arrowheads on arcs),
+and Phase 5.2, positions and labels (corners, vertices, `nth` and
+`last`, labels, `.ht .wid .rad`). Phase 5.3, blocks, is next. See
+PLAN.md's State.
 
 ## Reference material
 

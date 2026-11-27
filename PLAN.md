@@ -144,6 +144,12 @@ Made by the user on 2026-11-26, on the questions of §7.
 28. **The corpus is counted, not required, by `make oracle` until
     Phase 5.4** (2026-11-27). The cases must match groff; the corpus
     needs placement, `polygon` and macros first.
+29. **No token is carried into the next picture** (2026-11-27). After
+    `north` … `center`, `upper` or `lower`, groff reads a token ahead
+    to see whether `of`, `left` or `right` follows; if the picture is
+    then given up on, groff begins the next picture in the file with
+    that token, which gives a syntax error there. mppic reads each
+    picture on its own, as in decision 24 (GPIC-BUGS.md §1).
 
 ## Design
 
@@ -378,7 +384,7 @@ assigned.
 - An arc's part of the bounding box: the extent of its curve, as
   groff's (now the box of its ends).
 
-### Phase 5.2: Positions and labels
+### Phase 5.2: Positions and labels [done]
 
 - Corners (`.n .ne .e … .c`, `.start .end .mid .v`, and the long
   names), labels, `nth` and `last` references, `between … and`,
@@ -701,3 +707,34 @@ assigned.
   them). Verified: `make test` passes under `-O2` and `-OC`, 51 of 51
   case tests; `make oracle`: 11 of 11 cases match groff;
   `make corpus-syntax`: 3 of 3.
+- 2026-11-27: Phase 5.2 done. `PicObjects` gives places: an object's
+  place when named alone (`Origin`), corners as a place names them
+  (`PlaceCorner`: a polygon's `.c` is the mean of its points),
+  vertices (`Vertex`), `.ht`, `.wid` and `.rad`, `nth` and `last`
+  objects of a type outside `[ ]` blocks (`Nth`), and labels
+  (`SetLabel`, `FindLabel`), which become positions at the end of a
+  picture and last into the next; `{ }` and `[ ]` blocks mark their
+  objects and scope their labels (`OpenBlock`, `CloseBlock`).
+  `PicParser` evaluates every place, binds a label after the command
+  it labels (an object, a position, or a block's first object), and
+  reports `there is no place 'X'` and `there is no 3rd box` as gpic
+  does (with its ordinal suffixes, and `-2147483648th` past 2^31).
+  Also fixed: an empty `{}` or `[]` is a syntax error, as in groff; a
+  word that is a keyword only before another and ends its line is
+  reported at the next line, as groff reports it
+  (`PicLexer.MessageLine`). Decision 29: no token is carried into the
+  next picture. Places in `[ ]` blocks are still not known (Phase
+  5.3). New in GPIC-BUGS.md: groff crashes on `.v` of a position and
+  reads unset memory for `.v` out of range (mppic gives the position
+  and the start), the ordinal messages, the carried-over token,
+  `.lower` as `.l`, empty blocks, and the places' oddities; §4.4
+  (`bot of`) is pinned. New cases `place-corners`, `place-labels`,
+  `place-ordinals` (their messages and prints the same as groff's),
+  `place-vertices` and `lex-carry-over` (mppic's own, in
+  dialect-notes), `lex-lookahead`, `syntax-empty-blocks`,
+  `dump-places`; `place-inexact` now gives groff's messages.
+  Verified: `make clean; make test` passes under `-O2` and `-OC`:
+  the unit tests and 59 of 59 case tests. `make oracle`: 12 of 12
+  cases match groff; the corpus 0 of 3 (pic.ms: mppic draws 35
+  pictures and groff 50, for macros and blocks). `make
+  corpus-syntax`: 3 of 3. No new halt codes.

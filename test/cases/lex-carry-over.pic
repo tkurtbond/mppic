@@ -1,0 +1,17 @@
+A picture given up on while the lexer has read a token ahead (after
+"north" and the like, "upper" or "lower") leaves nothing for the next
+picture, which is read on its own. mppic differs from gpic here
+(decision 29): gpic begins the next picture with that token, and
+reports a syntax error before the token after it.
+.PS
+print upper + 1
+.PE
+.PS
+print 2
+.PE
+.PS
+box; print last box.upper left
+.PE
+.PS
+Box1: box; print Box1
+.PE

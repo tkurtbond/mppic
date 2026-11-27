@@ -1,0 +1,44 @@
+.PS
+A: box wid 1 ht 2
+B: A
+C: A.n
+print B.ht " " C.ht " " C
+D: E: box at 1,1; print D " " E
+F: up; print F
+G: 1,2; G: print G
+G: A.ht, 1; print G
+H: box; I: last box + (1,0); print I.ht " " I
+J: 1st box; print J.wid
+K: {move; box}; print K
+L: {x=1; {line}; box}; print L
+M: {print 1; box}; print M
+[N: circle]
+.PE
+.PS
+print N
+.PE
+.PS
+O: circle; [print O]
+.PE
+.PS
+A: 1,2; print A.ne " " A.start " " A.c " " A.ht " " A.x
+.PE
+.PS
+print A " " A.wid " " A.ht " " B " " C " " D " " K " " M
+print 1st box
+.PE
+.PS
+Q: box wid 2 ht 3 at 5,5
+.PE
+.PS
+print Q " " Q.wid " " Q.ht " " Q.ne
+.PE
+.PS
+print Z
+.PE
+.PS
+A: (1,2)
+.PE
+.PS
+A: {}
+.PE

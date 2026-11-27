@@ -1,0 +1,42 @@
+0.375, 0 1.125, 0 1.875, 0 1.875, 0 1.125, 0 0.375, 0
+1.125, 0 0.375, 0 1.125, 0 1.125, 0
+2.75, 0 2.25, 0 3.25, 0 3.75, 0 4.25, 0
+mppic:place-ordinals.pic:9: error: there is no 3rd box
+mppic:place-ordinals.pic:9: error: giving up on this picture
+mppic:place-ordinals.pic:12: error: there is no 2nd last box
+mppic:place-ordinals.pic:12: error: giving up on this picture
+mppic:place-ordinals.pic:15: error: there is no 1st last circle
+mppic:place-ordinals.pic:15: error: giving up on this picture
+mppic:place-ordinals.pic:18: error: there is no 0th box
+mppic:place-ordinals.pic:18: error: giving up on this picture
+mppic:place-ordinals.pic:21: error: there is no -1th box
+mppic:place-ordinals.pic:21: error: giving up on this picture
+mppic:place-ordinals.pic:24: error: there is no -21th box
+mppic:place-ordinals.pic:24: error: giving up on this picture
+mppic:place-ordinals.pic:27: error: there is no -2147483648th box
+mppic:place-ordinals.pic:27: error: giving up on this picture
+mppic:place-ordinals.pic:30: error: there is no 111st box
+mppic:place-ordinals.pic:30: error: giving up on this picture
+mppic:place-ordinals.pic:33: error: there is no 112nd box
+mppic:place-ordinals.pic:33: error: giving up on this picture
+mppic:place-ordinals.pic:36: error: there is no 12th box
+mppic:place-ordinals.pic:36: error: giving up on this picture
+mppic:place-ordinals.pic:39: error: there is no 23rd box
+mppic:place-ordinals.pic:39: error: giving up on this picture
+mppic:place-ordinals.pic:42: error: there is no 1st last box
+mppic:place-ordinals.pic:42: error: giving up on this picture
+0.375, 0
+mppic:place-ordinals.pic:48: error: there is no 1st last ""
+mppic:place-ordinals.pic:48: error: giving up on this picture
+mppic:place-ordinals.pic:51: error: there is no 1st last arrow
+mppic:place-ordinals.pic:51: error: giving up on this picture
+mppic:place-ordinals.pic:54: error: there is no 1st last line
+mppic:place-ordinals.pic:54: error: giving up on this picture
+mppic:place-ordinals.pic:60: error: there is no 1st last ellipse
+mppic:place-ordinals.pic:60: error: giving up on this picture
+mppic:place-ordinals.pic:63: error: there is no 1st arc
+mppic:place-ordinals.pic:63: error: giving up on this picture
+mppic:place-ordinals.pic:66: error: there is no 1st spline
+mppic:place-ordinals.pic:66: error: giving up on this picture
+mppic:place-ordinals.pic:69: error: syntax error before 'move'
+mppic:place-ordinals.pic:69: error: giving up on this picture

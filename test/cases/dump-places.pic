@@ -1,0 +1,25 @@
+Objects placed by places: labels, corners, ordinals and "last",
+positions of labels, "with" a corner "of" an object, "left of",
+fractions between, "upper left of", and vertices of polygons.
+.PS
+A: box "A"
+B: circle at A.ne + (1,0.5) "B"
+arrow from A.e to B.w
+C: ellipse with .nw at B.se "C"
+line from 1st box.s to last ellipse.s
+box wid 0.3 ht 0.3 with .n of A at A.s
+box wid 0.3 ht 0.3 with left of A at A.c
+P: polygon right 1 then up 1 then left 1 at (5,0)
+circle rad 0.1 at P.v 2
+circle rad 0.1 at P.mid 3
+circle rad 0.1 at 1/3 between A.c and B.c
+circle rad 0.1 at 1/4 <A.c, C.c>
+X: 2nd last circle.n
+line from X to upper left of 1st circle
+spline from lower left of A to 3rd circle.bottom then to right of C
+arc from A.nw to A.ne
+move to last arc.c
+"m" at Here
+box ht last box.ht wid 1st box.wid / 2 at 1st arc.start + (0,1)
+line from 2nd last box.end to last box.start
+.PE

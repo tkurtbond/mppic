@@ -1,0 +1,31 @@
+An empty block, "{}" or "[]", with or without a label, is a syntax
+error, as in gpic; a block holding only an assignment is not.
+% mppic: picture 1 (syntax-empty-blocks.pic:3): .PS
+% {}
+% mppic: end of picture 1 (syntax-empty-blocks.pic:5): .PE
+% mppic: picture 2 (syntax-empty-blocks.pic:6): .PS
+% {;}
+% mppic: end of picture 2 (syntax-empty-blocks.pic:8): .PE
+% mppic: picture 3 (syntax-empty-blocks.pic:9): .PS
+% [
+% ]
+% mppic: end of picture 3 (syntax-empty-blocks.pic:12): .PE
+% mppic: picture 4 (syntax-empty-blocks.pic:13): .PS
+% A: { }
+% mppic: end of picture 4 (syntax-empty-blocks.pic:15): .PE
+% mppic: picture 5 (syntax-empty-blocks.pic:16): .PS
+% x = 1; [ ; ]
+% mppic: end of picture 5 (syntax-empty-blocks.pic:18): .PE
+% mppic: picture 6 (syntax-empty-blocks.pic:19): .PS
+% if 1 then {} else { box }
+% mppic: end of picture 6 (syntax-empty-blocks.pic:21): .PE
+% mppic: picture 7 (syntax-empty-blocks.pic:22): .PS
+% for i = 1 to 2 do { }
+% mppic: end of picture 7 (syntax-empty-blocks.pic:24): .PE
+% mppic: picture 8 (syntax-empty-blocks.pic:25): .PS
+% box; [ { } ]
+% mppic: end of picture 8 (syntax-empty-blocks.pic:27): .PE
+% mppic: picture 9 (syntax-empty-blocks.pic:28): .PS
+% A: { x = 1 }
+% print x
+% mppic: end of picture 9 (syntax-empty-blocks.pic:31): .PE

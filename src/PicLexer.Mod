@@ -16,7 +16,10 @@ MODULE PicLexer;
      or else a variable (lower case) or a label (upper case).
      "north", "south", "east", "west", "top", "bottom", "start", "end"
      and "center" are keywords only before the word "of", and "upper"
-     and "lower" only before "left" or "right".
+     and "lower" only before "left" or "right". When such a word ends
+     its line, messages are reported at the next line until the new
+     line is read, as gpic, which has read it to decide, reports them
+     (MessageLine).
    - After ".", the longest of the corner and size words that follows
      (".ne", ".wid", ...), ".v" and as much of "ertex" as follows, or
      ".mid" and as much of "point"; else "." alone.
@@ -123,6 +126,7 @@ VAR
   dotWords: ARRAY 32 OF DotWord;
   nDotWords: INTEGER;
   last: Ropes.Rope;  (* the last token's src *)
+  ahead: BOOLEAN;    (* the new line after the token has been counted *)
   empty: Ropes.Rope;
 
 (* Characters *)
@@ -179,6 +183,31 @@ BEGIN
   RETURN Is(k, w) & ~IsNameChar(PicInput.Peek(k + Strings.Length(w)))
 END Followed;
 
+(* Whether only blanks and a comment lie between offset k and a new line. *)
+PROCEDURE LineEnds(k: LONGINT): BOOLEAN;
+  VAR ch: CHAR;
+BEGIN
+  LOOP
+    ch := PicInput.Peek(k);
+    IF (ch = " ") OR (ch = 09X) THEN INC(k)
+    ELSIF (ch = "\") & (PicInput.Peek(k + 1) = 0AX) THEN INC(k, 2)
+    ELSIF ch = "#" THEN
+      WHILE (PicInput.Peek(k) # 0AX) & (PicInput.Peek(k) # 0X) DO INC(k) END
+    ELSE EXIT
+    END
+  END;
+  RETURN ch = 0AX
+END LineEnds;
+
+(* The line messages are reported at. As in gpic, a word that is a
+   keyword only before another ("north" before "of", "upper" before
+   "left" or "right") and ends its line has counted that line's new
+   line already, until the new line is read. *)
+PROCEDURE MessageLine*(): LONGINT;
+BEGIN
+  IF ahead THEN RETURN PicInput.Line() + 1 ELSE RETURN PicInput.Line() END
+END MessageLine;
+
 (* How many characters, from offset k, are a prefix of w. *)
 PROCEDURE Prefix(k: LONGINT; w: ARRAY OF CHAR): INTEGER;
   VAR i: INTEGER;
@@ -193,8 +222,8 @@ PROCEDURE Error(msg: ARRAY OF CHAR; counted: BOOLEAN);
   VAR file: PicInput.Name;
 BEGIN
   file := PicInput.File();
-  IF counted THEN PicIO.Error(file^, PicInput.Line(), msg)
-  ELSE PicIO.ErrorUncounted(file^, PicInput.Line(), msg)
+  IF counted THEN PicIO.Error(file^, MessageLine(), msg)
+  ELSE PicIO.ErrorUncounted(file^, MessageLine(), msg)
   END
 END Error;
 
@@ -263,7 +292,8 @@ BEGIN
     t.kind := e(Keyword).kind;
     IF (t.kind >= North) & (t.kind <= Center) & ~Followed(0, "of")
       OR (t.kind >= Upper) & ~Followed(0, "left") & ~Followed(0, "right") THEN
-      t.kind := Variable
+      t.kind := Variable;
+      IF LineEnds(0) THEN ahead := TRUE; t.line := t.line + 1 END
     END
   ELSIF ~IsLower(first) THEN
     t.kind := Label
@@ -371,7 +401,7 @@ END ScanOther;
 PROCEDURE Next*(VAR t: Token);
   VAR ch: CHAR; start: LONGINT;
 BEGIN
-  t.sub := 0; t.value := 0; t.text := NIL;
+  t.sub := 0; t.value := 0; t.text := NIL; ahead := FALSE;
   LOOP
     IF PicInput.AtEnd() THEN
       IF PicInput.Depth() > 1 THEN
@@ -587,5 +617,6 @@ BEGIN
 END Init;
 
 BEGIN
+  ahead := FALSE;
   Init
 END PicLexer.

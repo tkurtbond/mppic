@@ -13,19 +13,21 @@ MODULE PicParser;
    Expressions are evaluated as they are parsed (PicExpr), variables
    assigned, "reset" done and "print" written, at the points where gpic
    does them: a semantic error, such as "division by zero", is reported
-   at the line PicInput has reached then, and the picture given up. A
+   at the line the lexer has reached then (PicLexer.MessageLine), and
+   the picture given up. A
    variable is looked up before the token after it is read; a function
    is applied at its ")", before the token after it; an operator once
    its right operand is followed by the next token.
 
-   Objects are placed as they are parsed (PicObjects), so Here is known,
-   unless something not followed yet has lost it. The value of any
-   other place is not known yet (Phase 5.2): it is taken as (0, 0). Once
-   a value not known is used, no semantic error is reported for the rest
-   of the picture (the picture is "inexact"). So for the
-   rest of the run after a body that gpic would run and this parser
-   passes by (the chosen one of "if", a "for" loop's, "copy"), or a
-   macro's use: they may assign variables.
+   Objects are placed as they are parsed (PicObjects), so Here and
+   places are known, unless something not followed yet has lost them:
+   a "[ ]" block's places are not known until Phase 5.3, and are taken
+   as (0, 0). Labels are bound as gpic binds them, after the command
+   they label (Labelled). Once a value not known is used, no semantic
+   error is reported for the rest of the picture (the picture is
+   "inexact"). So for the rest of the run after a body that gpic would
+   run and this parser passes by (the chosen one of "if", a "for"
+   loop's, "copy"), or a macro's use: they may assign variables.
 
    Bodies (after "then", "else", "do", "sh", "thru" and a macro's name)
    are read whole and not parsed: groff parses them only when it runs
@@ -55,10 +57,12 @@ CONST
 
 TYPE
   (* An expression's value, or a position's: kind is KScalar (x), KPos
-     (x, y) or KText (x, 1 or 0). *)
+     (x, y) or KText (x, 1 or 0). A position that is an object named
+     alone, with no corner, has obj that object; otherwise obj is NIL. *)
   Value = RECORD
     kind: INTEGER;
-    x, y: LONGREAL
+    x, y: LONGREAL;
+    obj: PicObjects.Object
   END;
 
   Args = POINTER TO ARRAY OF LONGREAL;
@@ -78,6 +82,12 @@ VAR
   unknown: BOOLEAN;            (* whether a value in this picture is not known *)
   passed: BOOLEAN;             (* whether a body gpic would run was passed by *)
   empty: Ropes.Rope;
+
+  (* What a label on the last command names: the object boundObj, or
+     if it is NIL the position boundP, known or not *)
+  boundObj: PicObjects.Object;
+  boundP: PicObjects.Point;
+  boundKnown: BOOLEAN;
 
 (* Tokens *)
 
@@ -124,7 +134,7 @@ PROCEDURE SemanticRope(msg: Ropes.Rope);
   VAR name: PicInput.Name; line: LONGINT;
 BEGIN
   IF ~quit & Exact() THEN
-    name := PicInput.File(); line := PicInput.Line();
+    name := PicInput.File(); line := PicLexer.MessageLine();
     PicIO.ErrorRope(name^, line, msg);
     PicIO.Error(name^, line, "giving up on this picture");
     Stop
@@ -155,7 +165,7 @@ PROCEDURE Uncounted(msg: Ropes.Rope);
   VAR name: PicInput.Name;
 BEGIN
   IF ~quit THEN
-    name := PicInput.File(); PicIO.ErrorRopeUncounted(name^, PicInput.Line(), msg)
+    name := PicInput.File(); PicIO.ErrorRopeUncounted(name^, PicLexer.MessageLine(), msg)
   END
 END Uncounted;
 
@@ -294,34 +304,115 @@ END Text;
 
 (* Places *)
 
-(* An object type, after an ordinal or "last". *)
-PROCEDURE ObjectType;
+(* The kind of object the object type tok, after an ordinal or "last",
+   names (PicObjects.Box ...), or -1 for "[ ]" or what is not one; tok
+   is not passed. *)
+PROCEDURE ObjectType(): INTEGER;
+  VAR kind: INTEGER;
 BEGIN
-  IF (tok.kind >= PicLexer.Box) & (tok.kind <= PicLexer.Spline)
-    OR (tok.kind = PicLexer.String) THEN
-    Advance
-  ELSIF tok.kind = PicLexer.LBracket THEN
-    Advance; Expect(PicLexer.RBracket)
-  ELSE SyntaxError
-  END
+  kind := -1;
+  CASE tok.kind OF
+    PicLexer.Box: kind := PicObjects.Box
+  | PicLexer.Circle: kind := PicObjects.Circle
+  | PicLexer.Ellipse: kind := PicObjects.Ellipse
+  | PicLexer.Polygon: kind := PicObjects.Polygon
+  | PicLexer.Arc: kind := PicObjects.Arc
+  | PicLexer.Line: kind := PicObjects.Line
+  | PicLexer.Arrow: kind := PicObjects.Arrow
+  | PicLexer.Spline: kind := PicObjects.Spline
+  | PicLexer.String: kind := PicObjects.Text
+  ELSE
+  END;
+  RETURN kind
 END ObjectType;
 
-(* LABEL or an nth primitive, then ". LABEL" any number of times. *)
-PROCEDURE LabelRef;
-  VAR v: Value;
+(* "there is no nth [last] type", as gpic writes it: n truncated, and
+   out of the range of a 32-bit int -2147483648; its suffix "th" for 11,
+   12 and 13, else as its last digit (so 111st, 112nd). *)
+PROCEDURE NoSuch(n: LONGREAL; fromLast: BOOLEAN; kind: INTEGER);
+  VAR msg, t: Ropes.Rope; d: LONGREAL;
 BEGIN
-  IF tok.kind = PicLexer.Label THEN Advance
+  n := PicMath.Trunc(n);
+  IF (n >= 2147483648.0D0) OR (n < -2147483648.0D0) OR (n # n) THEN n := -2147483648.0D0 END;
+  PicFormat.Fixed(t, n, 0);
+  msg := Ropes.Cat(Ropes.FromString("there is no "), t);
+  d := n - 10 * PicMath.Trunc(n / 10);
+  IF (n >= 11) & (n <= 13) THEN t := Ropes.FromString("th")
+  ELSIF d = 1 THEN t := Ropes.FromString("st")
+  ELSIF d = 2 THEN t := Ropes.FromString("nd")
+  ELSIF d = 3 THEN t := Ropes.FromString("rd")
+  ELSE t := Ropes.FromString("th")
+  END;
+  msg := Ropes.Cat(msg, t);
+  IF fromLast THEN msg := Ropes.Cat(msg, Ropes.FromString(" last")) END;
+  CASE kind OF
+    PicObjects.Box: t := Ropes.FromString(" box")
+  | PicObjects.Circle: t := Ropes.FromString(" circle")
+  | PicObjects.Ellipse: t := Ropes.FromString(" ellipse")
+  | PicObjects.Polygon: t := Ropes.FromString(" polygon")
+  | PicObjects.Arc: t := Ropes.FromString(" arc")
+  | PicObjects.Line: t := Ropes.FromString(" line")
+  | PicObjects.Arrow: t := Ropes.FromString(" arrow")
+  | PicObjects.Spline: t := Ropes.FromString(" spline")
+  | PicObjects.Text: t := Ropes.FromString(' ""')
+  END;
+  SemanticRope(Ropes.Cat(msg, t))
+END NoSuch;
+
+(* v := the object o, at its place (PicObjects.Origin); a place not
+   known makes the picture inexact. *)
+PROCEDURE ObjectValue(o: PicObjects.Object; VAR v: Value);
+  VAR p: PicObjects.Point;
+BEGIN
+  v.obj := o; PicObjects.Origin(o, p); v.x := p.x; v.y := p.y;
+  IF o.unknown THEN unknown := TRUE END
+END ObjectValue;
+
+(* LABEL or an nth primitive, then ". LABEL" any number of times; v :=
+   the object or position it names. One that is not there is reported;
+   a block's, not known yet (Phase 5.3), is (0, 0), and makes the
+   picture inexact. *)
+PROCEDURE LabelRef(VAR v: Value);
+  VAR n: Value; l: PicObjects.Label; o: PicObjects.Object; count: LONGREAL;
+    fromLast: BOOLEAN; kind: INTEGER;
+BEGIN
+  v.kind := KPos; v.x := 0; v.y := 0; v.obj := NIL;
+  IF tok.kind = PicLexer.Label THEN
+    IF ~quit THEN
+      l := PicObjects.FindLabel(tok.text);
+      IF l = NIL THEN SemanticRope(Quoted("there is no place ", tok.text)); unknown := TRUE
+      ELSIF l.obj # NIL THEN ObjectValue(l.obj, v)
+      ELSE v.x := l.p.x; v.y := l.p.y; IF ~l.known THEN unknown := TRUE END
+      END
+    END;
+    Advance
   ELSIF (tok.kind = PicLexer.Ordinal) OR (tok.kind = PicLexer.Last)
     OR (tok.kind = PicLexer.Backquote) THEN
-    IF tok.kind = PicLexer.Ordinal THEN Advance
+    count := 1;
+    IF tok.kind = PicLexer.Ordinal THEN count := tok.value; Advance
     ELSIF tok.kind = PicLexer.Backquote THEN
-      Advance; AnyExpr({A}, v); Expect(PicLexer.Th)
+      Advance; AnyExpr({A}, n); count := n.x; Expect(PicLexer.Th)
     END;
-    IF tok.kind = PicLexer.Last THEN Advance END;
-    ObjectType
+    fromLast := tok.kind = PicLexer.Last;
+    IF fromLast THEN Advance END;
+    kind := ObjectType();
+    IF kind >= 0 THEN  (* found, as gpic, before the token after it is read *)
+      IF ~quit THEN
+        o := PicObjects.Nth(kind, count, fromLast);
+        IF o = NIL THEN NoSuch(count, fromLast, kind); unknown := TRUE
+        ELSE ObjectValue(o, v)
+        END
+      END;
+      Advance
+    ELSIF tok.kind = PicLexer.LBracket THEN
+      Advance; Expect(PicLexer.RBracket); unknown := TRUE  (* Phase 5.3 *)
+    ELSE SyntaxError
+    END
   ELSE SyntaxError
   END;
-  WHILE tok.kind = PicLexer.Dot DO Advance; Expect(PicLexer.Label) END
+  WHILE tok.kind = PicLexer.Dot DO
+    Advance; Expect(PicLexer.Label); v.obj := NIL; v.x := 0; v.y := 0; unknown := TRUE
+  END
 END LabelRef;
 
 (* ".v expr", ".v `expr'", ".mid expr", ".mid `expr'"; v is the
@@ -352,41 +443,80 @@ BEGIN
   END
 END UpperLower;
 
-(* A corner or reference point after a label, if there is one. *)
-PROCEDURE Suffix;
-  VAR v: Value; c: INTEGER;
+(* v := the corner c (PicObjects.N ...) of the object v names; a
+   position's corners are all the position. *)
+PROCEDURE CornerOf(c: INTEGER; VAR v: Value);
+  VAR p: PicObjects.Point;
 BEGIN
-  IF tok.kind = PicLexer.Corner THEN Advance
-  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN RefPoint(v)
-  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN UpperLower(c)
+  IF v.obj # NIL THEN PicObjects.PlaceCorner(v.obj, c, p); v.x := p.x; v.y := p.y END;
+  v.obj := NIL
+END CornerOf;
+
+(* v := the vertex n, or if mid the middle of the side n, of the object
+   v names (PicObjects.Vertex). A position's is the position (groff
+   crashes: GPIC-BUGS.md). *)
+PROCEDURE VertexOf(n: LONGREAL; mid: BOOLEAN; VAR v: Value);
+  VAR p: PicObjects.Point;
+BEGIN
+  IF v.obj # NIL THEN PicObjects.Vertex(v.obj, n, mid, p); v.x := p.x; v.y := p.y END;
+  v.obj := NIL
+END VertexOf;
+
+(* A corner or reference point after a label, if there is one, taken
+   of v. *)
+PROCEDURE Suffix(VAR v: Value);
+  VAR n: Value; c: INTEGER; mid: BOOLEAN;
+BEGIN
+  IF tok.kind = PicLexer.Corner THEN c := tok.sub; Advance; CornerOf(c, v)
+  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
+    mid := tok.kind = PicLexer.DotMid; RefPoint(n); VertexOf(n.x, mid, v)
+  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN
+    UpperLower(c); CornerOf(c, v)
   END
 END Suffix;
 
-(* A place; tok starts one (IsPlaceStart or IsSideOf). Here is the
-   current position, which may be lost (PicObjects); the value of any
-   other is not known yet (Phase 5.2): v is (0, 0). A place not known
-   makes the picture inexact. *)
+(* The corner "north" ... "center", "left" or "right" names, before
+   "of". *)
+PROCEDURE SideCorner(k: INTEGER): INTEGER;
+  VAR c: INTEGER;
+BEGIN
+  CASE k OF
+    PicLexer.North, PicLexer.Top: c := PicObjects.N
+  | PicLexer.South, PicLexer.Bottom: c := PicObjects.S
+  | PicLexer.East, PicLexer.Right: c := PicObjects.E
+  | PicLexer.West, PicLexer.Left: c := PicObjects.W
+  | PicLexer.Start: c := PicObjects.StartCorner
+  | PicLexer.End: c := PicObjects.EndCorner
+  | PicLexer.Center: c := PicObjects.C
+  END;
+  RETURN c
+END SideCorner;
+
+(* A place; tok starts one (IsPlaceStart or IsSideOf); v := its value.
+   Here is the current position; an object named alone is at its
+   place, and v.obj is it. A place not known makes the picture
+   inexact. *)
 PROCEDURE Place(VAR v: Value);
-  VAR k, c: INTEGER;
+  VAR k, c: INTEGER; n: Value; mid: BOOLEAN;
 BEGIN
   k := tok.kind;
-  IF IsLabelStart() THEN LabelRef; Suffix
+  IF IsLabelStart() THEN LabelRef(v); Suffix(v)
   ELSIF k = PicLexer.Corner THEN
-    Advance; IF tok.kind = PicLexer.Of THEN Advance END; LabelRef
+    c := tok.sub; Advance; IF tok.kind = PicLexer.Of THEN Advance END;
+    LabelRef(v); CornerOf(c, v)
   ELSIF (k = PicLexer.DotVertex) OR (k = PicLexer.DotMid) THEN
-    RefPoint(v); Expect(PicLexer.Of); LabelRef
+    mid := k = PicLexer.DotMid; RefPoint(n); Expect(PicLexer.Of); LabelRef(v);
+    VertexOf(n.x, mid, v)
   ELSIF (k = PicLexer.Upper) OR (k = PicLexer.Lower) THEN
-    UpperLower(c); IF tok.kind = PicLexer.Of THEN Advance END; LabelRef
-  ELSIF k = PicLexer.Here THEN Advance
-  ELSE (* north ... center, left, right: before "of" *)
-    Advance; Expect(PicLexer.Of); LabelRef
-  END;
-  v.kind := KPos;
-  IF k = PicLexer.Here THEN
+    UpperLower(c); IF tok.kind = PicLexer.Of THEN Advance END; LabelRef(v); CornerOf(c, v)
+  ELSIF k = PicLexer.Here THEN
+    Advance; v.kind := KPos; v.obj := NIL;
     v.x := PicObjects.here.x; v.y := PicObjects.here.y;
     IF PicObjects.lost THEN unknown := TRUE END
-  ELSE v.x := 0; v.y := 0; unknown := TRUE
-  END
+  ELSE (* north ... center, left, right: before "of" *)
+    c := SideCorner(k); Advance; Expect(PicLexer.Of); LabelRef(v); CornerOf(c, v)
+  END;
+  v.kind := KPos
 END Place;
 
 (* Expressions *)
@@ -457,7 +587,8 @@ BEGIN
     END
   END;
   Expect(PicLexer.RParen);
-  IF v.kind = KText THEN v.kind := KScalar END
+  IF v.kind = KText THEN v.kind := KScalar END;
+  v.obj := NIL
 END Paren;
 
 (* TEXT == TEXT, or TEXT != TEXT: 1 or 0. *)
@@ -489,7 +620,7 @@ END VariableValue;
 PROCEDURE Primary(ctx: SET; VAR v: Value);
   VAR k: INTEGER;
 BEGIN
-  k := tok.kind; v.kind := KScalar; v.x := 0; v.y := 0;
+  k := tok.kind; v.kind := KScalar; v.x := 0; v.y := 0; v.obj := NIL;
   IF k = PicLexer.Number THEN v.x := tok.value; Advance
   ELSIF k = PicLexer.Variable THEN VariableValue(v.x); Advance
   ELSIF k = PicLexer.LParen THEN Paren(ctx, v)
@@ -500,9 +631,13 @@ BEGIN
     k := tok.kind;
     IF (k >= PicLexer.DotX) & (k <= PicLexer.DotRad) THEN
       IF k = PicLexer.DotY THEN v.x := v.y
-      ELSIF k # PicLexer.DotX THEN v.x := 0  (* the object's size: not known *)
+      ELSIF k = PicLexer.DotX THEN
+      ELSIF v.obj = NIL THEN v.x := 0  (* a position's size *)
+      ELSIF k = PicLexer.DotHt THEN v.x := PicObjects.Height(v.obj)
+      ELSIF k = PicLexer.DotWid THEN v.x := PicObjects.Width(v.obj)
+      ELSE v.x := PicObjects.Radius(v.obj)
       END;
-      v.kind := KScalar; Advance
+      v.kind := KScalar; v.obj := NIL; Advance
     ELSIF ~(P IN ctx) THEN v.kind := KScalar; SyntaxError
     END
   ELSE SyntaxError
@@ -651,7 +786,8 @@ END ExprPair;
 (* v := the point the fraction t of the way from a to b. *)
 PROCEDURE Between(t: LONGREAL; VAR a, b, v: Value);
 BEGIN
-  v.kind := KPos; v.x := a.x + t * (b.x - a.x); v.y := a.y + t * (b.y - a.y)
+  v.kind := KPos; v.x := a.x + t * (b.x - a.x); v.y := a.y + t * (b.y - a.y);
+  v.obj := NIL
 END Between;
 
 (* An expression or a position, where a position may be: after an
@@ -664,7 +800,7 @@ BEGIN
   AnyExpr(ctx + {P}, v);
   IF v.kind = KScalar THEN
     IF tok.kind = PicLexer.Comma THEN
-      Advance; Expr({}, r); v.y := r.x; v.kind := KPos
+      Advance; Expr({}, r); v.y := r.x; v.kind := KPos; v.obj := NIL
     ELSIF tok.kind = PicLexer.Between THEN
       Advance; Position(a); Expect(PicLexer.And); Position(b); Between(v.x, a, b, v)
     ELSIF tok.kind = PicLexer.Of THEN
@@ -677,7 +813,7 @@ BEGIN
   END;
   IF v.kind = KPos THEN
     WHILE (tok.kind = PicLexer.Plus) OR (tok.kind = PicLexer.Minus) DO
-      op := tok.kind; Advance; ExprPair(r);
+      op := tok.kind; Advance; ExprPair(r); v.obj := NIL;
       IF op = PicLexer.Plus THEN v.x := v.x + r.x; v.y := v.y + r.y
       ELSE v.x := v.x - r.x; v.y := v.y - r.y
       END
@@ -688,17 +824,27 @@ END Item;
 PROCEDURE Position(VAR v: Value);
 BEGIN
   Item({}, v);
-  IF v.kind # KPos THEN SyntaxError; v.kind := KPos; v.y := 0 END
+  IF v.kind # KPos THEN SyntaxError; v.kind := KPos; v.y := 0; v.obj := NIL END
 END Position;
 
 (* Attributes *)
 
-(* After a place given to "with": "+" or "-" and an expr-pair. *)
-PROCEDURE PositionRest;
-  VAR v: Value;
+(* v as a point. *)
+PROCEDURE ToPoint(VAR v: Value; VAR p: PicObjects.Point);
+BEGIN
+  p.x := v.x; p.y := v.y
+END ToPoint;
+
+(* After a place v given to "with": "+" or "-" and an expr-pair, added
+   to v or taken from it. *)
+PROCEDURE PositionRest(VAR v: Value);
+  VAR r: Value; op: INTEGER;
 BEGIN
   WHILE (tok.kind = PicLexer.Plus) OR (tok.kind = PicLexer.Minus) DO
-    Advance; ExprPair(v)
+    op := tok.kind; Advance; ExprPair(r); v.obj := NIL;
+    IF op = PicLexer.Plus THEN v.x := v.x + r.x; v.y := v.y + r.y
+    ELSE v.x := v.x - r.x; v.y := v.y - r.y
+    END
   END
 END PositionRest;
 
@@ -710,7 +856,7 @@ BEGIN
   IF tok.kind = PicLexer.Dot THEN
     Advance; Expect(PicLexer.Label);
     WHILE tok.kind = PicLexer.Dot DO Advance; Expect(PicLexer.Label) END;
-    Suffix; r.how := RLabel
+    v.obj := NIL; Suffix(v); r.how := RLabel
   ELSIF tok.kind = PicLexer.Corner THEN r.c := tok.sub; Advance
   ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
     IF tok.kind = PicLexer.DotVertex THEN r.how := RVertex ELSE r.how := RMid END;
@@ -723,7 +869,7 @@ BEGIN
 END RelativePath;
 
 (* "with" path, or "with" position, into s. A corner followed by "of" or
-   a label is a place. *)
+   a label is a place, and a place is taken as a point (WithPoint). *)
 PROCEDURE With(VAR s: PicObjects.Spec);
   VAR k: INTEGER; v: Value; r, r2: Relative; p: PicObjects.Point;
 BEGIN
@@ -733,14 +879,16 @@ BEGIN
     RelativePath(r);
     IF (tok.kind = PicLexer.Of) OR IsLabelStart() THEN
       IF tok.kind = PicLexer.Of THEN Advance END;
-      LabelRef; PositionRest; unknown := TRUE
+      LabelRef(v);
+      IF r.how = RCorner THEN CornerOf(r.c, v) ELSE VertexOf(r.n, r.how = RMid, v) END;
+      PositionRest(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
     ELSIF r.how = RCorner THEN PicObjects.WithCorner(s, r.c, r.c)
     ELSIF r.how = RVertex THEN PicObjects.WithVertex(s, r.n)
     ELSE PicObjects.WithMid(s, r.n)
     END
   ELSIF k = PicLexer.Dot THEN RelativePath(r); unknown := TRUE
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
-    IF Peek() = PicLexer.Of THEN Position(v); unknown := TRUE
+    IF Peek() = PicLexer.Of THEN Position(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
     ELSE RelativePath(r); PicObjects.WithCorner(s, r.c, r.c)
     END
   ELSIF (k = PicLexer.LParen) & ((Peek() = PicLexer.Corner) OR (ahead.kind = PicLexer.Dot)) THEN
@@ -749,7 +897,7 @@ BEGIN
     IF (r.how = RCorner) & (r2.how = RCorner) THEN PicObjects.WithCorner(s, r.c, r2.c)
     ELSE unknown := TRUE
     END
-  ELSE Position(v); p.x := v.x; p.y := v.y; PicObjects.WithPoint(s, p)
+  ELSE Position(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
   END
 END With;
 
@@ -765,12 +913,6 @@ BEGIN
   END;
   RETURN d
 END Direction;
-
-(* v as a point. *)
-PROCEDURE ToPoint(VAR v: Value; VAR p: PicObjects.Point);
-BEGIN
-  p.x := v.x; p.y := v.y
-END ToPoint;
 
 (* An object's attributes, into s. One given a value not known yet (a
    place, Phase 5.2) makes s inexact, which loses Here; those that
@@ -838,12 +980,12 @@ BEGIN
 END Attributes;
 
 (* An object of the kind given: its attributes, then the object placed,
-   if the picture is not given up. *)
+   if the picture is not given up; a label names it. *)
 PROCEDURE Object(VAR s: PicObjects.Spec);
   VAR o: PicObjects.Object;
 BEGIN
   Attributes(s);
-  IF ~quit THEN PicObjects.Make(s, o) END
+  IF ~quit THEN PicObjects.Make(s, o); boundObj := o END
 END Object;
 
 (* The kind of object a token box ... move names. *)
@@ -1034,9 +1176,24 @@ END Assignment;
 
 PROCEDURE ^Command(VAR block: BOOLEAN);
 
-(* After "LABEL :" and any separators: a position or a command. *)
+(* A label on the command names Here, as it is after it, known unless
+   Here is lost; or what is not known. *)
+PROCEDURE BindHere;
+BEGIN
+  boundObj := NIL; boundP := PicObjects.here; boundKnown := ~PicObjects.lost
+END BindHere;
+
+PROCEDURE BindUnknown;
+BEGIN
+  boundObj := NIL; boundP.x := 0; boundP.y := 0; boundKnown := FALSE
+END BindUnknown;
+
+(* After "LABEL :" and any separators: a position or a command, and
+   what the label names (boundObj ...): the object, or position, the
+   position names, or what the command's label names, as gpic's: an
+   object made, the first command in "{ }", or Here. *)
 PROCEDURE Labelled(VAR block: BOOLEAN);
-  VAR k: INTEGER; command: BOOLEAN; v: Value;
+  VAR k: INTEGER; command, before: BOOLEAN; v: Value;
 BEGIN
   k := tok.kind;
   IF k = PicLexer.Variable THEN
@@ -1045,15 +1202,21 @@ BEGIN
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN command := ~IsSideOf()
   ELSE command := ~IsExprStart()
   END;
-  IF command THEN Command(block) ELSE Position(v) END
+  IF command THEN Command(block)
+  ELSE
+    before := unknown; unknown := FALSE; Position(v);
+    boundObj := v.obj; boundP.x := v.x; boundP.y := v.y; boundKnown := ~unknown;
+    unknown := unknown OR before
+  END
 END Labelled;
 
 (* One command; block is set when none of ";", a new line or a
    closing bracket need follow it ("{...}", define, undef). *)
 PROCEDURE Command(VAR block: BOOLEAN);
-  VAR k: INTEGER; v: Value; r: Ropes.Rope; s: PicObjects.Spec; state: PicObjects.State;
+  VAR k: INTEGER; v: Value; r, name: Ropes.Rope; s: PicObjects.Spec;
+    state: PicObjects.State; b: PicObjects.Block;
 BEGIN
-  k := tok.kind;
+  k := tok.kind; BindHere;
   IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Primitive(k, s); Object(s)
   ELSIF k = PicLexer.Plot THEN  (* not followed yet *)
     Advance; Expr({}, v); Text(r);
@@ -1062,26 +1225,28 @@ BEGIN
   ELSIF IsText() THEN
     Text(r); PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r); Object(s)
   ELSIF k = PicLexer.LBracket THEN  (* placed in Phase 5.3 *)
-    Advance; PicObjects.Save(state); PicExpr.Open;
-    Statements(PicLexer.RBracket); PicExpr.Close; PicObjects.Restore(state);
+    Advance; PicObjects.Save(state); PicExpr.Open; PicObjects.OpenBlock(b);
+    Statements(PicLexer.RBracket);
+    PicObjects.CloseBlock(b); PicExpr.Close; PicObjects.Restore(state);
     Expect(PicLexer.RBracket);
-    PicObjects.Begin(s, PicObjects.Box); Attributes(s); PicObjects.Lose
+    PicObjects.Begin(s, PicObjects.Box); Attributes(s); PicObjects.Lose; BindUnknown
   ELSIF k = PicLexer.LBrace THEN
     Advance; PicObjects.Save(state); Statements(PicLexer.RBrace);
     Expect(PicLexer.RBrace); PicObjects.Restore(state); block := TRUE
   ELSIF k = PicLexer.Variable THEN Assignment
   ELSIF k = PicLexer.Label THEN
-    Advance; Expect(PicLexer.Colon);
+    name := tok.text; Advance; Expect(PicLexer.Colon);
     WHILE (tok.kind = PicLexer.Semicolon) OR (tok.kind = PicLexer.Newline) DO Advance END;
-    Labelled(block)
+    Labelled(block);
+    IF ~quit THEN PicObjects.SetLabel(name, boundObj, boundP, boundKnown) END
   ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN
     Advance; PicObjects.SetDirection(Direction(k))
   ELSIF k = PicLexer.Print THEN Advance; PrintArgs(r); IF ~quit THEN PicIO.Print(r) END
   ELSIF k = PicLexer.Command THEN Advance; PrintArgs(r)  (* written out: Phase 7.3 *)
   ELSIF k = PicLexer.Sh THEN AdvanceBody; ExpectBody
-  ELSIF k = PicLexer.Copy THEN Copy
-  ELSIF k = PicLexer.For THEN For
-  ELSIF k = PicLexer.If THEN If
+  ELSIF k = PicLexer.Copy THEN Copy; BindUnknown
+  ELSIF k = PicLexer.For THEN For; BindUnknown
+  ELSIF k = PicLexer.If THEN If; BindUnknown
   ELSIF k = PicLexer.Reset THEN Reset
   ELSIF k = PicLexer.Define THEN Define; block := TRUE
   ELSIF k = PicLexer.Undef THEN Undef; block := TRUE
@@ -1093,20 +1258,27 @@ BEGIN
   END
 END Command;
 
-(* Commands, each followed by ";" or a new line, up to closer. *)
+(* Commands, each followed by ";" or a new line, up to closer. What a
+   label on the first names is what a label on them all names. *)
 PROCEDURE Statements(closer: INTEGER);
-  VAR block: BOOLEAN;
+  VAR block, first: BOOLEAN; obj: PicObjects.Object; p: PicObjects.Point; known: BOOLEAN;
 BEGIN
+  first := TRUE; obj := boundObj; p := boundP; known := boundKnown;
   LOOP
     WHILE (tok.kind = PicLexer.Newline) OR (tok.kind = PicLexer.Semicolon) DO Advance END;
-    IF (tok.kind = closer) OR (tok.kind = PicLexer.EOF) THEN EXIT END;
+    IF (tok.kind = closer) OR (tok.kind = PicLexer.EOF) THEN
+      IF first & (closer # PicLexer.EOF) & (tok.kind = closer) THEN SyntaxError END;
+      EXIT
+    END;
     block := FALSE; Command(block);
+    IF first THEN obj := boundObj; p := boundP; known := boundKnown; first := FALSE END;
     IF ~(block OR (tok.kind = PicLexer.Newline) OR (tok.kind = PicLexer.Semicolon)
       OR (tok.kind = closer) OR (tok.kind = PicLexer.EOF) & (closer = PicLexer.EOF)) THEN
       SyntaxError
     END
   END;
-  IF (closer # PicLexer.EOF) & (tok.kind = PicLexer.EOF) THEN SyntaxError END
+  IF (closer # PicLexer.EOF) & (tok.kind = PicLexer.EOF) THEN SyntaxError END;
+  boundObj := obj; boundP := p; boundKnown := known
 END Statements;
 
 (* Recognises the picture that is PicInput's only source. *)

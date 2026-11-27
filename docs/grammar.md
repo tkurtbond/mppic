@@ -25,7 +25,10 @@ separator  = ";" | NEWLINE .
 Each command must be followed by `;`, a new line, the bracket that
 closes its block, or the end of the picture. The exceptions are a
 `{...}` block, `define` and `undef`, which need nothing after them:
-`define m {box} box` is two statements.
+`define m {box} box` is two statements. The statements of a
+`{...}` or `[...]` block must hold at least one command: `{}`, `{;}`
+and `[` with only new lines before `]` are syntax errors before the
+closing bracket. (`syntax-empty-blocks`)
 
 ```
 command  = primitive attributes
@@ -255,6 +258,15 @@ ref       = expr | "`" expr "'" .
   after `left`. (`syntax-errors`)
 - **`.x`, `.y`, `.ht`, `.wid` and `.rad`** after a place make a
   scalar primary. `A.x` is a number, and `A.x, A.y` a position.
+- **`upper left` and the like** are a suffix written without a dot,
+  `last box upper left`. After a dot the lexer takes the longest
+  corner word, so `last box.upper left` is a syntax error before
+  `upper`, and `.lower right` is `.l`, then the variable `ower`.
+  (`place-corners`, `lex-lookahead`)
+- **A corner of a position label** is the position, and so are its
+  `.v` and `.mid` in mppic (groff crashes on them: dialect-notes).
+  `.v` and `.mid` take a ref: `.v 2 of A`, `A.v 2`. (`place-labels`,
+  `place-vertices`)
 
 ## Errors
 
@@ -269,7 +281,12 @@ mppic:file:line: error: giving up on this picture
 
 - **X is the token as written in the picture**, except `:=`, which
   gpic shows as `':'`. (`syntax-errors`)
-- **The line is the line of the token** the error is before.
+- **The line is the line of the token** the error is before, except
+  that `north` ... `center`, `upper` and `lower`, when they are not
+  keywords and end their line, are reported at the next line, as
+  gpic, which has read the new line to decide, reports them. So is
+  any message given while they are the current token.
+  (`lex-lookahead`)
 - **A picture cut short by the end of the file is parsed as it is.**
   The messages for the end of the file (`end of file before .PE,
   .PF, or .PY` and `.PS was here`) come when the lexer first reads
@@ -285,9 +302,10 @@ mppic:file:line: error: giving up on this picture
   `there is no place 'A'`...) can give up on the picture before a
   syntax error mppic reports later in it. mppic evaluates expressions
   and variables as it parses, as groff does (Phase 4.1), so these come
-  in groff's order; `Here` is (Phase 4.2), other places are not until
-  Phase 5.2, and the bodies of if and for, copy and macros until Phase
-  7 (see dialect-notes.md, the end).
+  in groff's order; `Here` is (Phase 4.2), and other places (Phase
+  5.2), except those in or through `[ ]` blocks, until Phase 5.3, and
+  the bodies of if and for, copy and macros until Phase 7 (see
+  dialect-notes.md, the end).
 - **Error recovery across pictures** (decision 24, on purpose).
   After a then, else, do or sh body that has no delimiter or no
   closing one, groff seems to carry the body's state into the next
@@ -295,6 +313,10 @@ mppic:file:line: error: giving up on this picture
   `missing closing delimiter` at its `.PE`. mppic treats each picture
   on its own. The case tests keep such a body in the last picture of
   its file.
+- **No token read ahead is carried over** (decision 29, on purpose).
+  When groff gives up on a picture after it has read a token ahead,
+  after `north` ... `center`, `upper` or `lower`, that token begins
+  the next picture in the file. mppic drops it. (`lex-carry-over`)
 - **Unexpanded macros and for bodies.** See Bodies and Macros above:
   groff finds the syntax errors in these when it runs them, and mppic
   will once it runs them (Phase 7).

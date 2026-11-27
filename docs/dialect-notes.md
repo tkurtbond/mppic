@@ -66,10 +66,14 @@ Pinned by `test/PicLexerTest` unless a case is named.
 - **`north`, `south`, `east`, `west`, `top`, `bottom`, `start`, `end`
   and `center`** are keywords only before `of`, and `upper` and
   `lower` only before `left` or `right`. Anywhere else they are
-  variables.
+  variables. To know which, gpic reads the token after them; when
+  that is the new line ending their line (after blanks or a comment,
+  if any), a message about them, or about anything before that new
+  line, is reported at the next line. (`lex-lookahead`)
 - **After `.`** comes the longest corner or size word that follows
   (`.ne`, `.wid`, ...). `.v` takes as much of `ertex` as follows, and
-  `.mid` as much of `point`.
+  `.mid` as much of `point`. So `.lower` is `.l` and the variable
+  `ower`, and `.upper` a syntax error. (`lex-lookahead`)
 - **A string** ends at a new line, with `newline in string`. `\"` in
   it is a quote, and every other backslash is kept.
 - **A body** (after `then`, `else`, `do`, `sh`, `thru` and in
@@ -99,6 +103,9 @@ settled by running groff, is `docs/grammar.md`. In short:
   `missing closing delimiter`, and defines nothing. After `then`,
   `else`, `do` or `sh`, a syntax error follows it. (`body-define`,
   `body-then`)
+- **An empty block** is a syntax error before its `}` or `]`: `{}`,
+  `{;}`, `[ ]` with only new lines in it, labelled or not. A block
+  holding only an assignment is not empty. (`syntax-empty-blocks`)
 - **`:=` is shown as `':'`** in a syntax error. Every other token is
   shown as written. (`syntax-errors`)
 - **End of file before `.PE`**: the partial picture is parsed. Its
@@ -226,9 +233,10 @@ capitalised; `here` is a variable). The cases are `place-*`.
   `.nw`, `left` as `.w`), a point (x, y) from the start of a path or
   the centre of a closed object, `(.a, .b)` (x from corner a, y from
   corner b), and on a polygon `.v n` and `.mid n`, its nth point and
-  the middle of the side from it to the next, counted from 1 (a number
-  out of range names the start). On a line `.v` and `.mid` name its
-  start, and on a move everything does.
+  the middle of the side from it to the next, counted from 1 (for a
+  number out of range, mppic names the start: see "Differences from
+  gpic, on purpose"). On a line `.v` and `.mid` name its start, and on
+  a move everything does.
 - **A line's corners** are its ends: `.n` is the end if it is higher
   than the start, else the start, and `.s`, `.e` and `.w` likewise;
   `.ne`, `.nw`, `.se` and `.sw` are the start; `.c` is halfway from
@@ -264,6 +272,27 @@ capitalised; `here` is a variable). The cases are `place-*`.
   the start to the centre. `at` sets only the centre, leaving the ends
   where they were, as groff does. `wid`, `ht`, `then` and `same` do
   nothing to it. (`place-arcs`, `place-paths`, `dump-arcs`)
+- **Places** (`place-corners`, `place-labels`, `place-ordinals`,
+  `dump-places`): an object named alone is its centre, if it is a box,
+  circle, ellipse, text or arc, the end of a move, and the start of
+  anything else. Its corners are as for `with`, by dot (`.ne`, also
+  `.t`, `.b`, `.l`, `.r`, `.top`, `.bot` ...) or before `of` (`north
+  of`, `upper left of`, `bottom of`; not `bot of`, a variable), but a
+  polygon's `.c` is the mean of its points. `.ht` and `.wid` are a
+  closed object's, `.rad` a circle's or ellipse's (half its width) or
+  an arc's, and anything else's 0. `nth box`, `` `expr'th box ``,
+  `nth last box` and `last box` count, from 1, the objects of that
+  type in the picture, outside `[ ]` blocks, the number truncated;
+  `last []` and `nth []` are blocks. `there is no 3rd box` (and
+  `there is no 1st last box` for `last box`) and `there is no place
+  'X'` give up on the picture.
+- **Labels**: `A: object` names the object, `A: position` the
+  position, and `A: {...}` the first object made by the block's
+  first command. A label may be set again, even from itself
+  (`Box1: Box1 + 1,1`). A position's corners, `.v` and `.mid` are the
+  position itself, and its sizes 0. At the end of a picture its
+  labels become positions where their objects were, and last into the
+  pictures after. Labels set in `[ ]` are its own (Phase 5.3).
 - **Text** is `wid` wide, or `textwid` (0), and `ht` high, or `textht`
   (0) times the number of strings. Strings in a box do not change its
   size. (`place-text`)
@@ -393,8 +422,8 @@ nothing):
 
 The first four are decision 10 (PLAN.md). The next two, decisions 22
 and 23, follow C where glibc does not, and keep a NUL out of a
-message. The next is decision 24, and the last two avoid what look
-like groff's bugs.
+message. The next two are decisions 24 and 29, and the last four
+avoid what look like groff's bugs.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -424,6 +453,11 @@ like groff's bugs.
   of every later picture in the file; mppic reads the next picture
   as usual. (`body-then`, `body-none`: each such body is in the last
   picture of its file)
+- **No token is carried into the next picture** (decision 29). After
+  `north` ... `center`, `upper` or `lower`, gpic reads a token ahead;
+  if the picture is then given up on, gpic begins the next picture
+  in the file with that token, and reports a syntax error before the
+  one after it. (`lex-carry-over`)
 - **`chop` on a polygon is ignored.** groff writes NaN for the
   picture's size (`.PS -nani -nani`), which troff cannot use.
 - **`with .mid n` on a polygon** names the middle of the side from
@@ -431,25 +465,29 @@ like groff's bugs.
   groff does this for the sides between (`.mid 2` of a triangle); for
   the first side, and the last, it gives points that depend on where
   the polygon is put, none of them on the side.
+- **`.v` and `.mid` of a position label** are the position; gpic
+  crashes (a segmentation fault). (`place-vertices`)
+- **`.v n` and `.mid n` out of a polygon's range** name its start;
+  gpic reads memory it has not set, and prints numbers such as
+  `4.00193e-322`. (`place-vertices`)
 
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):
 
-- **Places other than `Here`** (`A`, `last box`, `A.x`, corners) have
-  no values until Phase 5.2: they are 0, and after one is used in a
+- **`plot`, and `[ ]` blocks** (Phase 5.3) are not followed: the
+  object is placed with 0 for what it is not given, and Here is lost
+  until the picture ends, or a `{ }` begun before restores it. A
+  place in a block, or reached through one (`last [].A`, `last []`,
+  an object made in one), is not known, and neither is Here while it
+  is lost, nor an object placed by either: after one is used in a
   picture, mppic reports no error that evaluation finds (division by
-  zero, `:=` with no variable and the like) for the rest of it, and
-  `print` writes 0 where gpic writes the place's coordinate.
-- **An object given a place other than Here** (`at A`, `with .A.ne`,
-  `with .n of A`), **`plot`**, and **`[ ]` blocks** (Phase 5.3) are
-  not followed: the object is placed with 0 for what it is not given,
-  and Here is lost until the picture ends, or a `{ }` begun before
-  restores it. Using Here while it is lost is as using any other
-  place. (`place-inexact`)
+  zero, `there is no ...` and the like) for the rest of it, and
+  `print` writes 0 for it. (`place-inexact`)
 - **`if` and `for` bodies, `copy` and macro uses** are passed by, not
   run, until Phase 7; after the first, mppic reports no error that
   evaluation finds for the rest of the run, since the variables may
-  not have the values gpic would give them.
+  not have the values gpic would give them. A label on one (`A: if 1
+  then {box}`, where gpic names (0, 0)) is not known.
 - **`.PS wid ht`** does not scale the picture until Phase 5.4.
 - **Macro uses and `for` bodies** are not checked until Phase 7
   expands and runs them.

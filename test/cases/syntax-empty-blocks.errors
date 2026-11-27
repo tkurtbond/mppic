@@ -1,0 +1,13 @@
+mppic:syntax-empty-blocks.pic:4: error: syntax error before '}'
+mppic:syntax-empty-blocks.pic:4: error: giving up on this picture
+mppic:syntax-empty-blocks.pic:7: error: syntax error before '}'
+mppic:syntax-empty-blocks.pic:7: error: giving up on this picture
+mppic:syntax-empty-blocks.pic:11: error: syntax error before ']'
+mppic:syntax-empty-blocks.pic:11: error: giving up on this picture
+mppic:syntax-empty-blocks.pic:14: error: syntax error before '}'
+mppic:syntax-empty-blocks.pic:14: error: giving up on this picture
+mppic:syntax-empty-blocks.pic:17: error: syntax error before ']'
+mppic:syntax-empty-blocks.pic:17: error: giving up on this picture
+mppic:syntax-empty-blocks.pic:26: error: syntax error before '}'
+mppic:syntax-empty-blocks.pic:26: error: giving up on this picture
+1

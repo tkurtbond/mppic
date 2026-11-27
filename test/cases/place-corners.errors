@@ -1,0 +1,28 @@
+mppic:place-corners.pic:3: error: syntax error before 'move'
+mppic:place-corners.pic:3: error: giving up on this picture
+mppic:place-corners.pic:13: error: there is no variable 'bot'
+mppic:place-corners.pic:13: error: giving up on this picture
+0.6 0.3 0.512132, 0.212132
+0
+0 0 0
+0, 0 1, 0 2, 0
+0, 0 2.75, 1 4, 0 1.5, 1.5
+4, 0 4, 0 2, 0
+4, 1 0 0
+2.75, 1
+0, 0
+0.75, 0 0.75, 0
+0.375, 0 0.25, 0
+0.375, 0 0.625
+0.5
+mppic:place-corners.pic:39: error: syntax error before '.x'
+mppic:place-corners.pic:39: error: giving up on this picture
+0.375, 0
+mppic:place-corners.pic:42: error: syntax error before '.x'
+mppic:place-corners.pic:42: error: giving up on this picture
+1.375, 1
+0.375, -0.25 0.375, 0.25 0, 0 0.75, 0
+mppic:place-corners.pic:47: error: there is no variable 'bot'
+mppic:place-corners.pic:47: error: giving up on this picture
+mppic:place-corners.pic:50: error: syntax error before 'upper'
+mppic:place-corners.pic:50: error: giving up on this picture

@@ -1,0 +1,23 @@
+2 0 0.5, 1
+1, 1 1, 1
+1.375, 1
+1, 2
+2, 1
+0 2.375, 1.25
+1
+1.375, 2
+1.375, 1.5
+1
+1.375, 1.5
+mppic:place-labels.pic:18: error: there is no place 'N'
+mppic:place-labels.pic:18: error: giving up on this picture
+0.25, 0
+1, 2 1, 2 1, 2 0 1
+1, 2 0 0 0.5, 0 0.5, 1 1, 1 1.375, 2 1.375, 1.5
+mppic:place-labels.pic:28: error: there is no 1st box
+mppic:place-labels.pic:28: error: giving up on this picture
+5, 5 0 0 5, 5
+mppic:place-labels.pic:37: error: there is no place 'Z'
+mppic:place-labels.pic:37: error: giving up on this picture
+mppic:place-labels.pic:43: error: syntax error before '}'
+mppic:place-labels.pic:43: error: giving up on this picture

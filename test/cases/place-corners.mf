@@ -1,0 +1,51 @@
+% mppic: picture 1 (place-corners.pic:1): .PS
+% box; circle at 2,0; ellipse at 4,0; arc; line from 0,1 to 1,2; move to 3,3
+% print 1st box " " 1st circle " " 1st ellipse " " last arc " " last line " " last move
+% print 1st box.ne " " 1st circle.ne " " 1st ellipse.sw " " last arc.n " " last line.n " " last move.ne
+% print 1st box.ht " " 1st circle.wid " " 1st ellipse.rad " " last arc.rad " " last line.ht
+% print 1st box.start " " 1st box.end " " last arc.start " " last arc.end " " last move.start
+% print 1st box.t " " 1st box.top " " 1st box.b " " 1st box.bot " " 1st box.bottom
+% print 1st box.l " " 1st box.left " " 1st box.r " " 1st box.right " " 1st box.center
+% print 1st box.height " " 1st box.width
+% mppic: end of picture 1 (place-corners.pic:10): .PE
+% mppic: picture 2 (place-corners.pic:11): .PS
+% box at 1,1
+% print bot of last box " " bottom of last box " " left of last box " " right of last box
+% print start of last box " " end of last box " " center of last box " " top of last box
+% print north of last box " " south of last box " " east of last box " " west of last box
+% print upper left of last box " " lower right of last box " " upper right of last box
+% print .ne of last box " " .n last box " " last box .ne " " last box.n.x " " last box.c - 1,1
+% mppic: end of picture 2 (place-corners.pic:18): .PE
+% mppic: picture 3 (place-corners.pic:19): .PS
+% circle rad 0.3; print last circle.ht " " last circle.rad " " last circle.ne
+% box rad 0.1; print last box.rad
+% "a" "b"; print last "".ht " " last "".wid " " last "".rad
+% spline from 0,0 to 1,1 to 2,0; print last spline " " last spline.c " " last spline.e
+% mppic: end of picture 3 (place-corners.pic:24): .PE
+% mppic: picture 4 (place-corners.pic:25): .PS
+% polygon from 0,0 to 4,0 to 4,1 to 3,3
+% print last polygon " " last polygon.c " " last polygon.v 2 " " last polygon.mid 4
+% print last polygon.v 2.5 " " .v 2 of last polygon " " .mid 1 of last polygon
+% print last polygon.v `3' " " last polygon.ht " " last polygon.rad
+% circle with .c at last polygon.c; print last circle
+% box with .v 2.5 at 0,0; print last box
+% box; print last box.v 2 " " last box.mid 1
+% mppic: end of picture 4 (place-corners.pic:33): .PE
+% mppic: picture 5 (place-corners.pic:34): .PS
+% A: box; print 1/2 between A.n and A.s " " 1/3 of the way between A.w and A.e
+% print 1/2 <A.nw, A.se> " " A.c.x + A.n.y
+% mppic: end of picture 5 (place-corners.pic:37): .PE
+% mppic: picture 6 (place-corners.pic:38): .PS
+% box; print 1st box.ht.x
+% mppic: end of picture 6 (place-corners.pic:40): .PE
+% mppic: picture 7 (place-corners.pic:41): .PS
+% box; print (1st box).x
+% mppic: end of picture 7 (place-corners.pic:43): .PE
+% mppic: picture 8 (place-corners.pic:44): .PS
+% Box1: box; Box1: Box1 + 1,1; print Box1
+% print last box.bot " " last box.t " " last box.l " " last box.r
+% print bot of last box
+% mppic: end of picture 8 (place-corners.pic:48): .PE
+% mppic: picture 9 (place-corners.pic:49): .PS
+% box; print last box.upper left
+% mppic: end of picture 9 (place-corners.pic:51): .PE

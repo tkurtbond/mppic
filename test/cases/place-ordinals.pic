@@ -1,0 +1,70 @@
+.PS
+box; box; box; x = 2
+print 1st box " " 2nd box " " 3rd box " " last box " " 2nd last box " " 3rd last box
+print `x'th box " " `x-1'th box " " `x+0.9'th box " " `x'th last box
+line; line ->; arrow; spline; "x"; box "y"
+print last line " " 2nd last line " " last arrow " " last spline " " last ""
+.PE
+.PS
+box; box; print 3rd box
+.PE
+.PS
+box; print 2nd last box
+.PE
+.PS
+print last circle
+.PE
+.PS
+box; print `0.9'th box
+.PE
+.PS
+print `-1'th box
+.PE
+.PS
+print `-21'th box
+.PE
+.PS
+print `1e10'th box
+.PE
+.PS
+print `111'th box
+.PE
+.PS
+print `112'th box
+.PE
+.PS
+print `12'th box
+.PE
+.PS
+print `23'th box
+.PE
+.PS
+[box]; print last box
+.PE
+.PS
+box; [print last box]
+.PE
+.PS
+box "x"; print last ""
+.PE
+.PS
+line ->; print last arrow
+.PE
+.PS
+arrow; print last line
+.PE
+.PS
+box; polygon; ellipse
+.PE
+.PS
+print last ellipse " " 1st polygon
+.PE
+.PS
+print 1st arc
+.PE
+.PS
+print 1st spline
+.PE
+.PS
+box; print last move
+.PE

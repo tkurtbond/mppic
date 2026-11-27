@@ -14,7 +14,8 @@ mppic:place-inexact.pic:21: error: division by zero
 mppic:place-inexact.pic:21: error: giving up on this picture
 mppic:place-inexact.pic:24: error: division by zero
 mppic:place-inexact.pic:24: error: giving up on this picture
-0
+mppic:place-inexact.pic:27: error: division by zero
+mppic:place-inexact.pic:27: error: giving up on this picture
 mppic:place-inexact.pic:30: error: division by zero
 mppic:place-inexact.pic:30: error: giving up on this picture
 mppic:place-inexact.pic:33: error: division by zero

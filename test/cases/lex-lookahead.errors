@@ -1,0 +1,12 @@
+mppic:lex-lookahead.pic:7: error: there is no variable 'north'
+mppic:lex-lookahead.pic:7: error: giving up on this picture
+mppic:lex-lookahead.pic:10: error: there is no variable 'upper'
+mppic:lex-lookahead.pic:10: error: giving up on this picture
+mppic:lex-lookahead.pic:14: error: there is no variable 'lower'
+mppic:lex-lookahead.pic:14: error: giving up on this picture
+mppic:lex-lookahead.pic:19: error: syntax error before 'upper'
+mppic:lex-lookahead.pic:19: error: giving up on this picture
+mppic:lex-lookahead.pic:21: error: there is no variable 'ower'
+mppic:lex-lookahead.pic:21: error: giving up on this picture
+mppic:lex-lookahead.pic:24: error: there is no variable 'upper'
+mppic:lex-lookahead.pic:24: error: giving up on this picture

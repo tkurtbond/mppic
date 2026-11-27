@@ -1,0 +1,6 @@
+mppic:lex-carry-over.pic:7: error: there is no variable 'upper'
+mppic:lex-carry-over.pic:7: error: giving up on this picture
+2
+mppic:lex-carry-over.pic:13: error: syntax error before 'upper'
+mppic:lex-carry-over.pic:13: error: giving up on this picture
+0.375, 0
