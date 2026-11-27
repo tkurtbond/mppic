@@ -1,0 +1,29 @@
+ok   - sprintf("%g") -> [1]
+ok   - sprintf("a") -> [a]
+ok   - sprintf("") -> []
+ok   - sprintf("%%") -> [%]
+ok   - sprintf("100%%") -> [100%]
+ok   - sprintf("%5%") -> [%]
+ok   - sprintf("%d") -> [%d] invalid sprintf conversion specifier 'd'
+ok   - sprintf("%s") -> [%s] invalid sprintf conversion specifier 's'
+ok   - sprintf("%g") -> [%g] too few arguments to sprintf
+ok   - sprintf("%g %g") -> [1 %g] too few arguments to sprintf
+ok   - sprintf("%g x %g y") -> [1 x %g y] too few arguments to sprintf
+ok   - sprintf("%d x %g y") -> [%d x %g y] invalid sprintf conversion specifier 'd'
+ok   - sprintf("%5.2d|%g") -> [%5.2d|%g] invalid sprintf conversion specifier 'd'
+ok   - sprintf("%") -> [%] invalid sprintf conversion specifier ''
+ok   - sprintf("abc%") -> [abc%] invalid sprintf conversion specifier ''
+ok   - sprintf("%*g") -> [%*g] invalid sprintf conversion specifier '*'
+ok   - sprintf("%.*g") -> [%.*g] invalid sprintf conversion specifier '*'
+ok   - sprintf("%lf") -> [%lf] invalid sprintf conversion specifier 'l'
+ok   - sprintf("%-05g|") -> [1    |]
+ok   - sprintf("%+ g") -> [+1]
+ok   - sprintf("%5%|%g") -> [%|7]
+ok   - sprintf("%5.2f|%-8.3e|%+g|% g|%#g|%05.1f") -> [ 3.14|2.500e+00|+3| 4|5.00000|-02.2]
+ok   - sprintf("%#.0f|%#.0e|%#.3g") -> [1.|2.e+00|3.00]
+ok   - sprintf("%.0g|%.g|%.f") -> [2|2|2]
+ok   - sprintf("%g|%g|%g") -> [1e-05|123456|1.23457e+06]
+ok   - sprintf("%E|%G") -> [1.000000E+300|1E-10]
+ok   - sprintf("%010.3e") -> [-1.500e+00]
+ok   - sprintf("%g|%E|%5.1f|%+G|%05g") -> [inf|INF| -inf|+INF|  inf]
+ok   - sprintf("%g and %g") -> [1 and 2]

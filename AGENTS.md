@@ -22,9 +22,10 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-26: Phase 1 done (the build, and a program that finds
-pictures and writes each as MetaPost comments). Phase 2 is next. See
-PLAN.md's State.
+As of 2026-11-27: Phases 1 and 2 done (the build, a program that finds
+pictures and writes each as MetaPost comments, and the groundwork:
+`PicTables`, `PicFormat`, `PicSprintf`). Phase 3 is next. See PLAN.md's
+State.
 
 ## Reference material
 

@@ -1,0 +1,36 @@
+#!/bin/sh
+# mkformatexpected [TEST]
+#
+# Writes, to standard output, what test/PicFormatTest.Mod (or TEST)
+# should print: for each of its F("format") lines and each of its
+# V("value") lines, "format value [text]", where text is what C's printf
+# makes of the value; then "ok   - name" for each of its Check and
+# Report lines. Run it, and check what changed, when cases are added:
+#
+#     tools/mkformatexpected > test/PicFormatTest.expected
+#
+# awk's printf is used, not the shell's: awk reads and formats numbers
+# as C doubles, as pic does, while bash's printf and coreutils' printf
+# use long doubles, whose digits differ (%.20f of 0.1 is
+# 0.10000000000000000555 as a double, 0.10000000000000000000 as a long
+# double). It needs an awk whose printf is C's (gawk, BSD awk, mawk).
+#
+# glibc's printf gets %#g wrong when rounding carries into a new digit:
+# it writes 1.e+06 for 999999.5, not 1.00000e+06 as C asks and the BSDs
+# write. mppic does what C asks, and the line is corrected here.
+
+test=${1:-test/PicFormatTest.Mod}
+
+sed -n 's/^F("\(.*\)");$/F \1/p; s/^V("\(.*\)");$/V \1/p' "$test" |
+awk '
+  /^F / { f[nf++] = substr($0, 3) }
+  /^V / { v[nv++] = substr($0, 3) }
+  END {
+    for (i = 0; i < nf; i++)
+      for (j = 0; j < nv; j++)
+        printf "%s %s [" f[i] "]\n", f[i], v[j], v[j] * 1
+  }' |
+sed 's/^%#g 999999.5 \[1\.e+06\]$/%#g 999999.5 [1.00000e+06]/'
+
+sed -n 's/^ *Check("\([^"]*\)", [^,]*, "\([^"]*\)");$/ok   - \1 -> \2/p
+        s/^ *Report(.*, "\([^"]*\)");\{0,1\}$/ok   - \1/p' "$test"

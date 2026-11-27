@@ -238,9 +238,9 @@ assigned.
   (Design, decision 20), `-v` and `--help`.
 - `tools/runcases` and a first case test, to prove the harness.
 
-## Phase 2: Groundwork
+## Phase 2: Groundwork [done]
 
-### Phase 2.1: `PicTables`
+### Phase 2.1: `PicTables` [done]
 
 - An open-hashing map from a Rope to a value (a pointer to a record
   the caller extends), over `Ropes.Hash` and `Ropes.Equal`, growing as
@@ -249,16 +249,18 @@ assigned.
   blocks.
 - Unit tests, including 100,000 keys under `-O2`.
 
-### Phase 2.2: `PicFormat`
+### Phase 2.2: `PicFormat` [done]
 
 - `Fixed`, `Scientific`, `General` and `Pad`, writing into a Rope,
   correctly rounded, with infinities and NaNs written as C's
   `printf` writes them.
 - Unit tests against C's `printf` output, recorded in the
-  `.expected` file (made once with the shell's `printf`), for a table
-  of values and precisions.
+  `.expected` file, for a table of values and precisions. It is made
+  with awk's `printf` (`tools/mkformatexpected`), not the shell's:
+  bash's and coreutils' `printf` use `long double`, whose digits are
+  not a `double`'s.
 
-### Phase 2.3: pic's `sprintf`
+### Phase 2.3: pic's `sprintf` [done]
 
 - Parse a format string (`%%`, `%e`, `%E`, `%f`, `%g`, `%G`, with
   flags, width and precision, `pic.pdf` §13) and call `PicFormat`;
@@ -476,3 +478,23 @@ assigned.
   seen to fail (status 1) on a changed expected output and on a wrong
   status; `-o` writes the file, and one it cannot create is fatal (3).
   No unit tests yet (none needed until Phase 2).
+- 2026-11-27: Phase 2 done. Written: `src/PicTables.Mod` (Ropes to
+  entries the caller extends, chained buckets that double at three
+  quarters full, insertion order, parent scopes), `src/PicFormat.Mod`
+  (`Format` with C's flags, width and precision, and `Fixed`,
+  `Scientific`, `General`, `Pad`, over the runtime's `RealDigits`),
+  `src/PicSprintf.Mod` (pic's `sprintf`, its errors as gpic's),
+  `tools/mkformatexpected`, halt codes 101 and 102, and the sprintf
+  section of `docs/dialect-notes.md`. groff 1.25.0's `pic` was run as
+  a black box for sprintf: a bad conversion or too few arguments is
+  reported, the format is copied from its `%` on, and the exit status
+  stays 0; extra arguments are ignored; `%5%` is `%`. One difference:
+  glibc writes `%#g` of 999999.5 as `1.e+06`, C and the BSDs as
+  `1.00000e+06`, and so does mppic. Verified: `make test` from clean
+  passes under `-O2` and `-OC`: PicTablesTest 27 of 27 (with 100,000
+  keys), PicFormatTest 1,209 table lines the same as C's `printf` (39
+  formats by 31 values, from 0 and -0 to 5e-324 and the largest
+  double) and 17 checks (infinities, NaNs, the other procedures),
+  PicSprintfTest 29 of 29, and the 14 case tests. `%.1100f`, `%.900e`,
+  `%.900g` and `%#.900g` of 5e-324 matched awk's `printf` byte for
+  byte under both models (a check run once, not kept).

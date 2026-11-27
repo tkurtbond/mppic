@@ -28,6 +28,28 @@ case test that pins it (`test/cases/<name>`). gpic was run as
 - **Standard input** is named `<standard input>` in messages.
   (`stdin-whole`)
 
+### sprintf
+
+gpic was run with `box sprintf(...)`, and its label read. Pinned by
+`test/PicSprintfTest`.
+
+- **A conversion other than `%%`, `%e`, `%E`, `%f`, `%g` and `%G`**
+  (with flags, width and precision as digits; `*` and `l` are not
+  taken) gives `error: invalid sprintf conversion specifier 'c'`, `c`
+  the character after the flags, width and precision. The text is the
+  format before the conversion, done, and the rest of the format from
+  its `%`, as it is: `sprintf("%d x %g", 1)` is `%d x %g`.
+- **Too few arguments** gives `error: too few arguments to sprintf`, and
+  the same text: `sprintf("%g x %g", 1)` is `1 x %g`. **Arguments left
+  over** are ignored, silently.
+- **Neither error changes the exit status**, which stays 0.
+- **A width or precision with `%%` is ignored**: `%5%` is `%`.
+- **Infinities and NaNs** are written as glibc writes them: `inf`,
+  `-inf`, `nan`, `-nan` (by the sign bit), capitals for `%E` and `%G`,
+  padded with spaces even under `0`. `log(-1)` gives `nan`, and
+  `(1e308*10)-(1e308*10)` gives `-nan` on x86.
+- **-0** keeps its sign: `sprintf("%g", -0)` is `-0`.
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -43,7 +65,8 @@ case test that pins it (`test/cases/<name>`). gpic was run as
 
 ## Differences from gpic, on purpose
 
-These are decision 10 (PLAN.md).
+The first four are decision 10 (PLAN.md). The last two follow C where
+glibc does not, and keep a NUL out of a message.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -59,3 +82,11 @@ These are decision 10 (PLAN.md).
 - **gpic's options that only change its TeX output** are ignored:
   `-c` and `-z` with a warning, and `-t`, `-n`, `-D` and `-T dev`
   silently. (`ignored-options`)
+- **`%#g` when rounding carries into a new digit**: glibc, and so gpic
+  on Linux, writes `sprintf("%#g", 999999.5)` as `1.e+06`, dropping the
+  zeros `#` keeps; C asks for `1.00000e+06`, which the BSDs' printf
+  writes, and so does mppic. (`test/PicFormatTest`,
+  `tools/mkformatexpected`)
+- **A `%` at the end of a sprintf format** is reported as
+  `invalid sprintf conversion specifier ''`; gpic writes a NUL byte
+  between the quotes. (`test/PicSprintfTest`)

@@ -47,6 +47,8 @@ List each code here when it is assigned: the code, `HALT` or
 | Code | Kind | Module | Meaning |
 |---|---|---|---|
 | 100 | `ASSERT` | `PicIO` | `WriteInt` was given a negative number |
+| 101 | `ASSERT` | `PicTables` | `Put` was given an entry that is in a table |
+| 102 | `ASSERT` | `PicFormat` | `Fixed`, `Scientific` or `General` was given a negative precision |
 
 ## Checking again
 

@@ -1,0 +1,27 @@
+ok   - empty table
+ok   - put and find
+ok   - missing key
+ok   - empty key missing
+ok   - empty key
+ok   - insertion order
+ok   - replace keeps the place
+ok   - key found by value, not identity
+ok   - delete first
+ok   - delete last
+ok   - delete missing
+ok   - put again after delete goes last
+ok   - delete middle
+ok   - delete all
+ok   - delete while iterating
+ok   - parents
+ok   - lookup through parents
+ok   - find looks only in the table
+ok   - lookup misses in every scope
+ok   - inner delete uncovers outer
+ok   - delete does not reach parents
+ok   - 100000 keys: count
+ok   - 100000 keys: each found
+ok   - 100000 keys: in order
+ok   - 100000 keys: one more missing
+ok   - 100000 keys: delete half
+ok   - 100000 keys: the rest found
