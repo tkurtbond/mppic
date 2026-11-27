@@ -52,7 +52,7 @@ Made by the user on 2026-11-26, on the questions of §7.
    `pic.pdf` says nothing, follow groff. Where they disagree, follow
    groff and record the case, with the test that pins it, in
    `docs/dialect-notes.md`.
-6. **Text in labels** goes to TeX untouched. A `-troff-text` option
+6. **Text in labels** goes to TeX untouched. A `--troff-text` option
    translates troff's font, size and special-character escapes
    (`\fB`, `\s-2`, `\(em`) for imported figures.
 7. **Output form:** plain MetaPost (`beginfig`, `btex…etex`) and
@@ -95,10 +95,12 @@ Made by the user on 2026-11-26, on the questions of §7.
 19. **The first commit is on `main`** (2026-11-26): the research,
     AGENTS.md and this plan; `devel` is made from it, and work goes on
     there.
-20. **mppic's own options** (2026-11-26): `-metafun` (the default)
-    and `-mpost` choose the output form; `-dump` writes the geometry
-    dump; `-troff-text` (decision 6); `-o file` writes to a file
-    instead of standard output.
+20. **mppic's own options** (2026-11-26): `--metafun` (the default)
+    and `--mpost` choose the output form; `--dump` writes the geometry
+    dump; `--troff-text` (decision 6); `-o file` writes to a file
+    instead of standard output. The long options take two dashes, as
+    ArgParser reads them (the user, 2026-11-26; first proposed with
+    one).
 21. **Arrowheads are in the geometry dump as groff draws them**
     (2026-11-26). groff draws a solid head as a filled triangle and
     its outline and shortens the line under it by `arrowht`; with
@@ -154,16 +156,20 @@ Made by the user on 2026-11-26, on the questions of §7.
   - `PicEnv`: the built-in variables, `reset`, `scale`.
   - `PicOutput`: the driver interface; `PicDump`, `PicMetaPost` (plain
     and MetaFun, which share most of their code): the drivers.
-  - `PicTroff`: `-troff-text`'s translation of escapes.
+  - `PicTroff`: `--troff-text`'s translation of escapes.
   - `mppic`: the main module, options, `.PS`/`.PE` scanning.
-- **Command line:** gpic's options: `-S` and `-U` as gpic; `-v` and
-  `--help`; `-t`, `-c`, `-C`, `-n`, `-z`, `-D`, `-T dev` accepted and
-  ignored, with a warning where they would change gpic's output.
-  mppic's own: `-metafun`, `-mpost`, `-dump`, `-troff-text` and
-  `-o file` (decision 20).
-- **Errors** in a picture are reported as `mppic: file:line: ...`, and
-  mppic goes on to the next `.PE` and exits with 1, as gpic does; a bad
-  command line exits with 2. HALT, with a code in mppic's range
+- **Command line:** gpic's options: `-S` and `-U` as gpic; `-C` (end
+  lines `.PS` and `.PE` followed by any character); `-v`/`--version`
+  and `--help`; `-t`, `-n`, `-D` and `-T dev` accepted and ignored, and
+  `-c` and `-z`, which would change gpic's TeX output, ignored with a
+  warning. mppic's own: `--metafun`, `--mpost`, `--dump`,
+  `--troff-text` and `-o file` (decision 20).
+- **Errors** are reported as gpic reports them: `mppic:file:line:
+  error: ...` (or `warning:`) on standard error. After an error in a
+  picture mppic goes on, and exits with 1 at the end; a bad command
+  line exits with 2, and a file that cannot be opened is fatal, with
+  3, as in groff 1.25 (a status pic(1) does not list;
+  `docs/dialect-notes.md`). HALT, with a code in mppic's range
   (below), is kept for what should never happen.
 
 ## Halt codes
@@ -180,9 +186,11 @@ assigned.
   `test/<Name>Test.expected`, and the case tests (`tools/runcases`):
   each `test/cases/<name>.pic` is run through mppic, with the extra
   arguments in `<name>.args` if there is one, and compared with the
-  committed `<name>.dump` (the geometry dump), `<name>.mp` and
-  `<name>.mf` that exist beside it; standard error with
-  `<name>.errors`, or nothing. Both run under `-O2` and `-OC`.
+  committed `<name>.dump` (the geometry dump, `--dump`), `<name>.mp`
+  (plain MetaPost, `--mpost`) and `<name>.mf` (MetaFun, `--metafun`)
+  that exist beside it; standard error with `<name>.errors`, or
+  nothing; the exit status with `<name>.status`, or 0. A case whose
+  name starts with `stdin-` is read from standard input. Both run under `-O2` and `-OC`.
   `make test` needs neither groff nor ConTeXt.
 - **The geometry dump** (`docs/developer/geometry-dump.md`) is one
   line per drawn primitive: its kind, its points in inches, and the
@@ -203,9 +211,9 @@ assigned.
   tests in plain MetaPost and MetaFun and compares them with committed
   PNGs, within a tolerance.
 
-## Phase 1: The repository and the skeleton
+## Phase 1: The repository and the skeleton [done]
 
-### Phase 1.1: Repository files and the build
+### Phase 1.1: Repository files and the build [done]
 
 - `README.md`, `LICENSE` (BSD 3-Clause, as the other Oberon projects),
   `.gitattributes`, `.gitignore`.
@@ -216,10 +224,10 @@ assigned.
   one that is not (decision 15).
 - `docs/developer/halt-codes.md`, from podoc's, with mppic's range.
 
-### Phase 1.2: A program that runs
+### Phase 1.2: A program that runs [done]
 
 - `PicIO`: reading files and standard input, buffered output to
-  standard output, `mppic: file:line: ` messages, the exit statuses.
+  standard output, gpic's `mppic:file:line:` messages, the exit statuses.
 - `mppic` reads the files named on the command line (or standard
   input), finds the `.PS`/`.PE` blocks, or takes the whole file as one
   picture where there is no `.PS`, and writes each picture's text,
@@ -264,7 +272,9 @@ assigned.
 ### Phase 3.1: `PicInput` and `PicLexer`
 
 - `PicInput`: a stack of input sources (file, string), each with a
-  name and line number, that the lexer reads characters from.
+  name and line number, that the lexer reads characters from. It
+  reads the pictures `PicFile` (Phase 1.2) finds, through a
+  `PicFile.Handler` in place of mppic's echo.
 - `PicLexer`: the lexical items of `pic.pdf` §21.1: numbers (with
   exponents and the `i` suffix), strings, names and labels, `.corner`
   suffixes, `1st`/`2nd`/`nth`, operators, comments, `\` continuation,
@@ -368,7 +378,7 @@ assigned.
 
 ### Phase 6.3: Text and colour
 
-- `-troff-text` (`PicTroff`, decision 6): `\f`, `\s` and the common
+- `--troff-text` (`PicTroff`, decision 6): `\f`, `\s` and the common
   `\(xx` characters.
 - Colours: `colo[u]red`, `outlined`, `shaded`; the table of groff's
   colours for plain MetaPost (decision 9).
@@ -451,3 +461,18 @@ assigned.
 - 2026-11-26: `texlive-metapost` installed (decision 18): `/usr/bin/mpost`,
   MetaPost 3.00 (TeX Live 2026), ran a figure with `drawarrow` and a
   `btex…etex` label, status 0.
+- 2026-11-26: Phase 1 done. Written: `GNUmakefile` (both models,
+  `make`, `make test`, `make clean`), `tools/checklibs` (the libraries
+  for both models, built by this poc), `src/PicIO.Mod` (input, buffered
+  output, gpic's messages and exit statuses), `src/PicFile.Mod`
+  (finding pictures; the name `PicInput` is kept for Phase 3.1),
+  `src/mppic.Mod` (the command line as Design and decision 20, with
+  double-dash long options; each picture written as MetaPost
+  comments between markers), `tools/runcases`, `docs/dialect-notes.md`,
+  halt code 100. Each rule was checked against groff 1.25.0's `pic -t`;
+  one found that way: gpic reports a nested `.PS` but exits 0, and
+  mppic does the same. Verified: `make` and `make test` from clean,
+  14 of 14 case tests pass under `-O2` and under `-OC`; runcases was
+  seen to fail (status 1) on a changed expected output and on a wrong
+  status; `-o` writes the file, and one it cannot create is fatal (3).
+  No unit tests yet (none needed until Phase 2).

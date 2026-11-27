@@ -1,0 +1,9 @@
+% mppic: picture 1 (whole-file.pic:1)
+% box
+% move
+%
+% arrow
+% mppic: end of picture 1
+% mppic: picture 2 (multi-file.pic:1): .PS
+% box
+% mppic: end of picture 2 (multi-file.pic:3): .PE

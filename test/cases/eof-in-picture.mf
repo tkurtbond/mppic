@@ -1,0 +1,3 @@
+x
+% mppic: picture 1 (eof-in-picture.pic:2): .PS
+% box

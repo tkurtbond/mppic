@@ -1,0 +1,3 @@
+x
+% mppic: picture 1 (eof-no-newline.pic:2): .PS
+% box

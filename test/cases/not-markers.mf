@@ -1,0 +1,6 @@
+a
+.PS	not a start
+.PSX not a start
+% mppic: picture 1 (not-markers.pic:4): .PS
+% box
+% mppic: end of picture 1 (not-markers.pic:6): .PE

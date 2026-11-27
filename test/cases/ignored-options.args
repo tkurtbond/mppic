@@ -1,0 +1,1 @@
+-t -n -D -T ps -c -z -S -U

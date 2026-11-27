@@ -1,0 +1,4 @@
+% mppic: picture 1 (nested-ps.pic:1): .PS
+% box
+% circle
+% mppic: end of picture 1 (nested-ps.pic:5): .PE

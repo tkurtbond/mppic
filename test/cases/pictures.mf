@@ -1,0 +1,14 @@
+Text before the pictures.
+% mppic: picture 1 (pictures.pic:2): .PS 2 3
+% box "one"
+%
+% arrow
+% mppic: end of picture 1 (pictures.pic:6): .PE
+Between.
+% mppic: picture 2 (pictures.pic:8): .PS
+% circle
+% mppic: end of picture 2 (pictures.pic:10): .PF
+% mppic: picture 3 (pictures.pic:11): .PS
+% ellipse
+% mppic: end of picture 3 (pictures.pic:13): .PY
+After, with no final new line.

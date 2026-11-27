@@ -1,0 +1,46 @@
+#!/bin/sh
+# checklibs POC POCLIBDIR LIBRARY...
+#
+# Checks that each poc library LIBRARY (ropes, argparser) is installed in
+# POCLIBDIR for both size models and was built by the poc POC runs: its
+# <library>.library file names "poc <version>", and poc refuses a library
+# another version built. Says which is missing or out of date and how to
+# install it, and exits 1 if any is.
+
+if [ $# -lt 3 ]; then
+  echo "usage: checklibs POC POCLIBDIR LIBRARY..." >&2
+  exit 2
+fi
+poc=$1
+libdir=$2
+shift 2
+
+version=$("$poc" -version 2>/dev/null | sed -n '1s/^poc \([^ ]*\).*/\1/p')
+triple=$("$poc" -version 2>/dev/null | sed -n 's/^target \([^ ]*\).*/\1/p')
+if [ -z "$version" ] || [ -z "$triple" ]; then
+  echo "checklibs: cannot tell the version and target of $poc" >&2
+  exit 1
+fi
+
+bad=0
+for lib in "$@"; do
+  for model in O2 OC; do
+    f=$libdir/$triple/$model/$lib.library
+    if [ ! -f "$f" ]; then
+      echo "checklibs: library $lib is not installed for -$model in $libdir" >&2
+      bad=1
+    else
+      built=$(sed -n 's/^poc //p' "$f")
+      if [ "$built" != "$version" ]; then
+        echo "checklibs: library $lib for -$model was built by poc $built, not $version" >&2
+        bad=1
+      fi
+    fi
+  done
+done
+if [ $bad -ne 0 ]; then
+  echo "checklibs: install the libraries again from their checkouts:" >&2
+  echo "  (cd ~/Repos/Oberon/Ropes && make -f pocGNUmakefile install)" >&2
+  echo "  (cd ~/Repos/Oberon/ArgParser && make -f pocGNUmakefile install)" >&2
+fi
+exit $bad

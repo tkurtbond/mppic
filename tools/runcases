@@ -1,0 +1,72 @@
+#!/bin/sh
+# runcases MPPIC OUTDIR [CASEDIR]
+#
+# Runs the case tests: for each CASEDIR/<name>.pic (test/cases by
+# default) and each expected output beside it, <name>.<ext>, where <ext>
+# is mf (MetaFun), mp (plain MetaPost) or dump (the geometry dump), runs
+#
+#     MPPIC --metafun|--mpost|--dump [the words of <name>.args] <name>.pic
+#
+# in CASEDIR; for a <name> that starts with "stdin-", <name>.pic is given
+# on standard input instead, with no file named. It compares mppic's
+# standard output with <name>.<ext>, its standard error with
+# <name>.<ext>.errors, or <name>.errors, or with nothing if there is
+# neither, and its exit status with the number in <name>.status, or 0 if
+# there is no such file. Results go in OUTDIR. Prints an "ok   - " or
+# "FAIL - " line for each, and exits 1 if any failed.
+
+if [ $# -lt 2 ]; then
+  echo "usage: runcases MPPIC OUTDIR [CASEDIR]" >&2
+  exit 2
+fi
+mppic=$1
+outdir=$2
+casedir=${3:-test/cases}
+
+case $mppic in /*) ;; *) mppic=$(pwd)/$mppic ;; esac
+mkdir -p "$outdir" || exit 2
+case $outdir in /*) ;; *) outdir=$(pwd)/$outdir ;; esac
+cd "$casedir" || exit 2
+
+failed=0
+total=0
+for pic in *.pic; do
+  [ -f "$pic" ] || continue
+  name=${pic%.pic}
+  args=
+  [ -f "$name.args" ] && args=$(cat "$name.args")
+  for ext in mf mp dump; do
+    [ -f "$name.$ext" ] || continue
+    total=$((total + 1))
+    case $ext in
+      mf) form=--metafun ;;
+      mp) form=--mpost ;;
+      dump) form=--dump ;;
+    esac
+    # $form and $args are split into words on purpose
+    # shellcheck disable=SC2086
+    case $name in
+      stdin-*) "$mppic" $form $args < "$pic" ;;
+      *) "$mppic" $form $args "$pic" < /dev/null ;;
+    esac > "$outdir/$name.$ext" 2> "$outdir/$name.$ext.err"
+    status=$?
+    errors=/dev/null
+    if [ -f "$name.$ext.errors" ]; then errors=$name.$ext.errors
+    elif [ -f "$name.errors" ]; then errors=$name.errors
+    fi
+    want=0
+    [ -f "$name.status" ] && want=$(cat "$name.status")
+    : > "$outdir/$name.$ext.diff"
+    if [ "$status" -eq "$want" ] &&
+       diff -u "$name.$ext" "$outdir/$name.$ext" > "$outdir/$name.$ext.diff" &&
+       diff -u "$errors" "$outdir/$name.$ext.err" >> "$outdir/$name.$ext.diff"; then
+      echo "ok   - $name.$ext"
+    else
+      echo "FAIL - $name.$ext (status $status, wanted $want)"
+      cat "$outdir/$name.$ext.diff"
+      failed=$((failed + 1))
+    fi
+  done
+done
+echo "$((total - failed)) of $total case tests passed"
+[ $failed -eq 0 ]

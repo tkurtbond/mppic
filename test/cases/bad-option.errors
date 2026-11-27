@@ -1,0 +1,35 @@
+Error: Unknown option --bogus
+mppic [options] [file ...]
+
+  --metafun
+      Write MetaFun, for ConTeXt (the default).
+  --mpost
+      Write plain MetaPost.
+  --dump
+      Write a geometry dump, for the tests.
+  --troff-text
+      Translate troff escapes in text.
+  -o <arg>
+      Write to this file, not standard output.
+  -S
+      Safer mode: sh commands are ignored (the default).
+  -U
+      Unsafe mode: sh commands are run; -S wins.
+  -C
+      .PS and .PE may be followed by any character.
+  -v, --version
+      Show the version and stop.
+  --help
+      Show this help and stop.
+  -t
+      Accepted for gpic's sake; ignored.
+  -n
+      Accepted for gpic's sake; ignored.
+  -D
+      Accepted for gpic's sake; ignored.
+  -T <arg>
+      Accepted for gpic's sake; ignored.
+  -c
+      Ignored, with a warning (gpic's TeX output).
+  -z
+      Ignored, with a warning (gpic's TeX output).

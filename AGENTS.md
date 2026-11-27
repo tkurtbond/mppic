@@ -22,8 +22,9 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-26: research done, decisions made, plan written. No code
-yet. Phase 1 is next. See PLAN.md's State.
+As of 2026-11-26: Phase 1 done (the build, and a program that finds
+pictures and writes each as MetaPost comments). Phase 2 is next. See
+PLAN.md's State.
 
 ## Reference material
 
@@ -95,16 +96,19 @@ and names the one that is missing or out of date.
 
 ## Building and testing
 
-(Planned; Phase 1 makes it true.)
+`make oracle` and `make images` are planned (Phases 4 and 6).
 
 - `make` builds `mppic` under `-O2` and `-OC` in `build/O2` and
   `build/OC`.
 - `make test` runs the unit tests (`test/<Name>Test.Mod`, printing
   `ok   - ` and `FAIL - ` lines, compared with `<Name>Test.expected`)
   and the case tests (`tools/runcases`: `test/cases/<name>.pic` with
-  optional `<name>.args`, against the expected `<name>.dump`, `.mp`
-  and `.errors` beside it), under both models. It needs neither groff
-  nor ConTeXt.
+  optional `<name>.args`, run with `--metafun`, `--mpost` or `--dump`
+  for each expected `<name>.mf`, `.mp` or `.dump` beside it, with
+  `<name>.errors` and `<name>.status`; a `stdin-` case is read from
+  standard input), under both models. It needs neither groff nor
+  ConTeXt. `make` first runs `tools/checklibs`, which names a library
+  that is missing or was built by another poc.
 - `make oracle` (where groff 1.25.0 is installed) makes geometry dumps
   from `groff -Z` and compares them with mppic's within a tolerance
   (decision 17), over `test/cases` and the GPL corpus read in place.
@@ -113,16 +117,18 @@ and names the one that is missing or out of date.
 
 ## Exit statuses and halt codes
 
-As gpic: 0 on success, 1 for an error in a picture or a file, 2 for a
-bad command line. Errors are reported as `mppic: file:line: message`
-on standard error.
+As gpic: 0 on success, 1 for an error in a picture, 2 for a bad
+command line, and 3 for a fatal error, such as a file that cannot be
+opened (groff 1.25 does this, though pic(1) lists only 0, 1 and 2).
+Messages are written as gpic writes them: `mppic:file:line: error:
+message`, or `warning:`, on standard error; `mppic: ...` where there
+is no file.
 
 `HALT` and `ASSERT` are for what should never happen. mppic is an
 application, so its codes start at 100, as in the other Oberon
-projects: the runtime uses 10..20 and the po* libraries 61..99. None
-is assigned yet. The codes in use, and how `HALT` and `ASSERT` report
-them, will be in `docs/developer/halt-codes.md`; list each new code
-there.
+projects: the runtime uses 10..20 and the po* libraries 61..99. The
+codes in use, and how `HALT` and `ASSERT` report them, are in
+`docs/developer/halt-codes.md`; list each new code there.
 
 ## Conventions
 

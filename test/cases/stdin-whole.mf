@@ -1,0 +1,3 @@
+% mppic: picture 1 (<standard input>:1)
+% box
+% mppic: end of picture 1

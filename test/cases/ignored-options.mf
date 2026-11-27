@@ -1,0 +1,3 @@
+% mppic: picture 1 (ignored-options.pic:1): .PS
+% box
+% mppic: end of picture 1 (ignored-options.pic:3): .PE

@@ -1,0 +1,5 @@
+a
+% mppic: picture 1 (compat.pic:2): .PSX
+% box
+% mppic: end of picture 1 (compat.pic:4): .PEX
+b

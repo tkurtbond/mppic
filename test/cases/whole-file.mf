@@ -1,0 +1,6 @@
+% mppic: picture 1 (whole-file.pic:1)
+% box
+% move
+%
+% arrow
+% mppic: end of picture 1
