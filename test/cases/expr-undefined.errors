@@ -1,0 +1,5 @@
+1
+mppic:expr-undefined.pic:4: error: variable 'x' not defined
+mppic:expr-undefined.pic:4: error: giving up on this picture
+mppic:expr-undefined.pic:7: error: there is no variable 'y'
+mppic:expr-undefined.pic:7: error: giving up on this picture

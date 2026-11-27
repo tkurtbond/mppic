@@ -1,0 +1,16 @@
+ok   - unseeded random() is 1804289383
+ok   - srandom(1)
+ok   - srandom(0) is srandom(1)
+ok   - srandom(5)
+ok   - srandom(7)
+ok   - srandom(123456789)
+ok   - srandom(4294967295)
+ok   - srandom(2147483648)
+ok   - srand(5); rand()
+ok   - srand(2.7) is srand(2)
+ok   - srand(-1) is srand(4294967295)
+ok   - srand(1e10) is modulo 2^32
+ok   - IsNaN
+ok   - IsInf
+ok   - Finite
+ok   - Negative

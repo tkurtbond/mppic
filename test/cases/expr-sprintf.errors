@@ -1,0 +1,7 @@
+mppic:expr-sprintf.pic:2: error: invalid sprintf conversion specifier 'd'
+%d
+mppic:expr-sprintf.pic:3: error: too few arguments to sprintf
+1.000000 %f
+mppic:expr-sprintf.pic:4: error: use of 'rand' with an argument is deprecated; shift and scale 'rand()' with arithmetic instead
+2
+after

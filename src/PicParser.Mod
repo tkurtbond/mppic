@@ -7,9 +7,23 @@ MODULE PicParser;
      syntax error before newline
      syntax error at end of picture
 
-   each followed by "giving up on this picture". It builds nothing yet.
-   The grammar it follows, with each ambiguity settled by running groff,
-   is docs/grammar.md.
+   each followed by "giving up on this picture". The grammar it follows,
+   with each ambiguity settled by running groff, is docs/grammar.md.
+
+   Expressions are evaluated as they are parsed (PicExpr), variables
+   assigned, "reset" done and "print" written, at the points where gpic
+   does them: a semantic error, such as "division by zero", is reported
+   at the line PicInput has reached then, and the picture given up. A
+   variable is looked up before the token after it is read; a function
+   is applied at its ")", before the token after it; an operator once
+   its right operand is followed by the next token.
+
+   Until the objects are placed (Phase 4.2 on), a place's value is not
+   known: it is taken as (0, 0), and for the rest of the picture no
+   semantic error is reported (the picture is "inexact"). So for the
+   rest of the run after a body that gpic would run and this parser
+   passes by (the chosen one of "if", a "for" loop's, "copy"), or a
+   macro's use: they may assign variables.
 
    Bodies (after "then", "else", "do", "sh", "thru" and a macro's name)
    are read whole and not parsed: groff parses them only when it runs
@@ -18,7 +32,8 @@ MODULE PicParser;
    picture is not checked. Nor is the rest of a picture after "copy
    thru" with no file, whose data lines follow it (Phase 7.3). *)
 
-IMPORT Ropes, PicIO, PicInput, PicLexer, PicTables;
+IMPORT Ropes, PicIO, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
+  PicFormat, PicSprintf;
 
 CONST
   (* What an expression, or a position, turned out to be *)
@@ -33,6 +48,15 @@ CONST
   peekedBody = 103;  (* ASSERT: a body was to be read after a peek *)
 
 TYPE
+  (* An expression's value, or a position's: kind is KScalar (x), KPos
+     (x, y) or KText (x, 1 or 0). *)
+  Value = RECORD
+    kind: INTEGER;
+    x, y: LONGREAL
+  END;
+
+  Args = POINTER TO ARRAY OF LONGREAL;
+
   Macro = POINTER TO MacroDesc;
   MacroDesc = RECORD (PicTables.EntryDesc) END;
 
@@ -41,6 +65,9 @@ VAR
   haveAhead: BOOLEAN;          (* whether ahead has been read *)
   quit: BOOLEAN;               (* whether the picture is given up *)
   macros: PicTables.Table;     (* the macros defined, by name *)
+  unknown: BOOLEAN;            (* whether a value in this picture is not known *)
+  passed: BOOLEAN;             (* whether a body gpic would run was passed by *)
+  empty: Ropes.Rope;
 
 (* Tokens *)
 
@@ -74,6 +101,54 @@ BEGIN
   Stop
 END SyntaxError;
 
+(* Whether every value so far is known, so that semantic errors are
+   reported. *)
+PROCEDURE Exact(): BOOLEAN;
+BEGIN
+  RETURN ~unknown & ~passed
+END Exact;
+
+(* Reports a semantic error at the line PicInput has reached, unless the
+   picture is given up or not exact, and gives up on the picture. *)
+PROCEDURE SemanticRope(msg: Ropes.Rope);
+  VAR name: PicInput.Name; line: LONGINT;
+BEGIN
+  IF ~quit & Exact() THEN
+    name := PicInput.File(); line := PicInput.Line();
+    PicIO.ErrorRope(name^, line, msg);
+    PicIO.Error(name^, line, "giving up on this picture");
+    Stop
+  END
+END SemanticRope;
+
+PROCEDURE SemanticError(msg: ARRAY OF CHAR);
+BEGIN
+  SemanticRope(Ropes.FromString(msg))
+END SemanticError;
+
+(* A semantic error named by its PicExpr code, if code is not Ok. *)
+PROCEDURE Check(code: INTEGER);
+  VAR msg: ARRAY 64 OF CHAR;
+BEGIN
+  IF code # PicExpr.Ok THEN PicExpr.Message(code, msg); SemanticError(msg) END
+END Check;
+
+(* "'" name "'" after s, as a rope. *)
+PROCEDURE Quoted(s: ARRAY OF CHAR; name: Ropes.Rope): Ropes.Rope;
+BEGIN
+  RETURN Ropes.AppendChar(Ropes.Cat(Ropes.AppendChar(Ropes.FromString(s), "'"), name), "'")
+END Quoted;
+
+(* An error that, as in gpic, neither gives up on the picture nor
+   changes the exit status, at the line PicInput has reached. *)
+PROCEDURE Uncounted(msg: Ropes.Rope);
+  VAR name: PicInput.Name;
+BEGIN
+  IF ~quit THEN
+    name := PicInput.File(); PicIO.ErrorRopeUncounted(name^, PicInput.Line(), msg)
+  END
+END Uncounted;
+
 PROCEDURE IsName(kind: INTEGER): BOOLEAN;
 BEGIN
   RETURN (kind = PicLexer.Variable) OR (kind = PicLexer.Label)
@@ -92,7 +167,9 @@ END AdvanceRaw;
 PROCEDURE Advance;
 BEGIN
   AdvanceRaw;
-  IF IsName(tok.kind) & (PicTables.Find(macros, tok.text) # NIL) THEN Stop END
+  IF IsName(tok.kind) & (PicTables.Find(macros, tok.text) # NIL) THEN
+    passed := TRUE; Stop
+  END
 END Advance;
 
 (* The kind of the token after tok. *)
@@ -168,20 +245,38 @@ END IsExprStart;
 
 (* Text *)
 
-(* TEXT: a string, or sprintf("format", expr, ...). *)
-PROCEDURE ^Expr(ctx: SET): INTEGER;
-PROCEDURE ^AnyExpr(ctx: SET): INTEGER;
-PROCEDURE ^Position;
-PROCEDURE ^Item(ctx: SET): INTEGER;
+PROCEDURE ^Expr(ctx: SET; VAR v: Value);
+PROCEDURE ^AnyExpr(ctx: SET; VAR v: Value);
+PROCEDURE ^Position(VAR v: Value);
+PROCEDURE ^Item(ctx: SET; VAR v: Value);
 PROCEDURE ^Statements(closer: INTEGER);
 
-PROCEDURE Text;
-  VAR k: INTEGER;
+(* TEXT: a string, or sprintf("format", expr, ...); r := its text.
+   sprintf's errors are reported at its ")", and do not give up on the
+   picture. *)
+PROCEDURE Text(VAR r: Ropes.Rope);
+  VAR fmt: Ropes.Rope; v: Value; args, more: Args; n, i: LONGINT;
+    result: INTEGER; bad: CHAR; msg: ARRAY 64 OF CHAR;
 BEGIN
-  IF tok.kind = PicLexer.String THEN Advance
+  r := empty;
+  IF tok.kind = PicLexer.String THEN r := tok.text; Advance
   ELSIF tok.kind = PicLexer.Sprintf THEN
-    Advance; Expect(PicLexer.LParen); Expect(PicLexer.String);
-    WHILE tok.kind = PicLexer.Comma DO Advance; k := Expr({}) END;
+    Advance; Expect(PicLexer.LParen);
+    fmt := tok.text; Expect(PicLexer.String);
+    NEW(args, 8); n := 0;
+    WHILE tok.kind = PicLexer.Comma DO
+      Advance; Expr({}, v);
+      IF n = LEN(args^) THEN
+        NEW(more, 2 * n); FOR i := 0 TO n - 1 DO more[i] := args[i] END; args := more
+      END;
+      args[n] := v.x; INC(n)
+    END;
+    IF (tok.kind = PicLexer.RParen) & ~quit THEN
+      result := PicSprintf.Sprintf(r, fmt, args^, n, bad);
+      IF result # PicSprintf.Done THEN
+        PicSprintf.Message(result, bad, msg); Uncounted(Ropes.FromString(msg))
+      END
+    END;
     Expect(PicLexer.RParen)
   ELSE SyntaxError
   END
@@ -203,14 +298,14 @@ END ObjectType;
 
 (* LABEL or an nth primitive, then ". LABEL" any number of times. *)
 PROCEDURE LabelRef;
-  VAR k: INTEGER;
+  VAR v: Value;
 BEGIN
   IF tok.kind = PicLexer.Label THEN Advance
   ELSIF (tok.kind = PicLexer.Ordinal) OR (tok.kind = PicLexer.Last)
     OR (tok.kind = PicLexer.Backquote) THEN
     IF tok.kind = PicLexer.Ordinal THEN Advance
     ELSIF tok.kind = PicLexer.Backquote THEN
-      Advance; k := AnyExpr({A}); Expect(PicLexer.Th)
+      Advance; AnyExpr({A}, v); Expect(PicLexer.Th)
     END;
     IF tok.kind = PicLexer.Last THEN Advance END;
     ObjectType
@@ -221,15 +316,15 @@ END LabelRef;
 
 (* ".v expr", ".v `expr'", ".mid expr", ".mid `expr'". *)
 PROCEDURE RefPoint;
-  VAR k: INTEGER;
+  VAR v: Value;
 BEGIN
   Advance;
   IF tok.kind = PicLexer.Backquote THEN
-    Advance; k := Expr({});
+    Advance; Expr({}, v);
     IF (tok.kind = PicLexer.Char) & Ropes.EqualString(tok.src, "'") THEN Advance
     ELSE SyntaxError
     END
-  ELSE k := Expr({})
+  ELSE Expr({}, v)
   END
 END RefPoint;
 
@@ -251,8 +346,9 @@ BEGIN
   END
 END Suffix;
 
-(* A place; tok starts one (IsPlaceStart or IsSideOf). *)
-PROCEDURE Place;
+(* A place; tok starts one (IsPlaceStart or IsSideOf). Its value is not
+   known yet: v is (0, 0), and the picture inexact. *)
+PROCEDURE Place(VAR v: Value);
   VAR k: INTEGER;
 BEGIN
   k := tok.kind;
@@ -266,234 +362,320 @@ BEGIN
   ELSIF k = PicLexer.Here THEN Advance
   ELSE (* north ... center, left, right: before "of" *)
     Advance; Expect(PicLexer.Of); LabelRef
-  END
+  END;
+  v.kind := KPos; v.x := 0; v.y := 0; unknown := TRUE
 END Place;
 
 (* Expressions *)
 
-(* func1(any-expr), func2(any-expr, any-expr), rand([any-expr]). *)
-PROCEDURE Function(): INTEGER;
-  VAR f, k: INTEGER;
+(* Whether kind is a function of two arguments. *)
+PROCEDURE TwoArgs(kind: INTEGER): BOOLEAN;
+BEGIN
+  RETURN (kind = PicLexer.Atan2) OR (kind = PicLexer.Max) OR (kind = PicLexer.Min)
+END TwoArgs;
+
+(* r := the function f of a and b; one is whether rand had an argument. *)
+PROCEDURE Apply(f: INTEGER; a, b: LONGREAL; one: BOOLEAN; VAR r: LONGREAL);
+BEGIN
+  CASE f OF
+    PicLexer.Sin: r := PicMath.Sin(a)
+  | PicLexer.Cos: r := PicMath.Cos(a)
+  | PicLexer.Atan2: r := PicMath.Atan2(a, b)
+  | PicLexer.Log: Check(PicExpr.Log(a, r))
+  | PicLexer.Exp: Check(PicExpr.Exp(a, r))
+  | PicLexer.Sqrt: Check(PicExpr.Sqrt(a, r))
+  | PicLexer.Max: r := PicExpr.Max(a, b)
+  | PicLexer.Min: r := PicExpr.Min(a, b)
+  | PicLexer.Int: r := PicMath.Trunc(a)
+  | PicLexer.Rand:
+      IF one THEN
+        Uncounted(Ropes.FromString("use of 'rand' with an argument is deprecated; shift and scale 'rand()' with arithmetic instead"));
+        r := PicMath.Floor(PicMath.Rand() * a) + 1
+      ELSE r := PicMath.Rand()
+      END
+  | PicLexer.Srand: PicMath.Srand(a); r := 0
+  END
+END Apply;
+
+(* func1(any-expr), func2(any-expr, any-expr), rand([any-expr]),
+   applied at the ")". *)
+PROCEDURE Function(VAR v: Value);
+  VAR f: INTEGER; a, b: Value; one: BOOLEAN;
 BEGIN
   f := tok.kind; Advance; Expect(PicLexer.LParen);
+  a.x := 0; b.x := 0; one := FALSE;
   IF (f # PicLexer.Rand) OR (tok.kind # PicLexer.RParen) THEN
-    k := AnyExpr({A});
-    IF (f = PicLexer.Atan2) OR (f = PicLexer.Max) OR (f = PicLexer.Min) THEN
-      Expect(PicLexer.Comma); k := AnyExpr({A})
-    END
+    AnyExpr({A}, a); one := TRUE;
+    IF TwoArgs(f) THEN Expect(PicLexer.Comma); AnyExpr({A}, b) END
   END;
-  Expect(PicLexer.RParen);
-  RETURN KScalar
+  v.kind := KScalar; v.x := 0;
+  IF (tok.kind = PicLexer.RParen) & ~quit THEN Apply(f, a.x, b.x, one, v.x) END;
+  Expect(PicLexer.RParen)
 END Function;
 
 (* "(" ... ")". Where a position may be, it holds a position, an
-   any-expr or "(position, position)"; else an any-expr, or, where
-   ctx has Q, an expr-pair. *)
-PROCEDURE Paren(ctx: SET): INTEGER;
-  VAR k: INTEGER;
+   any-expr or "(position, position)", which is the first's x and the
+   second's y; else an any-expr, or, where ctx has Q, an expr-pair. *)
+PROCEDURE Paren(ctx: SET; VAR v: Value);
+  VAR r: Value;
 BEGIN
   Advance;
   IF P IN ctx THEN
-    k := Item({P, A});
-    IF (k = KPos) & (tok.kind = PicLexer.Comma) THEN
-      Advance; IF Item({P, A}) # KPos THEN SyntaxError END
+    Item({P, A}, v);
+    IF (v.kind = KPos) & (tok.kind = PicLexer.Comma) THEN
+      Advance; Item({P, A}, r);
+      IF r.kind # KPos THEN SyntaxError END;
+      v.y := r.y
     END
   ELSE
-    k := AnyExpr(ctx * {Q} + {A});
-    IF (Q IN ctx) & (k = KScalar) & (tok.kind = PicLexer.Comma) THEN
-      Advance; k := Expr({}); k := KPos
+    AnyExpr(ctx * {Q} + {A}, v);
+    IF (Q IN ctx) & (v.kind = KScalar) & (tok.kind = PicLexer.Comma) THEN
+      Advance; Expr({}, r); v.y := r.x; v.kind := KPos
     END
   END;
   Expect(PicLexer.RParen);
-  IF k = KText THEN k := KScalar END;
-  RETURN k
+  IF v.kind = KText THEN v.kind := KScalar END
 END Paren;
 
-(* TEXT == TEXT, or TEXT != TEXT. *)
-PROCEDURE TextCompare(): INTEGER;
+(* TEXT == TEXT, or TEXT != TEXT: 1 or 0. *)
+PROCEDURE TextCompare(VAR v: Value);
+  VAR a, b: Ropes.Rope; equal: BOOLEAN;
 BEGIN
-  Text;
+  Text(a); v.kind := KText; v.x := 0;
   IF (tok.kind = PicLexer.EqEq) OR (tok.kind = PicLexer.NotEq) THEN
-    Advance; IF IsText() THEN Text ELSE SyntaxError END
+    equal := tok.kind = PicLexer.EqEq; Advance;
+    IF IsText() THEN
+      Text(b);
+      IF Ropes.Equal(a, b) = equal THEN v.x := 1 END
+    ELSE SyntaxError
+    END
   ELSE SyntaxError
-  END;
-  RETURN KText
+  END
 END TextCompare;
 
-PROCEDURE Primary(ctx: SET): INTEGER;
+(* The value of the variable named by tok, which is not passed yet. *)
+PROCEDURE VariableValue(VAR x: LONGREAL);
+  VAR var: PicExpr.Variable;
+BEGIN
+  var := PicExpr.Find(tok.text); x := 0;
+  IF var # NIL THEN x := var.value
+  ELSE SemanticRope(Quoted("there is no variable ", tok.text))
+  END
+END VariableValue;
+
+PROCEDURE Primary(ctx: SET; VAR v: Value);
   VAR k: INTEGER;
 BEGIN
-  k := tok.kind;
-  IF (k = PicLexer.Number) OR (k = PicLexer.Variable) THEN Advance; RETURN KScalar
-  ELSIF k = PicLexer.LParen THEN RETURN Paren(ctx)
-  ELSIF (k >= PicLexer.Sin) & (k <= PicLexer.Srand) THEN RETURN Function()
-  ELSIF IsText() & (A IN ctx) THEN RETURN TextCompare()
+  k := tok.kind; v.kind := KScalar; v.x := 0; v.y := 0;
+  IF k = PicLexer.Number THEN v.x := tok.value; Advance
+  ELSIF k = PicLexer.Variable THEN VariableValue(v.x); Advance
+  ELSIF k = PicLexer.LParen THEN Paren(ctx, v)
+  ELSIF (k >= PicLexer.Sin) & (k <= PicLexer.Srand) THEN Function(v)
+  ELSIF IsText() & (A IN ctx) THEN TextCompare(v)
   ELSIF IsPlaceStart() OR (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
-    Place;  (* in an expression, "left" can only start "left of" *)
-    IF (tok.kind >= PicLexer.DotX) & (tok.kind <= PicLexer.DotRad) THEN
-      Advance; RETURN KScalar
-    ELSIF P IN ctx THEN RETURN KPos
+    Place(v);  (* in an expression, "left" can only start "left of" *)
+    k := tok.kind;
+    IF (k >= PicLexer.DotX) & (k <= PicLexer.DotRad) THEN
+      IF k = PicLexer.DotY THEN v.x := v.y
+      ELSIF k # PicLexer.DotX THEN v.x := 0  (* the object's size: not known *)
+      END;
+      v.kind := KScalar; Advance
+    ELSIF ~(P IN ctx) THEN v.kind := KScalar; SyntaxError
     END
-  END;
-  SyntaxError; RETURN KScalar
+  ELSE SyntaxError
+  END
 END Primary;
 
 (* primary [^ unary]: "^" is right-associative, and binds tighter than
    unary minus. *)
-PROCEDURE ^Unary(ctx: SET): INTEGER;
+PROCEDURE ^Unary(ctx: SET; VAR v: Value);
 
-PROCEDURE Power(ctx: SET): INTEGER;
-  VAR k: INTEGER;
+PROCEDURE Power(ctx: SET; VAR v: Value);
+  VAR r: Value;
 BEGIN
-  k := Primary(ctx);
-  IF (k = KScalar) & (tok.kind = PicLexer.Caret) THEN Advance; k := Unary({}) END;
-  RETURN k
+  Primary(ctx, v);
+  IF (v.kind = KScalar) & (tok.kind = PicLexer.Caret) THEN
+    Advance; Unary({}, r); Check(PicExpr.Power(v.x, r.x, v.x))
+  END
 END Power;
 
-PROCEDURE Unary(ctx: SET): INTEGER;
-  VAR k: INTEGER;
+PROCEDURE Unary(ctx: SET; VAR v: Value);
 BEGIN
-  IF tok.kind = PicLexer.Minus THEN Advance; k := Unary({}); RETURN KScalar
-  ELSIF tok.kind = PicLexer.Not THEN Advance; k := Unary(ctx * {A}); RETURN KScalar
-  END;
-  RETURN Power(ctx)
+  IF tok.kind = PicLexer.Minus THEN
+    Advance; Unary({}, v); v.kind := KScalar; v.x := -v.x
+  ELSIF tok.kind = PicLexer.Not THEN
+    Advance; Unary(ctx * {A}, v); v.kind := KScalar;
+    IF v.x = 0 THEN v.x := 1 ELSE v.x := 0 END
+  ELSE Power(ctx, v)
+  END
 END Unary;
 
-PROCEDURE Mul(ctx: SET): INTEGER;
-  VAR k, r: INTEGER;
+PROCEDURE Mul(ctx: SET; VAR v: Value);
+  VAR op: INTEGER; r: Value;
 BEGIN
-  k := Unary(ctx);
-  IF k = KScalar THEN
+  Unary(ctx, v);
+  IF v.kind = KScalar THEN
     WHILE (tok.kind = PicLexer.Star) OR (tok.kind = PicLexer.Slash)
       OR (tok.kind = PicLexer.Percent) DO
-      Advance; r := Unary({})
+      op := tok.kind; Advance; Unary({}, r);
+      IF op = PicLexer.Star THEN v.x := v.x * r.x
+      ELSIF op = PicLexer.Slash THEN Check(PicExpr.Divide(v.x, r.x, v.x))
+      ELSE Check(PicExpr.Modulus(v.x, r.x, v.x))
+      END
     END
-  END;
-  RETURN k
+  END
 END Mul;
 
-PROCEDURE Add(ctx: SET): INTEGER;
-  VAR k, r: INTEGER;
+PROCEDURE Add(ctx: SET; VAR v: Value);
+  VAR op: INTEGER; r: Value;
 BEGIN
-  k := Mul(ctx);
-  IF k = KScalar THEN
+  Mul(ctx, v);
+  IF v.kind = KScalar THEN
     WHILE (tok.kind = PicLexer.Plus) OR (tok.kind = PicLexer.Minus) DO
-      Advance; r := Mul({})
+      op := tok.kind; Advance; Mul({}, r);
+      IF op = PicLexer.Plus THEN v.x := v.x + r.x ELSE v.x := v.x - r.x END
     END
-  END;
-  RETURN k
+  END
 END Add;
+
+(* 1 if b, else 0. *)
+PROCEDURE Truth(b: BOOLEAN): LONGREAL;
+BEGIN
+  IF b THEN RETURN 1 ELSE RETURN 0 END
+END Truth;
 
 (* Where a position may be, "<" does not compare: it is left for Item,
    as the start of "expr < position, position >". *)
-PROCEDURE Rel(ctx: SET): INTEGER;
-  VAR k, r: INTEGER;
+PROCEDURE Rel(ctx: SET; VAR v: Value);
+  VAR op: INTEGER; r: Value;
 BEGIN
-  k := Add(ctx);
-  IF k = KScalar THEN
+  Add(ctx, v);
+  IF v.kind = KScalar THEN
     WHILE (tok.kind = PicLexer.Lt) & ~(P IN ctx) OR (tok.kind = PicLexer.Gt)
       OR (tok.kind = PicLexer.Le) OR (tok.kind = PicLexer.Ge) DO
-      Advance; r := Add({})
+      op := tok.kind; Advance; Add({}, r);
+      CASE op OF
+        PicLexer.Lt: v.x := Truth(v.x < r.x)
+      | PicLexer.Gt: v.x := Truth(v.x > r.x)
+      | PicLexer.Le: v.x := Truth(v.x <= r.x)
+      | PicLexer.Ge: v.x := Truth(v.x >= r.x)
+      END
     END
-  END;
-  RETURN k
+  END
 END Rel;
 
-PROCEDURE Eq(ctx: SET): INTEGER;
-  VAR k, r: INTEGER;
+PROCEDURE Eq(ctx: SET; VAR v: Value);
+  VAR op: INTEGER; r: Value;
 BEGIN
-  k := Rel(ctx);
-  IF k # KPos THEN
+  Rel(ctx, v);
+  IF v.kind # KPos THEN
     WHILE (tok.kind = PicLexer.EqEq) OR (tok.kind = PicLexer.NotEq) DO
-      Advance; r := Rel(ctx * {A}); k := KScalar
+      op := tok.kind; Advance; Rel(ctx * {A}, r);
+      IF op = PicLexer.EqEq THEN v.x := Truth(v.x = r.x) ELSE v.x := Truth(v.x # r.x) END;
+      v.kind := KScalar
     END
-  END;
-  RETURN k
+  END
 END Eq;
 
-PROCEDURE And(ctx: SET): INTEGER;
-  VAR k, r: INTEGER;
+PROCEDURE And(ctx: SET; VAR v: Value);
+  VAR r: Value;
 BEGIN
-  k := Eq(ctx);
-  IF k # KPos THEN
-    WHILE tok.kind = PicLexer.AndAnd DO Advance; r := Eq(ctx * {A}); k := KScalar END
-  END;
-  RETURN k
+  Eq(ctx, v);
+  IF v.kind # KPos THEN
+    WHILE tok.kind = PicLexer.AndAnd DO
+      Advance; Eq(ctx * {A}, r);
+      v.x := Truth((v.x # 0) & (r.x # 0)); v.kind := KScalar
+    END
+  END
 END And;
 
-PROCEDURE Or(ctx: SET): INTEGER;
-  VAR k, r: INTEGER;
+PROCEDURE Or(ctx: SET; VAR v: Value);
+  VAR r: Value;
 BEGIN
-  k := And(ctx);
-  IF k # KPos THEN
-    WHILE tok.kind = PicLexer.OrOr DO Advance; r := And(ctx * {A}); k := KScalar END
-  END;
-  RETURN k
+  And(ctx, v);
+  IF v.kind # KPos THEN
+    WHILE tok.kind = PicLexer.OrOr DO
+      Advance; And(ctx * {A}, r);
+      v.x := Truth((v.x # 0) OR (r.x # 0)); v.kind := KScalar
+    END
+  END
 END Or;
 
 (* An expression, or, where ctx allows, a position or a text
-   comparison; ctx is passed down the leftmost operand only. *)
-PROCEDURE AnyExpr(ctx: SET): INTEGER;
+   comparison; ctx is passed down the leftmost operand only. Both
+   operands of "&&" and "||" are evaluated, as in gpic. *)
+PROCEDURE AnyExpr(ctx: SET; VAR v: Value);
 BEGIN
-  RETURN Or(ctx)
+  Or(ctx, v)
 END AnyExpr;
 
-PROCEDURE Expr(ctx: SET): INTEGER;
+PROCEDURE Expr(ctx: SET; VAR v: Value);
 BEGIN
-  RETURN Or(ctx - {A})
+  Or(ctx - {A}, v)
 END Expr;
 
 (* expr, expr; or (expr-pair). *)
-PROCEDURE ExprPair;
-  VAR k: INTEGER;
+PROCEDURE ExprPair(VAR v: Value);
+  VAR r: Value;
 BEGIN
-  k := Expr({Q});
-  IF k = KScalar THEN Expect(PicLexer.Comma); k := Expr({})
-  ELSIF k # KPos THEN SyntaxError
+  Expr({Q}, v);
+  IF v.kind = KScalar THEN
+    Expect(PicLexer.Comma); Expr({}, r); v.y := r.x; v.kind := KPos
+  ELSIF v.kind # KPos THEN SyntaxError
   END
 END ExprPair;
+
+(* v := the point the fraction t of the way from a to b. *)
+PROCEDURE Between(t: LONGREAL; VAR a, b, v: Value);
+BEGIN
+  v.kind := KPos; v.x := a.x + t * (b.x - a.x); v.y := a.y + t * (b.y - a.y)
+END Between;
 
 (* An expression or a position, where a position may be: after an
    expression, "," makes an expr-pair, and "between", "of the way
    between" and "<" a position between two others; after a position,
    "+" or "-" and an expr-pair. *)
-PROCEDURE Item(ctx: SET): INTEGER;
-  VAR k: INTEGER;
+PROCEDURE Item(ctx: SET; VAR v: Value);
+  VAR op: INTEGER; a, b, r: Value;
 BEGIN
-  k := AnyExpr(ctx + {P});
-  IF k = KScalar THEN
+  AnyExpr(ctx + {P}, v);
+  IF v.kind = KScalar THEN
     IF tok.kind = PicLexer.Comma THEN
-      Advance; k := Expr({}); k := KPos
+      Advance; Expr({}, r); v.y := r.x; v.kind := KPos
     ELSIF tok.kind = PicLexer.Between THEN
-      Advance; Position; Expect(PicLexer.And); Position; k := KPos
+      Advance; Position(a); Expect(PicLexer.And); Position(b); Between(v.x, a, b, v)
     ELSIF tok.kind = PicLexer.Of THEN
       Advance; Expect(PicLexer.The); Expect(PicLexer.Way); Expect(PicLexer.Between);
-      Position; Expect(PicLexer.And); Position; k := KPos
+      Position(a); Expect(PicLexer.And); Position(b); Between(v.x, a, b, v)
     ELSIF tok.kind = PicLexer.Lt THEN
-      Advance; Position; Expect(PicLexer.Comma); Position; Expect(PicLexer.Gt);
-      k := KPos
+      Advance; Position(a); Expect(PicLexer.Comma); Position(b); Expect(PicLexer.Gt);
+      Between(v.x, a, b, v)
     END
   END;
-  IF k = KPos THEN
+  IF v.kind = KPos THEN
     WHILE (tok.kind = PicLexer.Plus) OR (tok.kind = PicLexer.Minus) DO
-      Advance; ExprPair
+      op := tok.kind; Advance; ExprPair(r);
+      IF op = PicLexer.Plus THEN v.x := v.x + r.x; v.y := v.y + r.y
+      ELSE v.x := v.x - r.x; v.y := v.y - r.y
+      END
     END
-  END;
-  RETURN k
+  END
 END Item;
 
-PROCEDURE Position;
+PROCEDURE Position(VAR v: Value);
 BEGIN
-  IF Item({}) # KPos THEN SyntaxError END
+  Item({}, v);
+  IF v.kind # KPos THEN SyntaxError; v.kind := KPos; v.y := 0 END
 END Position;
 
 (* Attributes *)
 
 (* After a place given to "with": "+" or "-" and an expr-pair. *)
 PROCEDURE PositionRest;
+  VAR v: Value;
 BEGIN
   WHILE (tok.kind = PicLexer.Plus) OR (tok.kind = PicLexer.Minus) DO
-    Advance; ExprPair
+    Advance; ExprPair(v)
   END
 END PositionRest;
 
@@ -515,7 +697,7 @@ END RelativePath;
 (* "with" path, or "with" position. A corner followed by "of" or a
    label is a place. *)
 PROCEDURE With;
-  VAR k: INTEGER;
+  VAR k: INTEGER; v: Value;
 BEGIN
   Advance; k := tok.kind;
   IF (k = PicLexer.Corner) OR (k = PicLexer.DotVertex) OR (k = PicLexer.DotMid)
@@ -523,42 +705,42 @@ BEGIN
     RelativePath;
     IF (tok.kind = PicLexer.Of) OR IsLabelStart() THEN
       IF tok.kind = PicLexer.Of THEN Advance END;
-      LabelRef; PositionRest
+      LabelRef; PositionRest; unknown := TRUE
     END
   ELSIF k = PicLexer.Dot THEN RelativePath
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
-    IF Peek() = PicLexer.Of THEN Position ELSE Advance END
+    IF Peek() = PicLexer.Of THEN Position(v) ELSE Advance END
   ELSIF (k = PicLexer.LParen) & ((Peek() = PicLexer.Corner) OR (ahead.kind = PicLexer.Dot)) THEN
     Advance; RelativePath; Expect(PicLexer.Comma); RelativePath; Expect(PicLexer.RParen)
-  ELSE Position
+  ELSE Position(v)
   END
 END With;
 
 PROCEDURE Attributes;
-  VAR k: INTEGER;
+  VAR k: INTEGER; v: Value; r: Ropes.Rope;
 BEGIN
   LOOP
     k := tok.kind;
-    IF IsSideOf() THEN k := Expr({})  (* "left of A.x" *)
+    IF IsSideOf() THEN Expr({}, v)  (* "left of A.x" *)
     ELSIF (k = PicLexer.Height) OR (k = PicLexer.Width) OR (k = PicLexer.Radius)
       OR (k = PicLexer.Diameter) OR (k = PicLexer.Thickness)
       OR (k = PicLexer.XSlanted) OR (k = PicLexer.YSlanted) THEN
-      Advance; k := Expr({})
+      Advance; Expr({}, v)
     ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) OR (k = PicLexer.Dotted)
       OR (k = PicLexer.Dashed) OR (k = PicLexer.Chop) OR (k = PicLexer.Fill) THEN
-      Advance; IF IsExprStart() THEN k := Expr({}) END
+      Advance; IF IsExprStart() THEN Expr({}, v) END
     ELSIF (k = PicLexer.From) OR (k = PicLexer.To) OR (k = PicLexer.At) THEN
-      Advance; Position
+      Advance; Position(v)
     ELSIF k = PicLexer.With THEN With
-    ELSIF k = PicLexer.By THEN Advance; ExprPair
+    ELSIF k = PicLexer.By THEN Advance; ExprPair(v)
     ELSIF (k = PicLexer.Then) OR (k = PicLexer.Invis) OR (k = PicLexer.Solid)
       OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned)
       OR (k >= PicLexer.RightArrow) & (k <= PicLexer.DoubleArrow) THEN
       Advance
     ELSIF (k = PicLexer.Color) OR (k = PicLexer.Outline) OR (k = PicLexer.Shaded) THEN
-      Advance; Text
-    ELSIF IsText() THEN Text
-    ELSIF IsExprStart() THEN k := Expr({})
+      Advance; Text(r)
+    ELSIF IsText() THEN Text(r)
+    ELSIF IsExprStart() THEN Expr({}, v)
     ELSE EXIT
     END
   END
@@ -576,13 +758,23 @@ BEGIN
 END IsArgStart;
 
 (* One or more of TEXT, expr and position; an expr, not an any-expr:
-   "TEXT == TEXT" only in parentheses. *)
-PROCEDURE PrintArgs;
-  VAR k: INTEGER;
+   "TEXT == TEXT" only in parentheses. r := them, one after another, with
+   nothing between: a number as %g writes it, a position as "x, y". *)
+PROCEDURE PrintArgs(VAR r: Ropes.Rope);
+  VAR v: Value; t: Ropes.Rope;
 BEGIN
+  r := empty;
   IF ~IsArgStart() THEN SyntaxError END;
   WHILE IsArgStart() DO
-    IF IsText() THEN Text ELSE k := Item({}) END
+    IF IsText() THEN Text(t)
+    ELSE
+      Item({}, v); PicFormat.General(t, v.x, 6, FALSE);
+      IF v.kind = KPos THEN
+        r := Ropes.Cat(r, Ropes.Cat(t, Ropes.FromString(", ")));
+        PicFormat.General(t, v.y, 6, FALSE)
+      END
+    END;
+    r := Ropes.Cat(r, t)
   END
 END PrintArgs;
 
@@ -631,7 +823,7 @@ END Undef;
 
 (* "copy" [FILENAME] ["thru" macro-or-body ["until" TEXT]]. *)
 PROCEDURE Copy;
-  VAR file: BOOLEAN;
+  VAR file: BOOLEAN; r: Ropes.Rope;
 BEGIN
   Advance;
   file := tok.kind = PicLexer.String;
@@ -640,51 +832,93 @@ BEGIN
   ASSERT(~haveAhead, peekedBody);
   PicLexer.ReadThru(tok, macros);
   IF (tok.kind = PicLexer.Body) OR IsName(tok.kind) THEN AdvanceRaw ELSE SyntaxError END;
-  IF tok.kind = PicLexer.Until THEN Advance; Text END;
+  IF tok.kind = PicLexer.Until THEN Advance; Text(r) END;
+  passed := TRUE;
   IF ~file THEN Stop END  (* the data lines follow: Phase 7.3 *)
 END Copy;
 
+(* The body is passed by, not run (Phase 7.1). *)
 PROCEDURE For;
-  VAR k: INTEGER;
+  VAR v: Value;
 BEGIN
   Advance; Expect(PicLexer.Variable); Expect(PicLexer.Assign);
-  k := Expr({}); Expect(PicLexer.To); k := Expr({});
+  Expr({}, v); Expect(PicLexer.To); Expr({}, v);
   IF tok.kind = PicLexer.By THEN
-    Advance; IF tok.kind = PicLexer.Star THEN Advance END; k := Expr({})
+    Advance; IF tok.kind = PicLexer.Star THEN Advance END; Expr({}, v)
   END;
-  IF tok.kind = PicLexer.Do THEN AdvanceBody; ExpectBody ELSE SyntaxError END
+  IF tok.kind = PicLexer.Do THEN AdvanceBody; passed := TRUE; ExpectBody ELSE SyntaxError END
 END For;
 
+(* The condition is evaluated; the bodies are passed by (Phase 7.1). *)
 PROCEDURE If;
-  VAR k: INTEGER;
+  VAR v: Value;
 BEGIN
-  Advance; k := AnyExpr({A});
+  Advance; AnyExpr({A}, v);
   IF tok.kind = PicLexer.Then THEN
-    AdvanceBody; ExpectBody;
+    AdvanceBody; passed := TRUE; ExpectBody;
     IF tok.kind = PicLexer.Else THEN AdvanceBody; ExpectBody END
   ELSE SyntaxError
   END
 END If;
 
+(* "reset", or "reset" and names: each is reset as it is reached; one
+   that is not a built-in variable is reported, and the picture goes
+   on. *)
 PROCEDURE Reset;
+
+  PROCEDURE One;
+  BEGIN
+    IF ~quit & ~PicEnv.Reset(tok.text) THEN
+      Uncounted(Ropes.Cat(Quoted("", tok.text),
+        Ropes.FromString(" is not a predefined variable")))
+    END;
+    Advance
+  END One;
+
 BEGIN
   Advance;
   IF tok.kind = PicLexer.Variable THEN
-    Advance;
+    One;
     LOOP
-      IF tok.kind = PicLexer.Comma THEN Advance; Expect(PicLexer.Variable)
-      ELSIF tok.kind = PicLexer.Variable THEN Advance
+      IF tok.kind = PicLexer.Comma THEN
+        Advance;
+        IF tok.kind = PicLexer.Variable THEN One ELSE SyntaxError END
+      ELSIF tok.kind = PicLexer.Variable THEN One
       ELSE EXIT
       END
     END
+  ELSIF ~quit THEN PicEnv.ResetAll
   END
 END Reset;
+
+(* "name = expr" or "name := expr"; tok is name. ":=" changes the
+   variable found from the innermost scope out, and there must be one;
+   "=" is PicEnv.Assign. *)
+PROCEDURE Assignment;
+  VAR name: Ropes.Rope; v: Value; define: BOOLEAN; var: PicExpr.Variable;
+BEGIN
+  name := tok.text; Advance;
+  IF (tok.kind = PicLexer.Assign) OR (tok.kind = PicLexer.ColonAssign) THEN
+    define := tok.kind = PicLexer.Assign;
+    Advance; AnyExpr({A}, v);
+    IF ~quit THEN
+      var := PicExpr.Find(name);
+      IF define THEN PicEnv.Assign(name, v.x)
+      ELSIF var # NIL THEN var.value := v.x
+      ELSIF Exact() THEN
+        SemanticRope(Ropes.Cat(Quoted("variable ", name), Ropes.FromString(" not defined")))
+      ELSE PicExpr.Set(name, v.x)
+      END
+    END
+  ELSE SyntaxError
+  END
+END Assignment;
 
 PROCEDURE ^Command(VAR block: BOOLEAN);
 
 (* After "LABEL :" and any separators: a position or a command. *)
 PROCEDURE Labelled(VAR block: BOOLEAN);
-  VAR k: INTEGER; command: BOOLEAN;
+  VAR k: INTEGER; command: BOOLEAN; v: Value;
 BEGIN
   k := tok.kind;
   IF k = PicLexer.Variable THEN
@@ -693,34 +927,31 @@ BEGIN
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN command := ~IsSideOf()
   ELSE command := ~IsExprStart()
   END;
-  IF command THEN Command(block) ELSE Position END
+  IF command THEN Command(block) ELSE Position(v) END
 END Labelled;
 
 (* One command; block is set when none of ";", a new line or a
    closing bracket need follow it ("{...}", define, undef). *)
 PROCEDURE Command(VAR block: BOOLEAN);
-  VAR k: INTEGER;
+  VAR k: INTEGER; v: Value; r: Ropes.Rope;
 BEGIN
   k := tok.kind;
   IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Attributes
-  ELSIF k = PicLexer.Plot THEN Advance; k := Expr({}); Text; Attributes
-  ELSIF IsText() THEN Text; Attributes
+  ELSIF k = PicLexer.Plot THEN Advance; Expr({}, v); Text(r); Attributes
+  ELSIF IsText() THEN Text(r); Attributes
   ELSIF k = PicLexer.LBracket THEN
-    Advance; Statements(PicLexer.RBracket); Expect(PicLexer.RBracket); Attributes
+    Advance; PicExpr.Open; Statements(PicLexer.RBracket); PicExpr.Close;
+    Expect(PicLexer.RBracket); Attributes
   ELSIF k = PicLexer.LBrace THEN
     Advance; Statements(PicLexer.RBrace); Expect(PicLexer.RBrace); block := TRUE
-  ELSIF k = PicLexer.Variable THEN
-    Advance;
-    IF (tok.kind = PicLexer.Assign) OR (tok.kind = PicLexer.ColonAssign) THEN
-      Advance; k := AnyExpr({A})
-    ELSE SyntaxError
-    END
+  ELSIF k = PicLexer.Variable THEN Assignment
   ELSIF k = PicLexer.Label THEN
     Advance; Expect(PicLexer.Colon);
     WHILE (tok.kind = PicLexer.Semicolon) OR (tok.kind = PicLexer.Newline) DO Advance END;
     Labelled(block)
   ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN Advance
-  ELSIF (k = PicLexer.Print) OR (k = PicLexer.Command) THEN Advance; PrintArgs
+  ELSIF k = PicLexer.Print THEN Advance; PrintArgs(r); IF ~quit THEN PicIO.Print(r) END
+  ELSIF k = PicLexer.Command THEN Advance; PrintArgs(r)  (* written out: Phase 7.3 *)
   ELSIF k = PicLexer.Sh THEN AdvanceBody; ExpectBody
   ELSIF k = PicLexer.Copy THEN Copy
   ELSIF k = PicLexer.For THEN For
@@ -755,10 +986,11 @@ END Statements;
 (* Recognises the picture that is PicInput's only source. *)
 PROCEDURE Parse*;
 BEGIN
-  quit := FALSE; haveAhead := FALSE;
+  quit := FALSE; haveAhead := FALSE; unknown := FALSE; PicExpr.CloseAll;
   Advance; Statements(PicLexer.EOF)
 END Parse;
 
 BEGIN
-  macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE
+  macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE;
+  unknown := FALSE; passed := FALSE; empty := Ropes.FromString("")
 END PicParser.

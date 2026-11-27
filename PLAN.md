@@ -124,6 +124,14 @@ Made by the user on 2026-11-26, on the questions of §7.
     closing one, gpic reports `missing closing delimiter` in every
     later picture of the file; mppic does not carry the error into
     the next picture.
+25. **pic's maths from libm** (2026-11-27). `PicMath` declares the C
+    library's `log10`, `pow`, `fmod`, `sqrt`, `sin`, `cos`, `atan2`,
+    `floor` and `trunc` as external `["C"]` procedures, as the
+    runtime's `MathL` does, so that mppic's results are libm's, as
+    groff's are. `MathL` is not used for them: it clamps infinities,
+    refuses `pow` of a negative base, and has no `log10` (its
+    `ln(x)/ln(10)` differs from `log10` in the last bit for most
+    numbers). There is still no C source.
 
 ## Design
 
@@ -310,7 +318,7 @@ assigned.
 
 ## Phase 4: Expressions, the first objects and the oracle
 
-### Phase 4.1: `PicExpr`
+### Phase 4.1: `PicExpr` [done]
 
 - Arithmetic, comparison and logic; `sin cos atan2 log exp sqrt max
   min int rand srand`; variables with `=` and `:=`.
@@ -543,3 +551,27 @@ assigned.
   checked yet; after a body with no closing delimiter, groff reports
   one in every later picture of the file, and mppic does not (decision
   24, the user's, 2026-11-27).
+- 2026-11-27: Phase 4.1 done. Written: `src/PicMath.Mod` (libm's
+  functions as external C procedures, decision 25, and glibc's
+  `random()`/`srandom()` generator), `src/PicExpr.Mod` (variables in
+  scopes, and the operators that can fail, with gpic's messages),
+  `src/PicEnv.Mod` (the built-in variables, `scale` and `reset`);
+  `src/PicParser.Mod` now evaluates expressions, positions, `=`,
+  `:=`, `reset` and `print` as it parses, at the points where groff
+  does, so its messages come at groff's lines; `src/PicLexer.Mod`
+  reads numbers digit by digit, as groff does; `PicIO.Print` and
+  `ErrorRopeUncounted`. Places are 0 until Phase 4.2, and `if`/`for`
+  bodies, `copy` and macro uses are passed by until Phase 7; after
+  either, no evaluation error is reported (for the rest of the picture
+  or the run), since the values may not be gpic's. Halt codes 104 to
+  107; the "Expressions and variables" section of
+  `docs/dialect-notes.md`. Each rule was checked against groff
+  1.25.0's `pic -t`: about 80 probes, compared message for message,
+  all agreeing except `A: box; print A.x` (0 where groff gives 0.375,
+  for Phase 4.2). Verified: `make clean; make test` passes under `-O2`
+  and `-OC`: PicLexerTest 88 of 88 (6 new: numbers read as groff
+  reads them), PicMathTest 16 of 16 (glibc's `random()` for 7 seeds,
+  from a C program run once and not kept, and groff's `srand`
+  conversions), the earlier unit tests, and 32 of 32 case tests (9
+  new, `expr-*`, whose expected messages and statuses are groff's).
+  `make corpus-syntax`: 3 of 3.

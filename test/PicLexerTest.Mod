@@ -132,6 +132,18 @@ BEGIN
   CaseRope("print 1 NUL 2@print 3", r, "print number(1)=1")
 END Nul;
 
+(* text is one number, which reads as want, written with 17 digits: as
+   groff reads it, digit by digit, not rounded to the nearest. *)
+PROCEDURE Digits(text, want: ARRAY OF CHAR);
+  VAR t: PicLexer.Token; v: Ropes.Rope; s: ARRAY 128 OF CHAR;
+BEGIN
+  PicInput.Clear; PicInput.Push(Text(text), name, 1);
+  PicLexer.Next(t); PicFormat.General(v, t.value, 17, FALSE);
+  s := "["; Strings.Append(text, s); Strings.Append("] reads as ", s); Strings.Append(want, s);
+  Report((t.kind = PicLexer.Number) & Ropes.EqualString(v, want), s);
+  IF ~Ropes.EqualString(v, want) THEN Out.String("     got "); WriteRope(v); Out.Ln END
+END Digits;
+
 PROCEDURE Sources;
   VAR t: PicLexer.Token; r: Ropes.Rope;
 BEGIN
@@ -159,6 +171,9 @@ BEGIN
   Case("1.2.3", "number(1.2)=1.2 number(.3)=0.3");
   Case("0x10", "number(0)=0 variable(x10)");
   Case("1e400", "number(1e400)=inf");
+  Digits("0.3", "0.30000000000000004"); Digits(".7", "0.70000000000000007");
+  Digits(".85", "0.85000000000000009"); Digits("2.675", "2.6749999999999998");
+  Digits("1e23", "1.0000000000000001e+23"); Digits("0.1", "0.10000000000000001");
   Case("12345678901234567890", "number(12345678901234567890)=1.23457e+19");
   Case("2i 2I 2ix 2 i", "number(2i)=2 number(2I)=2 number(2i)=2 variable(x) number(2)=2 variable(i)");
   Case("1.x 1.5.x", "number(1.)=1 variable(x) number(1.5)=1.5 .x");

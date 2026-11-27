@@ -1,0 +1,5 @@
+% mppic: picture 1 (expr-numbers.pic:1): .PS
+% print sprintf("%.17g", 0.3); print sprintf("%.17g", .85); print sprintf("%.17g", 1e23)
+% print 0.1+0.2 == 0.3
+% print 1e-400; print -0; print 123456789; print 1e-5
+% mppic: end of picture 1 (expr-numbers.pic:5): .PE

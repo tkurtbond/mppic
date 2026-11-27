@@ -22,11 +22,11 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-27: Phases 1 to 3 done (the build, a program that finds
-pictures and writes each as MetaPost comments, the groundwork:
-`PicTables`, `PicFormat`, `PicSprintf`, and the lexer and a parser that
-recognises pictures and reports syntax errors as gpic does, but builds
-nothing). Phase 4 is next. See PLAN.md's State.
+As of 2026-11-27: Phases 1 to 3 and 4.1 done (the build, a program
+that finds pictures, the groundwork, the lexer and a parser that
+reports syntax errors as gpic does, and the evaluation of expressions,
+variables and `print`: `PicMath`, `PicExpr`, `PicEnv`). Phase 4.2,
+the objects, is next. See PLAN.md's State.
 
 ## Reference material
 

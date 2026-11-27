@@ -1,0 +1,6 @@
+% mppic: picture 1 (expr-sprintf.pic:1): .PS
+% print sprintf("%d", 1)
+% print sprintf("%f %f", 1)
+% print rand(3)
+% print "after"
+% mppic: end of picture 1 (expr-sprintf.pic:6): .PE

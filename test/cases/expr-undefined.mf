@@ -1,0 +1,8 @@
+% mppic: picture 1 (expr-undefined.pic:1): .PS
+% print 1
+% x := 1
+% print 2
+% mppic: end of picture 1 (expr-undefined.pic:5): .PE
+% mppic: picture 2 (expr-undefined.pic:6): .PS
+% print y
+% mppic: end of picture 2 (expr-undefined.pic:8): .PE

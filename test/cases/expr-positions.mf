@@ -1,0 +1,8 @@
+% mppic: picture 1 (expr-positions.pic:1): .PS
+% print (1, 2); print (1,2)+(3,4); print (1,2)+3,4; print ((1,2),(3,4))
+% print 3 <(0,0),(4,8)> + (1,1); print 1/4 of the way between (0,0) and (4,8)
+% print (1,2)-(3,5); print 0.5 between (0,0) and (2,6)
+% mppic: end of picture 1 (expr-positions.pic:5): .PE
+% mppic: picture 2 (expr-positions.pic:6): .PS
+% print (1,2)*3
+% mppic: end of picture 2 (expr-positions.pic:8): .PE

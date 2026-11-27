@@ -50,6 +50,10 @@ List each code here when it is assigned: the code, `HALT` or
 | 101 | `ASSERT` | `PicTables` | `Put` was given an entry that is in a table |
 | 102 | `ASSERT` | `PicFormat` | `Fixed`, `Scientific` or `General` was given a negative precision |
 | 103 | `ASSERT` | `PicParser` | a body was to be read when the token after the current one had already been read (peeked) |
+| 104 | `ASSERT` | `PicExpr` | `Close` was called with no scope open but the outermost |
+| 105 | `ASSERT` | `PicEnv` | `Get` was given a name that is not a variable |
+| 106 | `ASSERT` | `PicEnv` | `Init` was called with a scope open |
+| 107 | `ASSERT` | `PicEnv` | the table of built-in variables does not have `Count` entries |
 
 ## Checking again
 

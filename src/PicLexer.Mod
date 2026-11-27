@@ -27,7 +27,7 @@ MODULE PicLexer;
    macro's name) are read by ReadBody, which the parser calls instead
    of Next. *)
 
-IMPORT Strings, Ropes, PicIO, PicInput, PicTables;
+IMPORT Strings, Ropes, PicIO, PicInput, PicTables, PicMath;
 
 CONST
   (* token kinds *)
@@ -91,6 +91,8 @@ CONST
   (* keywords only before "left" or "right" *)
   Upper* = 137; Lower* = 138;
   Kinds = 139;
+
+  MaxExponent = 100000;  (* an exponent is held below this; 10^it is infinite *)
 
   (* a Corner's sub *)
   N* = 0; NE* = 1; E* = 2; SE* = 3; S* = 4; SW* = 5; W* = 6; NW* = 7;
@@ -206,26 +208,38 @@ BEGIN
 END Finish;
 
 PROCEDURE ScanNumber(VAR t: Token; start: LONGINT);
-  VAR i: LONGINT; ch: CHAR; digitsOnly: BOOLEAN; s: PicIO.Text;
+  VAR i, e: LONGINT; ch: CHAR; digitsOnly, negative: BOOLEAN; f: LONGREAL;
+
+  PROCEDURE Digit(): INTEGER;
+  BEGIN
+    RETURN ORD(PicInput.Peek(i)) - ORD("0")
+  END Digit;
+
 BEGIN
-  i := 0;
-  WHILE IsDigit(PicInput.Peek(i)) DO INC(i) END;
+  (* the value as gpic reads it, digit by digit, not correctly rounded:
+     0.3 is 3 * 0.1, 0.30000000000000004 *)
+  i := 0; t.value := 0;
+  WHILE IsDigit(PicInput.Peek(i)) DO t.value := t.value * 10 + Digit(); INC(i) END;
   digitsOnly := TRUE;
   IF PicInput.Peek(i) = "." THEN
-    digitsOnly := FALSE; INC(i);
-    WHILE IsDigit(PicInput.Peek(i)) DO INC(i) END
+    digitsOnly := FALSE; INC(i); f := 1.0D0 / 10.0D0;
+    WHILE IsDigit(PicInput.Peek(i)) DO t.value := t.value + Digit() * f; f := f / 10; INC(i) END
   END;
   ch := PicInput.Peek(i);
   IF (ch = "e") OR (ch = "E") THEN
     ch := PicInput.Peek(i + 1);
     IF IsDigit(ch) OR ((ch = "+") OR (ch = "-")) & IsDigit(PicInput.Peek(i + 2)) THEN
-      digitsOnly := FALSE; INC(i, 2);
-      WHILE IsDigit(PicInput.Peek(i)) DO INC(i) END
+      digitsOnly := FALSE; negative := ch = "-";
+      INC(i); IF ~IsDigit(ch) THEN INC(i) END;
+      e := 0;
+      WHILE IsDigit(PicInput.Peek(i)) DO
+        IF e < MaxExponent THEN e := e * 10 + Digit() END;
+        INC(i)
+      END;
+      IF negative THEN e := -e END;
+      t.value := t.value * PicMath.Pow(10, e)
     END
   END;
-  NEW(s, i + 1);
-  Ropes.Blit(PicInput.Text(start, i), 0, s^, 0, i); s[i] := 0X;
-  Strings.StrToLongReal(s^, t.value);
   Skip(i);
   IF digitsOnly & (Is(0, "th") OR Is(0, "st") OR Is(0, "nd") OR Is(0, "rd")) THEN
     Skip(2); Finish(t, Ordinal, start)

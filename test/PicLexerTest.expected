@@ -5,6 +5,12 @@ ok   - [1e+] number(1)=1 variable(e) +
 ok   - [1.2.3] number(1.2)=1.2 number(.3)=0.3
 ok   - [0x10] number(0)=0 variable(x10)
 ok   - [1e400] number(1e400)=inf
+ok   - [0.3] reads as 0.30000000000000004
+ok   - [.7] reads as 0.70000000000000007
+ok   - [.85] reads as 0.85000000000000009
+ok   - [2.675] reads as 2.6749999999999998
+ok   - [1e23] reads as 1.0000000000000001e+23
+ok   - [0.1] reads as 0.10000000000000001
 ok   - [12345678901234567890] number(12345678901234567890)=1.23457e+19
 ok   - [2i 2I 2ix 2 i] number(2i)=2 number(2I)=2 number(2i)=2 variable(x) number(2)=2 variable(i)
 ok   - [1.x 1.5.x] number(1.)=1 variable(x) number(1.5)=1.5 .x

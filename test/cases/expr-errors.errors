@@ -1,0 +1,17 @@
+1
+mppic:expr-errors.pic:4: error: division by zero
+mppic:expr-errors.pic:4: error: giving up on this picture
+mppic:expr-errors.pic:8: error: modulus by zero
+mppic:expr-errors.pic:8: error: giving up on this picture
+mppic:expr-errors.pic:10: error: sqrt argument out of domain
+mppic:expr-errors.pic:10: error: giving up on this picture
+mppic:expr-errors.pic:13: error: log result out of range
+mppic:expr-errors.pic:13: error: giving up on this picture
+mppic:expr-errors.pic:16: error: exp result out of range
+mppic:expr-errors.pic:16: error: giving up on this picture
+mppic:expr-errors.pic:20: error: arguments to '^' operator out of domain
+mppic:expr-errors.pic:20: error: giving up on this picture
+mppic:expr-errors.pic:23: error: result of '^' operator out of range
+mppic:expr-errors.pic:23: error: giving up on this picture
+mppic:expr-errors.pic:26: error: division by zero
+mppic:expr-errors.pic:26: error: giving up on this picture

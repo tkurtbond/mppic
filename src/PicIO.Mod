@@ -93,6 +93,29 @@ BEGIN
   t := Chars(msg); Error(file, line, t^)
 END ErrorRope;
 
+(* ErrorUncounted, with the message a rope. *)
+PROCEDURE ErrorRopeUncounted*(file: ARRAY OF CHAR; line: LONGINT; msg: Ropes.Rope);
+  VAR t: Text;
+BEGIN
+  t := Chars(msg); ErrorUncounted(file, line, t^)
+END ErrorRopeUncounted;
+
+(* Writes the characters of a chunk to standard error. *)
+PROCEDURE VisitErrChunk(VAR chunk: ARRAY OF CHAR): BOOLEAN;
+  VAR i: LONGINT;
+BEGIN
+  FOR i := 0 TO LEN(chunk) - 1 DO Err.Char(chunk[i]) END;
+  RETURN TRUE
+END VisitErrChunk;
+
+(* Writes r and a new line to standard error, as pic's print does. *)
+PROCEDURE Print*(r: Ropes.Rope);
+BEGIN
+  Out.Flush;
+  Ropes.IterateChunks(r, VisitErrChunk); Err.Ln;
+  Err.Flush
+END Print;
+
 (* Reports a warning at line line of file; with file empty, one about no
    file, "mppic: warning: msg". *)
 PROCEDURE Warning*(file: ARRAY OF CHAR; line: LONGINT; msg: ARRAY OF CHAR);

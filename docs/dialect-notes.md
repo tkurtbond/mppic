@@ -107,6 +107,67 @@ settled by running groff, is `docs/grammar.md`. In short:
   if the file has no final new line, and after it if it has one.
   (`eof-syntax`, `eof-syntax-newline`)
 
+### Expressions and variables
+
+- **Numbers are read digit by digit**, as groff reads them, not
+  rounded to the nearest double: each digit before the point is
+  `v*10 + d`; each after it adds `d*f`, `f` starting at 0.1 and divided
+  by 10 at each digit; an exponent multiplies by `pow(10, e)`. So `0.3`
+  is 0.30000000000000004, `.85` is 0.85000000000000009 and `1e23` is
+  1.0000000000000001e+23, and `0.1+0.2 == 0.3` is 1, although `==` is
+  exact. (`test/PicLexerTest`, `expr-numbers`)
+- **`print`** writes its arguments one after another, with nothing
+  between them: a number as `%g` writes it (`-0` as `-0`, `inf`,
+  `-inf`), a position as `x, y`. It is done before the end of the
+  statement is checked, so `print (1,2)*3` prints `1, 2` and then
+  reports a syntax error. (`expr-arith`, `expr-positions`)
+- **`&&` and `||` evaluate both sides**: `0 && 1/0` is a division by
+  zero. (`expr-errors`)
+- **The maths is libm's** (decision 25): `exp(x)` is `pow(10, x)`,
+  `log` is to base 10, `%` is `fmod`. `max(1, NaN)` is NaN and
+  `max(NaN, 1)` is 1, as C's `a > b ? a : b`. The log of a negative
+  number is a NaN, not an error; `sqrt(-0)` is not an error; a
+  subnormal result of `^` is not out of range (`10^-323` is
+  9.88131e-324). (`expr-functions`, `expr-arith`)
+- **The errors**, each followed by `giving up on this picture`, status
+  1: `division by zero`, `modulus by zero`, `sqrt argument out of
+  domain`, `log result out of range` (`log(0)`), `exp result out of
+  range` (an infinity or 0 from a finite argument), `arguments to '^'
+  operator out of domain` (a NaN from numbers: `(-8)^0.5`), `result of
+  '^' operator out of range` (an infinity, or 0 from a base that is
+  not 0). They are reported at the line where groff has read to when
+  it evaluates: a binary operator after its right operand and the
+  token after it, a function at its `)`. (`expr-errors`)
+- **Errors that do not give up the picture**, and do not change the
+  exit status: a bad sprintf conversion or too few arguments (at the
+  `)`; the text is still made, as in "sprintf" above), `rand` with an
+  argument (`use of 'rand' with an argument is deprecated; shift and
+  scale 'rand()' with arithmetic instead`, each time; the value is
+  `rand()`'s), and `reset` of a name that is not a built-in variable
+  (`'x' is not a predefined variable`, each name as it is reached).
+  (`expr-sprintf`, `expr-reset-unknown`)
+- **`rand()` and `srand(x)`** are glibc's `random()` and `srandom()`,
+  as gpic calls them on Linux: `rand()` is the low 15 bits of the next
+  `random()`, over 32768; `srand(x)` seeds with `x` truncated and taken
+  modulo 2^32 (`srand(-1)` is `srand(4294967295)`, an infinity or NaN
+  is `srand(0)`, which glibc takes as 1). An unseeded run starts as
+  `srand(1)`. On the BSDs gpic would give other numbers; mppic gives
+  glibc's everywhere. (`test/PicMathTest`, `expr-functions`)
+- **Scopes**: `[ ]` opens one, `{ }` does not. `x = e` sets `x` in
+  the innermost scope; `x := e` changes the `x` found from the
+  innermost scope out, and with none reports `variable 'x' not
+  defined`. Using a variable that has no value reports `there is no
+  variable 'x'`. (`expr-variables`, `expr-undefined`)
+- **Built-in variables**: groff's defaults are those of `pic.pdf`,
+  except `linewid` and `movewid`, which are 0.5, not 0.75. The sizes
+  (`boxht`, `boxwid`, `lineht`, `linewid`, `arcrad`, `circlerad`,
+  `ellipseht`, `ellipsewid`, `moveht`, `movewid`, `textht`, `textwid`,
+  `arrowht`, `arrowwid`, `dashwid`) are scaled: `scale = v` sets each
+  to its default times `v`, in the innermost scope; `reset size` sets
+  it to its default times `scale`; `reset` alone sets every size to its
+  default and `scale` to 1, leaving `linethick`, `arrowhead`,
+  `maxpswid`, `maxpsht` and `fillval` as they are. (`expr-variables`)
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -158,8 +219,14 @@ message. The last is decision 24.
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):
 
-- **Semantic errors** that groff finds while it parses, before a
-  syntax error later in the picture, are not found until mppic
-  evaluates (Phase 4 on).
+- **Places** (`A`, `last box`, `A.x`, `here`) have no values until
+  Phase 4.2: they are 0, and after one is used in a picture, mppic
+  reports no error that evaluation finds (division by zero, `:=` with
+  no variable and the like) for the rest of it, and `print` writes 0
+  where gpic writes the place's coordinate.
+- **`if` and `for` bodies, `copy` and macro uses** are passed by, not
+  run, until Phase 7; after the first, mppic reports no error that
+  evaluation finds for the rest of the run, since the variables may
+  not have the values gpic would give them.
 - **Macro uses and `for` bodies** are not checked until Phase 7
   expands and runs them.

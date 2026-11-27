@@ -1,0 +1,26 @@
+% mppic: picture 1 (expr-errors.pic:1): .PS
+% print 1
+% print 2/0
+% print 3
+% mppic: end of picture 1 (expr-errors.pic:5): .PE
+% mppic: picture 2 (expr-errors.pic:6): .PS
+% print 5%0
+% mppic: end of picture 2 (expr-errors.pic:8): .PE
+% mppic: picture 3 (expr-errors.pic:9): .PS
+% print sqrt(-1)
+% mppic: end of picture 3 (expr-errors.pic:11): .PE
+% mppic: picture 4 (expr-errors.pic:12): .PS
+% print log(0)
+% mppic: end of picture 4 (expr-errors.pic:14): .PE
+% mppic: picture 5 (expr-errors.pic:15): .PS
+% print exp(400)
+% mppic: end of picture 5 (expr-errors.pic:17): .PE
+% mppic: picture 6 (expr-errors.pic:18): .PS
+% print (-8)^0.5
+% mppic: end of picture 6 (expr-errors.pic:20): .PE
+% mppic: picture 7 (expr-errors.pic:21): .PS
+% print 10^400
+% mppic: end of picture 7 (expr-errors.pic:23): .PE
+% mppic: picture 8 (expr-errors.pic:24): .PS
+% print 0 && 1/0
+% mppic: end of picture 8 (expr-errors.pic:26): .PE

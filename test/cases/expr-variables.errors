@@ -1,0 +1,17 @@
+6
+2
+3
+5
+1
+1
+1
+1
+0.5
+1
+0.5
+0.5
+1
+-1
+mppic:expr-variables.pic:11: error: there is no variable 'z'
+mppic:expr-variables.pic:11: error: giving up on this picture
+6

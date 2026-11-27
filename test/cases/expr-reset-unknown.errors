@@ -1,0 +1,4 @@
+mppic:expr-reset-unknown.pic:2: error: 'x' is not a predefined variable
+mppic:expr-reset-unknown.pic:2: error: 'y' is not a predefined variable
+mppic:expr-reset-unknown.pic:3: error: 'q' is not a predefined variable
+0.75
