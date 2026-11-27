@@ -65,8 +65,9 @@ gpic was run with `box sprintf(...)`, and its label read. Pinned by
 
 ## Differences from gpic, on purpose
 
-The first four are decision 10 (PLAN.md). The last two follow C where
-glibc does not, and keep a NUL out of a message.
+The first four are decision 10 (PLAN.md). The last two, decisions 22
+and 23, follow C where glibc does not, and keep a NUL out of a
+message.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of

@@ -111,6 +111,14 @@ Made by the user on 2026-11-26, on the questions of §7.
     `drawarrow`, sized from the same variables (decision 8). The
     shortening, and a head's direction on arcs and splines, are
     measured from groff and recorded in `docs/dialect-notes.md`.
+22. **`%#g` follows C, not glibc** (2026-11-27). When rounding carries
+    into a new digit, glibc, and so gpic on Linux, drops the zeros `#`
+    keeps (`sprintf("%#g", 999999.5)` is `1.e+06`); mppic writes what
+    C asks and the BSDs write, `1.00000e+06`.
+23. **No NUL in sprintf's message for a `%` at the end of a format**
+    (2026-11-27). gpic writes a NUL byte between the quotes of
+    `invalid sprintf conversion specifier ''`; mppic writes nothing
+    there.
 
 ## Design
 
