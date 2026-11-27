@@ -1,0 +1,427 @@
+# Plan
+
+mppic is a GNU pic for MetaPost: an Oberon-2 program, built with
+`poc`, that reads pictures in groff 1.25's pic language and writes
+MetaPost, in plain MetaPost or MetaFun form, for ConTeXt. Version 1 is
+a preprocessor run from make.
+
+The research behind this plan, and the reasons for its choices, are in
+[docs/research/metapost-gpic.md](docs/research/metapost-gpic.md).
+Section numbers below (§n) refer to it. The user's decisions on its
+open questions are recorded under "Decisions" below.
+
+Each phase ends with its tests passing under `-O2` and `-OC` and a
+commit. A phase is marked `[done]` in its heading when it is, and the
+State section at the end records what was verified.
+
+## Goal and scope
+
+- Input: the pic language as GNU pic in groff 1.25 has it, in full
+  (§3.1, decision 5): every object, placement, position, attribute,
+  expression and language construct `pic(1)` and `pic.pdf` describe,
+  including `polygon`, `xslanted`/`yslanted` and `aligned`.
+- `.PS`/`.PE` blocks in any file, or a whole file as one picture; TeX
+  lines passed through (decision 10).
+- Output: plain MetaPost and MetaFun for ConTeXt, MetaFun by default
+  (§3.4, decision 7), and a geometry dump for the tests (decision 17).
+- gpic's command line where it means something for MetaPost, with
+  `-S`/`-U` exactly as gpic (decision 12), and gpic's exit statuses.
+- Pictures that groff draws, drawn by mppic in the same places, to a
+  tolerance (decision 8).
+
+Not in scope: troff output and gpic's `-n`/`-t` drivers; dpic's
+extensions (decision 5); sizing boxes to their text (decision 13, but
+see "Later"); the in-document ConTeXt module (decision 11, "Later");
+VAX/VMS (decision 14).
+
+## Decisions
+
+Made by the user on 2026-11-26, on the questions of §7.
+
+1. **Name and place:** `mppic`, in `~/Repos/Oberon/mppic`. The
+   research is `docs/research/metapost-gpic.md`.
+2. **Written from the documentation.** mppic is written from `pic(1)`
+   and `pic.pdf` only. groff's source is not read, and the groff
+   program is only a black-box oracle. mppic is BSD-3 (§5.2).
+3. **Strings are Ropes** (§5.3).
+4. **Formatting is type-safe**: Oberon procedures whose parameters say
+   what they write. C format strings appear only in pic's own
+   `sprintf`, which is parsed and sent to those procedures (§5.3).
+5. **Dialect:** GNU pic as of groff 1.25 in full, including `polygon`,
+   `xslanted`/`yslanted` and `aligned`, with no dpic extensions. Where
+   `pic.pdf` says nothing, follow groff. Where they disagree, follow
+   groff and record the case, with the test that pins it, in
+   `docs/dialect-notes.md`.
+6. **Text in labels** goes to TeX untouched. A `-troff-text` option
+   translates troff's font, size and special-character escapes
+   (`\fB`, `\s-2`, `\(em`) for imported figures.
+7. **Output form:** plain MetaPost (`beginfig`, `btex…etex`) and
+   MetaFun/ConTeXt (`textext`, named ConTeXt colours, `\startMPcode`
+   wrappers), behind one output interface. MetaFun is the default.
+8. **MetaPost draws the details:** arrowheads, dashes, dots and
+   rounded corners use MetaPost's primitives. Tests compare positions
+   and paths within a tolerance, not decorations.
+9. **Colours and fill:** `fill` follows GNU's rule (0 is white, 1 is
+   black). Colour names pass through to ConTeXt in MetaFun mode; a
+   small table of groff's colours serves plain MetaPost.
+10. **Input:** `.PS`/`.PE` blocks are read from any file, and a file
+    with no `.PS` is one picture. Lines beginning with `\` pass through
+    as TeX; lines beginning with `.` are dropped with a warning.
+    `figname` names the MetaFun graphic (`\useMPgraphic{name}`).
+11. **ConTeXt integration:** version 1 is an external preprocessor run
+    from make. The in-document `t-mppic.mkxl` module comes later.
+12. **Safety:** gpic's `-S`/`-U` copied exactly: `sh` is ignored
+    unless `-U` is given, and `copy` is not restricted. The later
+    ConTeXt module will always use `-S` and limit `copy` to relative
+    paths under the document's directory.
+13. **No sizing boxes to their text in version 1.** Text objects keep
+    a width and height that can be filled in from outside, so that a
+    two-pass mode measuring labels in ConTeXt can be added later.
+14. **No VAX/VMS.** mppic builds where poc's LLVM back end does:
+    Linux, FreeBSD, NetBSD and OpenBSD.
+15. **Installed libraries:** Ropes and ArgParser are used as installed
+    poc libraries (`~/.local/lib/poc`, through `-library-path`), not
+    vendored. They are rebuilt after a poc upgrade, and the build
+    checks for them and names the one missing or out of date.
+16. **Parser:** hand-written recursive descent from `pic.pdf` §21.2,
+    with the grammar as resolved (precedence, each ambiguity) written
+    out in `docs/grammar.md`.
+17. **Test oracle:** geometry dumps parsed from groff 1.25.0's
+    `groff -Z`, compared within a tolerance, plus a few image tests of
+    the MetaPost side.
+18. **`mpost` checks plain MetaPost** (2026-11-26): TeX Live's
+    `texlive-metapost` is installed so that every case's plain
+    MetaPost output is run by `mpost`, not only through ConTeXt.
+19. **The first commit is on `main`** (2026-11-26): the research,
+    AGENTS.md and this plan; `devel` is made from it, and work goes on
+    there.
+20. **mppic's own options** (2026-11-26): `-metafun` (the default)
+    and `-mpost` choose the output form; `-dump` writes the geometry
+    dump; `-troff-text` (decision 6); `-o file` writes to a file
+    instead of standard output.
+
+## Design
+
+- **Pure Oberon.** No C; the runtime's `Files` and `Platform` and the
+  two libraries are all mppic uses, so it builds wherever poc does.
+- **Pipeline:** input lines → `.PS`/`.PE` scanning → lexer (with the
+  macro and input-source stack) → parser → objects placed as they are
+  parsed, as pic's semantics require (a position may name any earlier
+  object) → at `.PE`, the picture's bounding box and scaling → an
+  output driver walks the objects.
+- **Characters, not tokens, are re-read** (§5.1): macro bodies and the
+  bodies of `for` and `if` are saved as Ropes and pushed back onto the
+  input stack, so each use is lexed afresh, as GNU pic's are. A Rope
+  shares its structure, so a body is stored once however often it
+  runs.
+- **Objects are an extensible record type** with type-bound
+  procedures (corners, bounding box, drawing), one extension per kind;
+  a `[ ]` block holds its own list and label scope. Text objects keep
+  a width and height, zero until measured (decision 13).
+- **Output is an abstract driver** (`PicOutput`): a base type whose
+  type-bound procedures draw lines, splines, arcs, circles, ellipses,
+  polygons and text, with fill, colour, dash and arrowhead
+  attributes. Three drivers extend it: the geometry dump, plain
+  MetaPost and MetaFun. All coordinates are in inches inside mppic,
+  as pic's are, and in bp in the output.
+- **Numbers are written by `PicFormat`** (decision 4): `Fixed`,
+  `Scientific`, `General` and `Pad`, writing into a Rope over the
+  runtime's correctly rounded digits. pic's `sprintf` parses its
+  format string and calls them.
+- **Modules** (names prefixed `Pic`):
+  - `PicIO`: reading files, buffered output, messages and exit.
+  - `PicTables`: a hash map from a Rope to a value, over `Ropes.Hash`,
+    for variables, labels and macros.
+  - `PicFormat`: number formatting and the `sprintf` parser.
+  - `PicInput`: the input-source stack (files, macro bodies, saved
+    bodies, `copy`) with file names and line numbers.
+  - `PicLexer`: characters to tokens (§21.1), and `define`, `undef`
+    and `$n` expansion.
+  - `PicParser`: recursive descent (§21.2).
+  - `PicExpr`: numbers, variables, built-in functions, positions.
+  - `PicObjects`: objects, the placement engine, corners, blocks,
+    `nth`/`last`.
+  - `PicEnv`: the built-in variables, `reset`, `scale`.
+  - `PicOutput`: the driver interface; `PicDump`, `PicMetaPost` (plain
+    and MetaFun, which share most of their code): the drivers.
+  - `PicTroff`: `-troff-text`'s translation of escapes.
+  - `mppic`: the main module, options, `.PS`/`.PE` scanning.
+- **Command line:** gpic's options: `-S` and `-U` as gpic; `-v` and
+  `--help`; `-t`, `-c`, `-C`, `-n`, `-z`, `-D`, `-T dev` accepted and
+  ignored, with a warning where they would change gpic's output.
+  mppic's own: `-metafun`, `-mpost`, `-dump`, `-troff-text` and
+  `-o file` (decision 20).
+- **Errors** in a picture are reported as `mppic: file:line: ...`, and
+  mppic goes on to the next `.PE` and exits with 1, as gpic does; a bad
+  command line exits with 2. HALT, with a code in mppic's range
+  (below), is kept for what should never happen.
+
+## Halt codes
+
+mppic is an application, so its codes start at 100, as in the other
+Oberon projects: the runtime uses 10..20 and the po* libraries 61..99.
+The table is kept in `docs/developer/halt-codes.md` as codes are
+assigned.
+
+## Testing
+
+- `make test` builds and runs `test/<Name>Test.Mod` unit tests, which
+  print `ok   - ` and `FAIL - ` lines, compared with
+  `test/<Name>Test.expected`, and the case tests (`tools/runcases`):
+  each `test/cases/<name>.pic` is run through mppic, with the extra
+  arguments in `<name>.args` if there is one, and compared with the
+  committed `<name>.dump` (the geometry dump), `<name>.mp` and
+  `<name>.mf` that exist beside it; standard error with
+  `<name>.errors`, or nothing. Both run under `-O2` and `-OC`.
+  `make test` needs neither groff nor ConTeXt.
+- **The geometry dump** (`docs/developer/geometry-dump.md`) is one
+  line per drawn primitive: its kind, its points in inches, and the
+  attributes that change where it lies (not dashes or arrowheads,
+  decision 8). `tools/groffdump` makes the same dump from groff 1.25's
+  `groff -Z` output (its `D` drawing commands and `t`/`H`/`V` text
+  positions).
+- **`make oracle`**, where groff 1.25.0 is installed, runs groff and
+  mppic over every case and over the corpus, and compares the dumps
+  within a tolerance (`tools/dumpcmp`). A case's committed `.dump` is
+  made this way and checked by eye before it is committed; where mppic
+  must differ, the case is recorded in `docs/dialect-notes.md`.
+- **The corpus** (§5.1): the examples in `pic.ms` and the inputs in
+  groff's `src/preproc/pic/tests/`, read in place (they are GPLv3, so
+  are not copied), and mppic's own cases. `tools/extractpic` pulls the
+  `.PS`/`.PE` blocks out of `pic.ms` at test time.
+- **`make images`**, where ConTeXt is installed, typesets the image
+  tests in plain MetaPost and MetaFun and compares them with committed
+  PNGs, within a tolerance.
+
+## Phase 1: The repository and the skeleton
+
+### Phase 1.1: Repository files and the build
+
+- `README.md`, `LICENSE` (BSD 3-Clause, as the other Oberon projects),
+  `.gitattributes`, `.gitignore`.
+- `GNUmakefile`: `make` builds `mppic` under `-O2` and `-OC` in
+  `build/O2` and `build/OC`; `make test`; `make clean`.
+- Check that Ropes and ArgParser are installed for both size models
+  and built by the installed poc, and stop with a message naming the
+  one that is not (decision 15).
+- `docs/developer/halt-codes.md`, from podoc's, with mppic's range.
+
+### Phase 1.2: A program that runs
+
+- `PicIO`: reading files and standard input, buffered output to
+  standard output, `mppic: file:line: ` messages, the exit statuses.
+- `mppic` reads the files named on the command line (or standard
+  input), finds the `.PS`/`.PE` blocks, or takes the whole file as one
+  picture where there is no `.PS`, and writes each picture's text,
+  unchanged, between markers; `\` lines outside pictures pass through
+  and `.` lines are dropped with a warning (decision 10). Check each
+  rule against groff 1.25's `pic -t` as a black box.
+- The command line through ArgParser: gpic's options and mppic's own
+  (Design, decision 20), `-v` and `--help`.
+- `tools/runcases` and a first case test, to prove the harness.
+
+## Phase 2: Groundwork
+
+### Phase 2.1: `PicTables`
+
+- An open-hashing map from a Rope to a value (a pointer to a record
+  the caller extends), over `Ropes.Hash` and `Ropes.Equal`, growing as
+  it fills; lookup, insert, delete, and iteration in insertion order.
+- Scopes: a table with a parent, for labels and variables in `[ ]`
+  blocks.
+- Unit tests, including 100,000 keys under `-O2`.
+
+### Phase 2.2: `PicFormat`
+
+- `Fixed`, `Scientific`, `General` and `Pad`, writing into a Rope,
+  correctly rounded, with infinities and NaNs written as C's
+  `printf` writes them.
+- Unit tests against C's `printf` output, recorded in the
+  `.expected` file (made once with the shell's `printf`), for a table
+  of values and precisions.
+
+### Phase 2.3: pic's `sprintf`
+
+- Parse a format string (`%%`, `%e`, `%E`, `%f`, `%g`, `%G`, with
+  flags, width and precision, `pic.pdf` §13) and call `PicFormat`;
+  report an unknown conversion or a wrong argument count as groff does
+  (black box).
+- Unit tests, and a list of groff's answers for the edge cases in
+  `docs/dialect-notes.md`.
+
+## Phase 3: The lexer and the grammar
+
+### Phase 3.1: `PicInput` and `PicLexer`
+
+- `PicInput`: a stack of input sources (file, string), each with a
+  name and line number, that the lexer reads characters from.
+- `PicLexer`: the lexical items of `pic.pdf` §21.1: numbers (with
+  exponents and the `i` suffix), strings, names and labels, `.corner`
+  suffixes, `1st`/`2nd`/`nth`, operators, comments, `\` continuation,
+  and every keyword.
+- Unit tests over token streams.
+
+### Phase 3.2: `docs/grammar.md` and `PicParser`
+
+- Write out `pic.pdf` §21.2 as mppic resolves it: precedence, and the
+  settling of each ambiguity of §5.1 (`(expr)` against `(x,y)`,
+  ordinals, `.x`, `between … and` against `&&`, attribute order),
+  each checked against groff.
+- `PicParser`: recursive descent that recognises the whole grammar and
+  reports syntax errors with the file and line, and builds nothing
+  yet.
+- Case tests: a syntax-only pass over the corpus finds no error where
+  groff finds none.
+
+## Phase 4: Expressions, the first objects and the oracle
+
+### Phase 4.1: `PicExpr`
+
+- Arithmetic, comparison and logic; `sin cos atan2 log exp sqrt max
+  min int rand srand`; variables with `=` and `:=`.
+- Positions: `(x,y)`, vector arithmetic, `.x` and `.y`.
+- `print`, as the first visible output of an expression.
+
+### Phase 4.2: `PicObjects`, `PicEnv` and the primitive objects
+
+- `box`, `circle`, `ellipse`, `arc`, `line`, `arrow`, `spline`, `move`
+  and text, with their sizes (`ht wid rad diam`) and the built-in
+  variables that give their defaults (`PicEnv`).
+- The current position and direction (`up`, `down`, `left`, `right`),
+  objects placed one after another.
+
+### Phase 4.3: `PicOutput` and the geometry dump
+
+- The driver interface (Design) and `PicDump`;
+  `docs/developer/geometry-dump.md`.
+- The picture's bounding box at `.PE`.
+
+### Phase 4.4: The oracle
+
+- `tools/groffdump`: groff 1.25's `groff -Z` output to a geometry
+  dump. `tools/dumpcmp`: two dumps compared within a tolerance.
+- `make oracle`; the first cases' `.dump` files made with it.
+
+## Phase 5: Placement
+
+### Phase 5.1: Moving and joining
+
+- `from`, `to`, `at`, `with`, `by`, `then`, `chop`, `same`, `cw`,
+  `ccw`; lines and splines with several segments.
+
+### Phase 5.2: Positions and labels
+
+- Corners (`.n .ne .e … .c`, `.start .end .mid .v`, and the long
+  names), labels, `nth` and `last` references, `between … and`,
+  `of the way between`, `.ht .wid .rad` of objects.
+
+### Phase 5.3: Blocks
+
+- `[ ]` blocks: their own scope, their corners, labels reached through
+  them (`B.A.ne`), the direction after a block, `last` within one.
+
+### Phase 5.4: Attributes and scaling
+
+- `invis`, `solid`, `dotted`, `dashed` with their lengths, arrowheads
+  (`<- -> <->`, `arrowhead`, `arrowwid`, `arrowht`), `fill`/`filled`.
+- `scale`, `.PS wid ht`, `maxpswid` and `maxpsht`.
+- The corpus's placements match groff's, within the tolerance; each
+  difference fixed or recorded in `docs/dialect-notes.md`.
+
+## Phase 6: MetaPost output
+
+### Phase 6.1: Plain MetaPost
+
+- `PicMetaPost`, plain form: `beginfig`/`endfig`, paths in bp, MetaPost
+  arrows, dashes and dots (decision 8), fill as GNU's rule
+  (decision 9), `btex…etex` labels placed with `ljust rjust above
+  below`.
+- Case tests (`.mp`); `mpost` runs every case without error.
+
+### Phase 6.2: MetaFun
+
+- The MetaFun form, the default: `textext`, `\startMPcode` wrappers or
+  `\startuseMPgraphic{figname}`, named colours (decision 7).
+- Case tests (`.mf`); ConTeXt typesets every case.
+- `make images`: the first image tests.
+- Milestone: the basic figures of `pic.ms` look the same in ConTeXt as
+  in `groff -Tpdf`.
+
+### Phase 6.3: Text and colour
+
+- `-troff-text` (`PicTroff`, decision 6): `\f`, `\s` and the common
+  `\(xx` characters.
+- Colours: `colo[u]red`, `outlined`, `shaded`; the table of groff's
+  colours for plain MetaPost (decision 9).
+
+## Phase 7: The language
+
+### Phase 7.1: `for` and `if`
+
+- Bodies saved as text and re-read on each pass (Design); `for … to …
+  by [*] … do`, the fuzzy end test, `if … then … else`, string
+  comparison.
+
+### Phase 7.2: Macros
+
+- `define` with any delimiter, `undef`, `$1` to `$32`, arguments with
+  nested parentheses and strings; every case recorded where `pic.pdf`
+  is silent.
+
+### Phase 7.3: Files, commands and the rest
+
+- `copy "file"`, `copy … thru … until`, `sh` (only under `-U`,
+  decision 12), `command`, `reset`, `sprintf` in text, `plot`.
+- The whole corpus runs without errors that groff does not give.
+
+## Phase 8: GNU extensions
+
+### Phase 8.1: Shapes and lines
+
+- `polygon` (groff 1.25), `xslanted`/`yslanted`, `aligned`,
+  `thickness`, rounded boxes (`rad` on `box`).
+
+### Phase 8.2: What is left
+
+- Go through `pic(1)` and `pic.pdf` section by section and list every
+  feature with its test; implement or record what is missing.
+- The corpus matches groff within the tolerance; each difference
+  fixed or recorded.
+
+## Phase 9: Version 1, finished
+
+### Phase 9.1: Portability
+
+- Build and test on FreeBSD, NetBSD and OpenBSD in the VMs, as podoc
+  does, with clean checkouts of mppic and its libraries.
+
+### Phase 9.2: Installing and documenting
+
+- `make install` (`PREFIX`, `~/.local` by default; `MODEL`,
+  `DESTDIR`) and `make uninstall`.
+- `docs/user/mppic.md` and a man page: the options, the output forms,
+  the differences from gpic, and make rules for a ConTeXt document
+  (decision 11).
+
+## Later, not scheduled
+
+- The in-document ConTeXt module `t-mppic.mkxl`: `\startPIC …
+  \stopPIC`, run through Lua and cached by a hash of the buffer, always
+  with `-S` and `copy` limited to relative paths (decisions 11, 12).
+- Sizing boxes to their text in two passes, with labels measured by
+  ConTeXt (decision 13).
+- Each object written as a named MetaFun path or picture, so that the
+  document's own MetaFun can refer to `A.n` (§3.4).
+
+## State
+
+- 2026-11-26: Research done and recorded in
+  `docs/research/metapost-gpic.md`; the user decided its open
+  questions (Decisions); the repository made (`git init`, branch
+  `main`, nothing committed); AGENTS.md and this plan written. No code
+  yet. Phase 1 next.
+- 2026-11-26: Decisions 18 to 20. Checked: Ropes and ArgParser are
+  installed for both models and a program importing both built and
+  ran under `-O2` and `-OC` with poc 0.15.0; `groff -Z` (1.25.0) gives
+  the drawing commands the oracle needs. No `mpost` installed yet
+  (decision 18).

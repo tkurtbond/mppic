@@ -1,0 +1,153 @@
+# AGENTS.md
+
+Notes for agents (and people) working in this repository.
+
+## What this is
+
+mppic is a GNU pic for MetaPost: an Oberon-2 program, built with the
+Peaseblossom Oberon Compiler (`poc`), that reads pictures in the pic
+language as groff 1.25's GNU pic does and writes MetaPost, in plain
+MetaPost or MetaFun form, for ConTeXt (LMTX). It is run as a
+preprocessor from make; the picture it writes is placed in a document
+with `\useMPgraphic` or `\input`.
+
+Read `docs/research/metapost-gpic.md` before writing code: it records
+what pic is, what mppic must do, the risks, and why the choices were
+made. The plan, phase by phase, is `PLAN.md`; each phase's state is
+recorded there.
+
+The user's decisions are in `PLAN.md`'s "Decisions" (2026-11-26). Do
+not settle a new question silently. Raise it with the user, then
+record the decision, dated, there.
+
+## Status
+
+As of 2026-11-26: research done, decisions made, plan written. No code
+yet. Phase 1 is next. See PLAN.md's State.
+
+## Reference material
+
+| What | Where |
+|---|---|
+| The specification: `pic(1)` | `man 1 pic` (groff 1.25.0), source `/usr/local/sw/src/doctools/roff/groff/groff-1.25.0/src/preproc/pic/pic.1.man` |
+| The specification: *Making Pictures With GNU PIC* | `/usr/local/sw/versions/groff/1.25.0/share/doc/groff-1.25.0/pdf/pic.pdf` (§21: lexical items and grammar) |
+| Its source (GPLv3; examples for tests, read in place) | `/usr/local/sw/versions/groff/1.25.0/share/doc/groff-1.25.0/pic.ms` |
+| The oracle: GNU pic and groff 1.25.0 | `/usr/local/sw/versions/groff/1.25.0/bin/{pic,groff}` (`/usr/bin/gpic` is 1.23.0: do not use it) |
+| groff's pic tests (inputs only) | `/usr/local/sw/src/doctools/roff/groff/groff-1.25.0/src/preproc/pic/tests/` |
+| dpic 2025.08.01, for comparison only | `/usr/local/sw/versions/dpic/2025.08.01/bin/dpic`, source `/usr/local/sw/src/doctools/dpic/dpic-2025.08.01/` |
+| ConTeXt LMTX | `/usr/local/sw/versions/context/lmtx/tex/texmf-linux-64/bin/context`; MetaFun in `tex/context/base/mkxl/meta-*.mkxl`, `mlib-*.lmt` |
+| Ropes, ArgParser | `~/Repos/Oberon/Ropes`, `~/Repos/Oberon/ArgParser` |
+| A sibling project to copy conventions from | `~/Repos/Oberon/podoc` |
+
+**groff's C++ source is not read** (decision 2). mppic is written from
+`pic(1)` and `pic.pdf`; where they say nothing or are wrong, run
+groff 1.25.0's `pic` or `groff -Z` as a black box and do what it does.
+The tests in `src/preproc/pic/tests/` may be read for their pic input,
+and dpic's source for MetaPost technique, but neither for pic's
+semantics.
+
+**GPL material stays out of the repository.** The examples in
+`pic.ms` and groff's tests are GPLv3; tests read them from the groff
+trees above at run time, and are skipped where those are missing.
+mppic is BSD-3.
+
+## The compiler
+
+- **Use the installed `poc`**: `/usr/bin/poc`, version 0.15.0 (39d2137)
+  as of 2026-11-26. Its libraries are in `/usr/lib/poc`, and libraries
+  installed by the user in `~/.local/lib/poc/<triple>/{O2,OC}`. Check
+  what the compiler accepts by running it, not by reading its source.
+- **`~/Repos/Oberon/Peaseblossom` is reference only.** Read its
+  `doc/users-guide.md`, `doc/developer/language-extensions.md`, its
+  runtime (`rtl/`) and its `AGENTS.md` for conventions, but never
+  modify, build or commit anything there. A poc bug found here is
+  reported to the user, who records it in Peaseblossom's `PLAN.md`; do
+  not work around it silently.
+- **Target:** LLVM, `x86_64-redhat-linux-gnu` by default; Linux,
+  FreeBSD, NetBSD and OpenBSD. Not VAX/VMS (decision 14). No C.
+- **Size models:** under `-O2`, the default, `INTEGER` and `LONGINT` are
+  16 and 32 bits; under `-OC` they are 32 and 64. Every module must
+  compile and pass its tests under both. Index text with `LONGINT`.
+  pic's numbers are `LONGREAL`.
+- **`-trap-heap-exhausted`** is in the GNUmakefile's `POCFLAGS`: a
+  `NEW` that finds no memory stops mppic with "heap exhausted"
+  (trap 11) instead of leaving NIL.
+- **Functions cannot return records or arrays** in poc; they come back
+  through a `VAR` parameter.
+- **Module names** must not collide with poc's runtime modules or
+  other libraries: Oberon has one global module namespace. mppic's
+  modules are prefixed `Pic`; the main module is `mppic`.
+
+## Libraries
+
+| Library | Use | Notes |
+|---|---|---|
+| Ropes | all strings: tokens, macro bodies, saved `for`/`if` bodies, labels, output | immutable, byte-oriented |
+| ArgParser | the command line | ends with status 2 on a bad option, as gpic |
+
+Both must be installed under both models in `~/.local/lib/poc`
+(`POCLIBDIR`), and are used from there, not vendored (decision 15). A
+missing one is installed from its checkout under `~/Repos/Oberon`:
+`make -f pocGNUmakefile install` in `ArgParser` and in `Ropes`. A
+library records the poc that built it, and another poc refuses it:
+rebuild and reinstall both after upgrading poc. `make` checks for them
+and names the one that is missing or out of date.
+
+## Building and testing
+
+(Planned; Phase 1 makes it true.)
+
+- `make` builds `mppic` under `-O2` and `-OC` in `build/O2` and
+  `build/OC`.
+- `make test` runs the unit tests (`test/<Name>Test.Mod`, printing
+  `ok   - ` and `FAIL - ` lines, compared with `<Name>Test.expected`)
+  and the case tests (`tools/runcases`: `test/cases/<name>.pic` with
+  optional `<name>.args`, against the expected `<name>.dump`, `.mp`
+  and `.errors` beside it), under both models. It needs neither groff
+  nor ConTeXt.
+- `make oracle` (where groff 1.25.0 is installed) makes geometry dumps
+  from `groff -Z` and compares them with mppic's within a tolerance
+  (decision 17), over `test/cases` and the GPL corpus read in place.
+- `make images` (where ConTeXt is installed) typesets the image tests
+  and compares them with committed PNGs.
+
+## Exit statuses and halt codes
+
+As gpic: 0 on success, 1 for an error in a picture or a file, 2 for a
+bad command line. Errors are reported as `mppic: file:line: message`
+on standard error.
+
+`HALT` and `ASSERT` are for what should never happen. mppic is an
+application, so its codes start at 100, as in the other Oberon
+projects: the runtime uses 10..20 and the po* libraries 61..99. None
+is assigned yet. The codes in use, and how `HALT` and `ASSERT` report
+them, will be in `docs/developer/halt-codes.md`; list each new code
+there.
+
+## Conventions
+
+- **Claim only what has been verified.** Say in PLAN.md's State what
+  was run and what passed, with the date.
+- **Commit only when asked.** Each phase ends with a commit, made when
+  the user asks.
+- **Commit on `devel`**, not `main`. Before committing, check the
+  branch and bring `devel` up to date with `main`.
+- **Temporary files** go under `/usr/local/sw/tmp`, in a directory per
+  session, never `/tmp` (a RAM disk on this machine). Delete it when
+  done. Large runs (ConTeXt, whole-corpus comparisons) are capped with
+  `systemd-run --user --scope -q -p MemoryMax=... -p MemorySwapMax=0`.
+- **Portable:** Linux and the BSDs. GNU make is the build tool; shell
+  scripts are POSIX `sh`.
+- **Match groff 1.25's pic**, not a reading of its manual alone: when
+  `pic.pdf` is silent or wrong, run groff and do what it does, and
+  record the case, with the test that pins it, in
+  `docs/dialect-notes.md` (decision 5).
+- **Formatting is type-safe** (decision 4): numbers are written with
+  `PicFormat`'s procedures. C format strings appear only in pic's own
+  `sprintf`, which is parsed and sent to them.
+- **The grammar** as mppic resolves it is kept in `docs/grammar.md`
+  (decision 16); change it with the parser.
+- **Scope:** add a feature when GNU pic has it or the plan schedules
+  it. Everything else goes to PLAN.md's "Later".
+- **Style:** as the other Oberon projects under `~/Repos/Oberon`: one
+  module per file, `src/<Module>.Mod`, exported procedures commented.
