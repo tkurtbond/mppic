@@ -8,7 +8,8 @@
 # with one in B of the same kind and count of points (and, for a string,
 # the same place in its stack and the same text), whose numbers are all
 # within TOL inches (0.002 by default: pic writes three decimals, and the
-# offsets in a groff drawing command are rounded one by one).
+# offsets in a groff drawing command are rounded one by one). A line of
+# n points is taken as its n - 1 segments, since groff draws each alone.
 #
 # Positions are compared from each picture's lower left corner, since a
 # picture is placed by its bounding box and a shift of the whole is not
@@ -41,20 +42,30 @@ awk -v tol="$tol" -v A="$1" -v B="$2" '
     else if (kind == "bbox") { ncoord = 4; nnum = 4 }
     else { ncoord = -1; nnum = -1 }  # polygon, filled, line, spline: n, then 2n
   }
-  function load(file, w,   l, p, i, j, kind, n, key, t) {
+  # adds the primitive l to picture p of dump w
+  function add(w, p, l,   i, j, k, kind, n, key, t) {
+    n = split(l, t, " "); kind = t[1];
+    shape(kind); j = 2; key = kind;
+    if (ncoord < 0) { key = kind " " t[2]; j = 3; ncoord = nnum = 2 * t[2] }
+    if (kind == "bbox") { lox[w, p] = t[2]; loy[w, p] = t[3] }
+    i = ++cnt[w, p]; line[w, p, i] = l; nums[w, p, i] = nnum; crd[w, p, i] = ncoord;
+    for (k = 0; k < nnum; k++) val[w, p, i, k] = t[j + k];
+    if (kind == "text") { sub(/^text +[^ ]+ +[^ ]+ /, "", l); key = "text " l }
+    else for (k = j + nnum; k <= n; k++) key = key " " t[k];
+    keyof[w, p, i] = key
+  }
+  # a "line n" is taken as its n - 1 segments, each a "line 2", as groff
+  # draws it
+  function load(file, w,   l, p, k, n, t) {
     p = 0;
     while ((getline l < file) > 0) {
-      n = split(l, t, " "); kind = t[1];
-      if (kind == "picture") { p++; cnt[w, p] = 0; continue }
-      if (kind == "end" || p == 0) continue;
-      shape(kind); j = 2; key = kind;
-      if (ncoord < 0) { key = kind " " t[2]; j = 3; ncoord = nnum = 2 * t[2] }
-      if (kind == "bbox") { lox[w, p] = t[2]; loy[w, p] = t[3] }
-      i = ++cnt[w, p]; line[w, p, i] = l; nums[w, p, i] = nnum; crd[w, p, i] = ncoord;
-      for (k = 0; k < nnum; k++) val[w, p, i, k] = t[j + k];
-      if (kind == "text") { sub(/^text +[^ ]+ +[^ ]+ /, "", l); key = "text " l }
-      else for (k = j + nnum; k <= n; k++) key = key " " t[k];
-      keyof[w, p, i] = key
+      n = split(l, t, " ");
+      if (t[1] == "picture") { p++; cnt[w, p] = 0; continue }
+      if (t[1] == "end" || p == 0) continue;
+      if (t[1] == "line" && t[2] > 2)
+        for (k = 1; k < t[2]; k++)
+          add(w, p, "line 2 " t[2 * k + 1] " " t[2 * k + 2] " " t[2 * k + 3] " " t[2 * k + 4]);
+      else add(w, p, l)
     }
     close(file); return p
   }

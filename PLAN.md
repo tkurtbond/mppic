@@ -368,7 +368,7 @@ assigned.
 
 ## Phase 5: Placement
 
-### Phase 5.1: Moving and joining
+### Phase 5.1: Moving and joining [done]
 
 - `from`, `to`, `at`, `with`, `by`, `then`, `chop`, `same`, `cw`,
   `ccw`; lines and splines with several segments.
@@ -662,3 +662,42 @@ assigned.
   sh is installed here). That found that `syntaxpass`'s `\x27`, not
   POSIX, took no pictures from groff's test scripts under a POSIX awk;
   corpusinputs uses `\047`.
+- 2026-11-27: Phase 5.1 done. `PicObjects` places paths of segments
+  (`from`, `to`, `by`, `then`, bare lengths and directions), `at` and
+  `with` (corners, points, `(.a, .b)`, a polygon's `.v` and `.mid`),
+  `chop`, `same` (kept across pictures, as groff keeps it), `cw` and
+  `ccw`, arcs by their chord, and `polygon`; it gives each object's
+  corners (`Corner`, for Phase 5.2), and an arc's and a spline's true
+  extent in the bounding box. `PicParser` follows these instead of
+  losing Here; an object loses Here now only if a value given to it is
+  not known (a place other than Here, Phase 5.2). `PicOutput` draws
+  paths, polygons and `cw` arcs; `PicDump` draws arcs' arrowheads, as
+  measured from groff (dialect-notes, "Arrowheads"). `tools/dumpcmp`
+  takes a `line` of n points as its n - 1 segments, as groff draws
+  them. All was measured from groff 1.25.0 as a black box
+  (dialect-notes, "Placement", "Drawing", "Arrowheads"). Two
+  differences on purpose, where groff seems wrong: `chop` on a
+  polygon is ignored (groff writes NaN), and `with .mid` on a
+  polygon's first and last sides names their middles. New cases
+  `place-paths` (54 prints, the same as groff's), `dump-paths`,
+  `dump-arcs`, `dump-arc-heads`; `place-inexact` now gives groff's
+  messages but for the label (Phase 5.2). Verified: `make clean; make
+  test` passes under `-O2` and `-OC`: the unit tests and 49 of 49
+  case tests. `make oracle`: 10 of 10 cases match groff; the corpus
+  0 of 3 (pic.ms, where mppic draws 35 pictures and groff 50, for
+  labels; a picture that needs blocks and macros; and fill in
+  `polygon-command-works`, Phase 5.4, now its only difference).
+  `make corpus-syntax`: 3 of 3. No new halt codes.
+- 2026-11-27: Checked against troff's pic, as CSTR 116 (revised
+  1991, `~/Reference/Document-Tools/troff/116.pdf`) describes it, by
+  running groff 1.25.0 on each of its claims; where groff differs is
+  in `GPIC-BUGS.md` §4 (defaults, `arrowhead`, fill values, `bot of`,
+  syntax messages, nested blocks), and mppic follows groff. The check
+  found an mppic bug from Phase 4.2: `wid` and `ht` on a line, arrow,
+  spline or arc are its arrowheads' width and length (as `pic.pdf`
+  §21 also says), and mppic ignored them; fixed in `PicObjects.Make`
+  (dialect-notes, "Arrowheads"). New cases `dump-head-size` and
+  `expr-defaults` (every built-in variable's default, as groff prints
+  them). Verified: `make test` passes under `-O2` and `-OC`, 51 of 51
+  case tests; `make oracle`: 11 of 11 cases match groff;
+  `make corpus-syntax`: 3 of 3.

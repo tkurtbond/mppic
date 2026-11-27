@@ -16,9 +16,12 @@ MODULE PicOutput;
    Each object is drawn as groff draws it: a box as a polygon from its
    lower right corner counter-clockwise, a circle, an ellipse, an arc
    (counter-clockwise from its start), a line or a spline; a move, and
-   an invisible object, not at all. Then its strings, each with its
-   place among them: at the center of a box, circle, ellipse, text or
-   arc, at the middle of a line or spline, and at the end of a move.
+   an invisible object, not at all; a polygon through its vertices,
+   without arrowheads; a clockwise arc as the counter-clockwise one from
+   its end to its start. Then its strings, each with its place among
+   them: at the center of a box, circle, ellipse, text or arc, halfway
+   from a line's or spline's start to its end, at the mean of a
+   polygon's vertices, and at the end of a move.
    A line or spline with an arrowhead and no length is not drawn: groff
    reports "cannot draw arrow on object with zero length", at the end of
    the picture, and does not count it as an error (its exit status
@@ -114,19 +117,34 @@ END Factor;
 
 (* Where o's strings are centred, in its units. *)
 PROCEDURE StringsAt(o: PicObjects.Object; VAR c: Point);
+  VAR i: INTEGER;
 BEGIN
   WITH o: PicObjects.Closed DO c := o.center
   | o: PicObjects.ArcObject DO c := o.center
-  ELSE
+  | o: PicObjects.Linear DO
     IF o.kind = PicObjects.Move THEN c := o.end
+    ELSIF o.kind = PicObjects.Polygon THEN
+      c.x := 0; c.y := 0;
+      FOR i := 0 TO o.n - 1 DO c.x := c.x + o.points[i].x; c.y := c.y + o.points[i].y END;
+      c.x := c.x / o.n; c.y := c.y / o.n
     ELSE c.x := (o.start.x + o.end.x) / 2; c.y := (o.start.y + o.end.y) / 2
     END
   END
 END StringsAt;
 
+(* Whether the path p[0 .. n-1] has no length. *)
+PROCEDURE ZeroLength(VAR p: ARRAY OF Point; n: INTEGER): BOOLEAN;
+  VAR i: INTEGER;
+BEGIN
+  i := 1;
+  WHILE (i < n) & (p[i].x = p[0].x) & (p[i].y = p[0].y) DO INC(i) END;
+  RETURN i >= n
+END ZeroLength;
+
 (* Draws o, scaled by f, but not its strings. *)
 PROCEDURE Shape(d: Driver; o: PicObjects.Object; f: LONGREAL);
-  VAR st: Style; p: ARRAY 4 OF Point; c: Point; w, h: LONGREAL; name: PicInput.Name;
+  VAR st: Style; p: ARRAY 4 OF Point; q: PicObjects.Points; c: Point; w, h: LONGREAL;
+    name: PicInput.Name; i: INTEGER;
 BEGIN
   st.heads := o.heads; st.headWid := o.headWid * f; st.headHt := o.headHt * f;
   st.solid := o.solid; st.thick := o.thick; st.factor := f;
@@ -144,17 +162,28 @@ BEGIN
     | PicObjects.Text:
     END
   | o: PicObjects.ArcObject DO
-    Scaled(o.start, f, p[0]); Scaled(o.center, f, p[1]); Scaled(o.end, f, p[2]);
+    (* drawn counter-clockwise: a clockwise arc from its end, its heads
+       swapped *)
+    Scaled(o.center, f, p[1]);
+    IF o.cw THEN
+      Scaled(o.end, f, p[0]); Scaled(o.start, f, p[2]);
+      st.heads := {};
+      IF PicObjects.StartHead IN o.heads THEN INCL(st.heads, PicObjects.EndHead) END;
+      IF PicObjects.EndHead IN o.heads THEN INCL(st.heads, PicObjects.StartHead) END
+    ELSE Scaled(o.start, f, p[0]); Scaled(o.end, f, p[2])
+    END;
     d.Arc(p[0], p[1], p[2], st)
-  ELSE
+  | o: PicObjects.Linear DO
     IF o.kind # PicObjects.Move THEN
-      IF (o.heads # {}) & (o.start.x = o.end.x) & (o.start.y = o.end.y) THEN
+      NEW(q, o.n);
+      FOR i := 0 TO o.n - 1 DO Scaled(o.points[i], f, q[i]) END;
+      IF o.kind = PicObjects.Polygon THEN d.Polygon(q^, o.n, st)
+      ELSIF (o.heads # {}) & ZeroLength(q^, o.n) THEN
         name := PicInput.File();
         PicIO.ErrorUncounted(name^, PicInput.Line(),
           "cannot draw arrow on object with zero length")
-      ELSE
-        Scaled(o.start, f, p[0]); Scaled(o.end, f, p[1]);
-        IF o.kind = PicObjects.Spline THEN d.Spline(p, 2, st) ELSE d.Line(p, 2, st) END
+      ELSIF o.kind = PicObjects.Spline THEN d.Spline(q^, o.n, st)
+      ELSE d.Line(q^, o.n, st)
       END
     END
   END

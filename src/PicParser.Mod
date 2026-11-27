@@ -49,6 +49,10 @@ CONST
 
   peekedBody = 103;  (* ASSERT: a body was to be read after a peek *)
 
+  (* What a relative path names (Relative's how) *)
+  RCorner = 0; RVertex = 1; RMid = 2;
+  RLabel = 3;  (* a part of a block: not followed yet *)
+
 TYPE
   (* An expression's value, or a position's: kind is KScalar (x), KPos
      (x, y) or KText (x, 1 or 0). *)
@@ -58,6 +62,10 @@ TYPE
   END;
 
   Args = POINTER TO ARRAY OF LONGREAL;
+
+  (* A relative path: the corner c (RCorner), or the nth vertex or
+     side's middle (RVertex, RMid) *)
+  Relative = RECORD how, c: INTEGER; n: LONGREAL END;
 
   Macro = POINTER TO MacroDesc;
   MacroDesc = RECORD (PicTables.EntryDesc) END;
@@ -316,9 +324,9 @@ BEGIN
   WHILE tok.kind = PicLexer.Dot DO Advance; Expect(PicLexer.Label) END
 END LabelRef;
 
-(* ".v expr", ".v `expr'", ".mid expr", ".mid `expr'". *)
-PROCEDURE RefPoint;
-  VAR v: Value;
+(* ".v expr", ".v `expr'", ".mid expr", ".mid `expr'"; v is the
+   expr. *)
+PROCEDURE RefPoint(VAR v: Value);
 BEGIN
   Advance;
   IF tok.kind = PicLexer.Backquote THEN
@@ -330,21 +338,27 @@ BEGIN
   END
 END RefPoint;
 
-(* "upper left", "lower right", ... *)
-PROCEDURE UpperLower;
+(* "upper left", "lower right", ...; c is the corner it names
+   (PicLexer.NW ...). *)
+PROCEDURE UpperLower(VAR c: INTEGER);
+  VAR upper: BOOLEAN;
 BEGIN
-  Advance;
-  IF (tok.kind = PicLexer.Left) OR (tok.kind = PicLexer.Right) THEN Advance
+  upper := tok.kind = PicLexer.Upper; Advance; c := PicLexer.C;
+  IF tok.kind = PicLexer.Left THEN
+    IF upper THEN c := PicLexer.NW ELSE c := PicLexer.SW END; Advance
+  ELSIF tok.kind = PicLexer.Right THEN
+    IF upper THEN c := PicLexer.NE ELSE c := PicLexer.SE END; Advance
   ELSE SyntaxError
   END
 END UpperLower;
 
 (* A corner or reference point after a label, if there is one. *)
 PROCEDURE Suffix;
+  VAR v: Value; c: INTEGER;
 BEGIN
   IF tok.kind = PicLexer.Corner THEN Advance
-  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN RefPoint
-  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN UpperLower
+  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN RefPoint(v)
+  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN UpperLower(c)
   END
 END Suffix;
 
@@ -353,16 +367,16 @@ END Suffix;
    other is not known yet (Phase 5.2): v is (0, 0). A place not known
    makes the picture inexact. *)
 PROCEDURE Place(VAR v: Value);
-  VAR k: INTEGER;
+  VAR k, c: INTEGER;
 BEGIN
   k := tok.kind;
   IF IsLabelStart() THEN LabelRef; Suffix
   ELSIF k = PicLexer.Corner THEN
     Advance; IF tok.kind = PicLexer.Of THEN Advance END; LabelRef
   ELSIF (k = PicLexer.DotVertex) OR (k = PicLexer.DotMid) THEN
-    RefPoint; Expect(PicLexer.Of); LabelRef
+    RefPoint(v); Expect(PicLexer.Of); LabelRef
   ELSIF (k = PicLexer.Upper) OR (k = PicLexer.Lower) THEN
-    UpperLower; IF tok.kind = PicLexer.Of THEN Advance END; LabelRef
+    UpperLower(c); IF tok.kind = PicLexer.Of THEN Advance END; LabelRef
   ELSIF k = PicLexer.Here THEN Advance
   ELSE (* north ... center, left, right: before "of" *)
     Advance; Expect(PicLexer.Of); LabelRef
@@ -688,40 +702,54 @@ BEGIN
   END
 END PositionRest;
 
-(* ". LABEL [. LABEL ...] [corner]", or a corner. *)
-PROCEDURE RelativePath;
+(* ". LABEL [. LABEL ...] [corner]", or a corner, into r. *)
+PROCEDURE RelativePath(VAR r: Relative);
+  VAR v: Value;
 BEGIN
+  r.how := RCorner; r.c := PicLexer.C; r.n := 0;
   IF tok.kind = PicLexer.Dot THEN
     Advance; Expect(PicLexer.Label);
     WHILE tok.kind = PicLexer.Dot DO Advance; Expect(PicLexer.Label) END;
-    Suffix
-  ELSIF tok.kind = PicLexer.Corner THEN Advance
-  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN RefPoint
-  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN UpperLower
-  ELSIF (tok.kind = PicLexer.Left) OR (tok.kind = PicLexer.Right) THEN Advance
+    Suffix; r.how := RLabel
+  ELSIF tok.kind = PicLexer.Corner THEN r.c := tok.sub; Advance
+  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
+    IF tok.kind = PicLexer.DotVertex THEN r.how := RVertex ELSE r.how := RMid END;
+    RefPoint(v); r.n := v.x
+  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN UpperLower(r.c)
+  ELSIF tok.kind = PicLexer.Left THEN r.c := PicLexer.W; Advance
+  ELSIF tok.kind = PicLexer.Right THEN r.c := PicLexer.E; Advance
   ELSE SyntaxError
   END
 END RelativePath;
 
-(* "with" path, or "with" position. A corner followed by "of" or a
-   label is a place. *)
-PROCEDURE With;
-  VAR k: INTEGER; v: Value;
+(* "with" path, or "with" position, into s. A corner followed by "of" or
+   a label is a place. *)
+PROCEDURE With(VAR s: PicObjects.Spec);
+  VAR k: INTEGER; v: Value; r, r2: Relative; p: PicObjects.Point;
 BEGIN
   Advance; k := tok.kind;
   IF (k = PicLexer.Corner) OR (k = PicLexer.DotVertex) OR (k = PicLexer.DotMid)
     OR (k = PicLexer.Upper) OR (k = PicLexer.Lower) THEN
-    RelativePath;
+    RelativePath(r);
     IF (tok.kind = PicLexer.Of) OR IsLabelStart() THEN
       IF tok.kind = PicLexer.Of THEN Advance END;
       LabelRef; PositionRest; unknown := TRUE
+    ELSIF r.how = RCorner THEN PicObjects.WithCorner(s, r.c, r.c)
+    ELSIF r.how = RVertex THEN PicObjects.WithVertex(s, r.n)
+    ELSE PicObjects.WithMid(s, r.n)
     END
-  ELSIF k = PicLexer.Dot THEN RelativePath
+  ELSIF k = PicLexer.Dot THEN RelativePath(r); unknown := TRUE
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
-    IF Peek() = PicLexer.Of THEN Position(v) ELSE Advance END
+    IF Peek() = PicLexer.Of THEN Position(v); unknown := TRUE
+    ELSE RelativePath(r); PicObjects.WithCorner(s, r.c, r.c)
+    END
   ELSIF (k = PicLexer.LParen) & ((Peek() = PicLexer.Corner) OR (ahead.kind = PicLexer.Dot)) THEN
-    Advance; RelativePath; Expect(PicLexer.Comma); RelativePath; Expect(PicLexer.RParen)
-  ELSE Position(v)
+    Advance; RelativePath(r); Expect(PicLexer.Comma); RelativePath(r2);
+    Expect(PicLexer.RParen);
+    IF (r.how = RCorner) & (r2.how = RCorner) THEN PicObjects.WithCorner(s, r.c, r2.c)
+    ELSE unknown := TRUE
+    END
+  ELSE Position(v); p.x := v.x; p.y := v.y; PicObjects.WithPoint(s, p)
   END
 END With;
 
@@ -738,13 +766,19 @@ BEGIN
   RETURN d
 END Direction;
 
-(* An object's attributes, into s. Those that change where it goes and
-   are not followed yet (Phase 5.1) make s inexact, which loses Here;
-   those that change only how it is drawn are left to the output (Phase
-   5.4). *)
-PROCEDURE Attributes(VAR s: PicObjects.Spec);
-  VAR k: INTEGER; v: Value; r: Ropes.Rope;
+(* v as a point. *)
+PROCEDURE ToPoint(VAR v: Value; VAR p: PicObjects.Point);
 BEGIN
+  p.x := v.x; p.y := v.y
+END ToPoint;
+
+(* An object's attributes, into s. One given a value not known yet (a
+   place, Phase 5.2) makes s inexact, which loses Here; those that
+   change only how it is drawn are left to the output (Phase 5.4). *)
+PROCEDURE Attributes(VAR s: PicObjects.Spec);
+  VAR k: INTEGER; v: Value; r: Ropes.Rope; p: PicObjects.Point; before: BOOLEAN;
+BEGIN
+  before := unknown; unknown := FALSE;
   LOOP
     k := tok.kind;
     IF IsSideOf() THEN  (* "left of A.x" *)
@@ -766,16 +800,25 @@ BEGIN
       IF IsExprStart() THEN Expr({}, v); PicObjects.SetDirectionOf(s, Direction(k), TRUE, v.x)
       ELSE PicObjects.SetDirectionOf(s, Direction(k), FALSE, 0)
       END
-    ELSIF (k = PicLexer.Dotted) OR (k = PicLexer.Dashed) OR (k = PicLexer.Chop)
-      OR (k = PicLexer.Fill) THEN
-      IF k = PicLexer.Chop THEN s.inexact := TRUE END;
+    ELSIF k = PicLexer.Chop THEN
+      Advance;
+      IF IsExprStart() THEN Expr({}, v); PicObjects.AddChop(s, TRUE, v.x)
+      ELSE PicObjects.AddChop(s, FALSE, 0)
+      END
+    ELSIF (k = PicLexer.Dotted) OR (k = PicLexer.Dashed) OR (k = PicLexer.Fill) THEN
       Advance; IF IsExprStart() THEN Expr({}, v) END
     ELSIF (k = PicLexer.From) OR (k = PicLexer.To) OR (k = PicLexer.At) THEN
-      Advance; Position(v); s.inexact := TRUE
-    ELSIF k = PicLexer.With THEN With; s.inexact := TRUE
-    ELSIF k = PicLexer.By THEN Advance; ExprPair(v); s.inexact := TRUE
-    ELSIF (k = PicLexer.Then) OR (k = PicLexer.Same) OR (k = PicLexer.Cw) THEN
-      Advance; s.inexact := TRUE
+      Advance; Position(v); ToPoint(v, p);
+      IF k = PicLexer.From THEN PicObjects.SetFrom(s, p)
+      ELSIF k = PicLexer.To THEN PicObjects.SetTo(s, p)
+      ELSE PicObjects.SetAt(s, p)
+      END
+    ELSIF k = PicLexer.With THEN With(s)
+    ELSIF k = PicLexer.By THEN Advance; ExprPair(v); ToPoint(v, p); PicObjects.AddBy(s, p)
+    ELSIF k = PicLexer.Then THEN Advance; PicObjects.Then(s)
+    ELSIF k = PicLexer.Same THEN Advance; PicObjects.SetSame(s)
+    ELSIF k = PicLexer.Cw THEN Advance; PicObjects.SetClockwise(s, TRUE)
+    ELSIF k = PicLexer.Ccw THEN Advance; PicObjects.SetClockwise(s, FALSE)
     ELSIF k = PicLexer.Invis THEN Advance; s.invis := TRUE
     ELSIF k = PicLexer.RightArrow THEN Advance; PicObjects.AddHeads(s, {PicObjects.EndHead})
     ELSIF k = PicLexer.LeftArrow THEN Advance; PicObjects.AddHeads(s, {PicObjects.StartHead})
@@ -789,7 +832,9 @@ BEGIN
     ELSIF IsExprStart() THEN Expr({}, v); PicObjects.AddLength(s, v.x)
     ELSE EXIT
     END
-  END
+  END;
+  IF unknown THEN s.inexact := TRUE END;
+  unknown := unknown OR before
 END Attributes;
 
 (* An object of the kind given: its attributes, then the object placed,
@@ -801,8 +846,7 @@ BEGIN
   IF ~quit THEN PicObjects.Make(s, o) END
 END Object;
 
-(* The kind of object a token box ... move names; a polygon, which is
-   not followed yet, as an inexact line. *)
+(* The kind of object a token box ... move names. *)
 PROCEDURE Primitive(k: INTEGER; VAR s: PicObjects.Spec);
   VAR kind: INTEGER;
 BEGIN
@@ -810,15 +854,14 @@ BEGIN
     PicLexer.Box: kind := PicObjects.Box
   | PicLexer.Circle: kind := PicObjects.Circle
   | PicLexer.Ellipse: kind := PicObjects.Ellipse
-  | PicLexer.Polygon: kind := PicObjects.Line
+  | PicLexer.Polygon: kind := PicObjects.Polygon
   | PicLexer.Arc: kind := PicObjects.Arc
   | PicLexer.Line: kind := PicObjects.Line
   | PicLexer.Arrow: kind := PicObjects.Arrow
   | PicLexer.Spline: kind := PicObjects.Spline
   | PicLexer.Move: kind := PicObjects.Move
   END;
-  PicObjects.Begin(s, kind);
-  IF k = PicLexer.Polygon THEN s.inexact := TRUE END
+  PicObjects.Begin(s, kind)
 END Primitive;
 
 (* Commands *)

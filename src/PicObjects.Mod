@@ -1,33 +1,47 @@
 MODULE PicObjects;
-(* PicObjects: pic's objects, placed one after another as groff 1.25's
-   pic places them (run as a black box; docs/dialect-notes.md,
-   "Placement").
+(* PicObjects: pic's objects, placed as groff 1.25's pic places them
+   (run as a black box; docs/dialect-notes.md, "Placement").
 
    A picture starts at (0, 0), going right. An object is described by a
    Spec, which the parser fills from its attributes, and Make places it
-   at Here: a box, circle, ellipse or text with its entry side there, a
-   line, arrow, spline or move starting there, an arc turning a quarter
-   counter-clockwise from there. Here becomes the object's exit point,
-   and after a line or an arc the direction may change. The objects of
-   the picture are kept in order, first to last, for the output.
+   and adds it to the picture.
+
+   - A box, circle, ellipse or text has its entry side at Here, or its
+     center, or the corner "with" names, at the place "at" gives. Here
+     becomes its exit point. "from", "to", "by" and "then" do nothing to
+     it.
+   - A line, arrow, spline, move or polygon is a path of segments, from
+     Here or "from"'s place, each to "to"'s place if it has one, and then
+     by its vectors (directions, "by", bare lengths); "then" ends one.
+     A segment given nothing goes the default length in the last
+     direction given, or the current one, or, at the end, as the last
+     line or move did if "same" is given. "at" moves the path so that
+     its start, or the point "with" names, is there. "chop" cuts a
+     line's ends. Here becomes its end, and the direction the last one
+     given in it.
+   - An arc goes from Here or "from" to "to", or turns a quarter, counter-
+     clockwise or "cw", from its start. Its center is on the
+     perpendicular bisector of its chord, as far from the chord's middle
+     as its radius allows, or at the middle; or, a quirk of groff's, at
+     "at"'s place, whatever its ends.
 
    An object keeps what its drawing needs, as it was when the object
    was made: invis, its thickness, its arrowheads, and arrowwid,
    arrowht and arrowhead. An arrow is a line with "->" unless it is
-   given heads of its own.
+   given heads of its own; a polygon has none.
 
-   What the parser does not follow yet (at, from, to, with, by, then,
-   chop, same, cw, polygons: Phase 5) it records in the Spec as
-   "inexact": the object is placed as if it were not there, and Here is
-   lost, not known, until the picture ends or a "{ }" that saved it
-   before restores it. So it is after a "[ ]" block (Lose). *)
+   What the parser cannot follow yet (a place not known, until Phase
+   5.2, or a block's, until 5.3) it records in the Spec as "inexact":
+   the object is placed, but Here is lost, not known, until the picture
+   ends or a "{ }" that saved it before restores it. So it is after a
+   "[ ]" block (Lose). *)
 
-IMPORT Ropes, PicEnv;
+IMPORT Ropes, PicEnv, PicMath;
 
 CONST
   (* the kinds of object *)
   Box* = 0; Circle* = 1; Ellipse* = 2; Arc* = 3; Line* = 4; Arrow* = 5;
-  Spline* = 6; Move* = 7; Text* = 8;
+  Spline* = 6; Move* = 7; Text* = 8; Polygon* = 9;
 
   (* the directions, counter-clockwise from right *)
   Right* = 0; Up* = 1; Left* = 2; Down* = 3;
@@ -37,10 +51,18 @@ CONST
   StartHead* = 0;  (* "<-" *)
   EndHead* = 1;    (* "->" *)
 
+  (* an object's corners, numbered as PicLexer's *)
+  N* = 0; NE* = 1; E* = 2; SE* = 3; S* = 4; SW* = 5; W* = 6; NW* = 7;
+  C* = 8; StartCorner* = 9; EndCorner* = 10;
+
+  (* what "with" names *)
+  ByNone = 0; ByCorner = 1; ByVertex = 2; ByMid = 3; ByPoint = 4;
+
   badKind = 108;  (* HALT: Make was given a kind it does not have *)
 
 TYPE
   Point* = RECORD x*, y*: LONGREAL END;
+  Points* = POINTER TO ARRAY OF Point;
 
   (* A string in or beside an object. *)
   String* = POINTER TO StringDesc;
@@ -71,17 +93,30 @@ TYPE
     wid*, ht*: LONGREAL
   END;
 
-  (* An arc: its center and radius, from start to end counter-
-     clockwise. *)
+  (* An arc: its center and radius (the distance from its start to its
+     center), from start to end, counter-clockwise, or clockwise if cw. *)
   ArcObject* = POINTER TO ArcDesc;
   ArcDesc* = RECORD (ObjectDesc)
     center*: Point;
-    rad*: LONGREAL
+    rad*: LONGREAL;
+    cw*: BOOLEAN
   END;
 
-  (* A line, arrow, spline or move: from start to end. *)
+  (* A line, arrow, spline, move or polygon: through points[0 .. n-1],
+     start to end; a polygon's last side goes back to points[0]. *)
   Linear* = POINTER TO LinearDesc;
-  LinearDesc* = RECORD (ObjectDesc) END;
+  LinearDesc* = RECORD (ObjectDesc)
+    points*: Points;
+    n*: INTEGER
+  END;
+
+  (* A segment of a path: to "to" if haveTo, else from the point before,
+     then by rel. given: whether anything was given for it. *)
+  Segment = RECORD
+    to, rel: Point;
+    haveTo, given: BOOLEAN
+  END;
+  Segments = POINTER TO ARRAY OF Segment;
 
   (* What the attributes say of an object, before it is placed. *)
   Spec* = RECORD
@@ -89,15 +124,26 @@ TYPE
     wid*, ht*, rad*: LONGREAL;
     haveWid*, haveHt*, haveRad*: BOOLEAN;
     dir*: INTEGER;          (* the last direction given, or None *)
-    move*: Point;           (* a line's: the sum of its vectors *)
-    haveMove*: BOOLEAN;     (* whether a vector was given *)
+    segs: Segments;         (* a path's: segs[0 .. nsegs-1] *)
+    nsegs: INTEGER;
+    from, at, to: Point;    (* "from", "at", and the last "to" *)
+    haveFrom, haveAt, haveTo: BOOLEAN;
+    atLast: BOOLEAN;        (* whether "at" came after the last "from" *)
+    with: INTEGER;          (* what "with" names: ByNone ... *)
+    withX, withY: INTEGER;  (* ByCorner: the corners for x and for y *)
+    withN: LONGREAL;        (* ByVertex, ByMid: which *)
+    withP: Point;           (* ByPoint: from the start, or center *)
+    same, cw: BOOLEAN;      (* "same", and "cw" if the last of cw, ccw *)
+    chops: INTEGER;         (* how many "chop"s *)
+    chop0, chop1: LONGREAL; (* the first's and the last's lengths *)
+    bare0, bare1: BOOLEAN;  (* whether they were given none *)
     strings*, lastString: String;
     count*: INTEGER;        (* how many strings *)
     invis*: BOOLEAN;        (* "invis" *)
     thick*: LONGREAL;       (* "thick e" *)
     haveThick*: BOOLEAN;
     heads*: SET;            (* "<-", "->", "<->" *)
-    inexact*: BOOLEAN       (* whether an attribute is not followed yet *)
+    inexact*: BOOLEAN       (* whether an attribute could not be followed *)
   END;
 
   (* The position and direction, as "{ }" saves them. *)
@@ -113,7 +159,15 @@ VAR
   lost-: BOOLEAN;   (* whether here and dir are not known *)
   first-, last-: Object;  (* the picture's objects *)
 
-(* Starts a picture: no objects, at (0, 0) going right. *)
+  (* What "same" copies: the last box's, circle's, ellipse's, line's
+     (a line, arrow, spline or polygon) and move's, if there has been
+     one, in this picture or one before. *)
+  sameBox, sameCircle, sameEllipse, sameLine, sameMove: BOOLEAN;
+  boxWid, boxHt, circleRad, ellipseWid, ellipseHt: LONGREAL;
+  lineVec, moveVec: Point;  (* from start to end *)
+
+(* Starts a picture: no objects, at (0, 0) going right. What "same"
+   copies is kept. *)
 PROCEDURE Start*;
 BEGIN
   here.x := 0; here.y := 0; dir := Right; lost := FALSE; first := NIL; last := NIL
@@ -162,14 +216,36 @@ BEGIN
   END
 END Along;
 
+(* m := the point halfway from a to b. *)
+PROCEDURE Middle(a, b: Point; VAR m: Point);
+BEGIN
+  m.x := (a.x + b.x) / 2; m.y := (a.y + b.y) / 2
+END Middle;
+
+PROCEDURE Distance(a, b: Point): LONGREAL;
+BEGIN
+  RETURN PicMath.Sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y))
+END Distance;
+
 (* Specs *)
+
+PROCEDURE ClearSegment(VAR g: Segment);
+BEGIN
+  g.to.x := 0; g.to.y := 0; g.rel := g.to; g.haveTo := FALSE; g.given := FALSE
+END ClearSegment;
 
 (* Starts the Spec of an object of the kind given. *)
 PROCEDURE Begin*(VAR s: Spec; kind: INTEGER);
 BEGIN
   s.kind := kind; s.wid := 0; s.ht := 0; s.rad := 0;
   s.haveWid := FALSE; s.haveHt := FALSE; s.haveRad := FALSE;
-  s.dir := None; s.move.x := 0; s.move.y := 0; s.haveMove := FALSE;
+  s.dir := None;
+  NEW(s.segs, 4); s.nsegs := 1; ClearSegment(s.segs[0]);
+  s.from.x := 0; s.from.y := 0; s.at := s.from; s.to := s.from;
+  s.haveFrom := FALSE; s.haveAt := FALSE; s.haveTo := FALSE; s.atLast := FALSE;
+  s.with := ByNone; s.withX := C; s.withY := C; s.withN := 0; s.withP := s.from;
+  s.same := FALSE; s.cw := FALSE;
+  s.chops := 0; s.chop0 := 0; s.chop1 := 0; s.bare0 := FALSE; s.bare1 := FALSE;
   s.strings := NIL; s.lastString := NIL; s.count := 0;
   s.invis := FALSE; s.thick := 0; s.haveThick := FALSE; s.heads := {};
   s.inexact := FALSE
@@ -215,6 +291,35 @@ BEGIN
   END
 END DefaultLength;
 
+(* Adds a segment to s's path. *)
+PROCEDURE NewSegment(VAR s: Spec);
+  VAR t: Segments; i: INTEGER;
+BEGIN
+  IF s.nsegs = LEN(s.segs^) THEN
+    NEW(t, 2 * LEN(s.segs^));
+    FOR i := 0 TO s.nsegs - 1 DO t[i] := s.segs[i] END;
+    s.segs := t
+  END;
+  ClearSegment(s.segs[s.nsegs]); INC(s.nsegs)
+END NewSegment;
+
+(* The last segment goes by p more. *)
+PROCEDURE AddVector(VAR s: Spec; p: Point);
+BEGIN
+  s.segs[s.nsegs - 1].rel.x := s.segs[s.nsegs - 1].rel.x + p.x;
+  s.segs[s.nsegs - 1].rel.y := s.segs[s.nsegs - 1].rel.y + p.y;
+  s.segs[s.nsegs - 1].given := TRUE
+END AddVector;
+
+(* The last segment, given nothing, goes the default length in the last
+   direction given, or the current one. *)
+PROCEDURE DefaultSegment(VAR s: Spec);
+  VAR d: INTEGER; p: Point;
+BEGIN
+  d := s.dir; IF d = None THEN d := dir END;
+  Along(d, DefaultLength(s.kind, d), p); AddVector(s, p)
+END DefaultSegment;
+
 (* "up", "down", "left" or "right" as an attribute, followed by e if
    given is TRUE: a line goes that way by e, or by its default length;
    an arc starts that way. *)
@@ -222,9 +327,7 @@ PROCEDURE SetDirectionOf*(VAR s: Spec; d: INTEGER; given: BOOLEAN; e: LONGREAL);
   VAR p: Point;
 BEGIN
   IF ~given THEN e := DefaultLength(s.kind, d) END;
-  Along(d, e, p);
-  s.move.x := s.move.x + p.x; s.move.y := s.move.y + p.y;
-  s.haveMove := TRUE; s.dir := d
+  Along(d, e, p); AddVector(s, p); s.dir := d
 END SetDirectionOf;
 
 (* A bare expression e: a line goes by e along the last direction given,
@@ -233,10 +336,91 @@ PROCEDURE AddLength*(VAR s: Spec; e: LONGREAL);
   VAR p: Point; d: INTEGER;
 BEGIN
   d := s.dir; IF d = None THEN d := dir END;
-  Along(d, e, p);
-  s.move.x := s.move.x + p.x; s.move.y := s.move.y + p.y;
-  s.haveMove := TRUE
+  Along(d, e, p); AddVector(s, p)
 END AddLength;
+
+(* "by p": the segment goes by p more. *)
+PROCEDURE AddBy*(VAR s: Spec; p: Point);
+BEGIN
+  AddVector(s, p)
+END AddBy;
+
+(* "from p": the path starts at p; the last "from" counts. *)
+PROCEDURE SetFrom*(VAR s: Spec; p: Point);
+BEGIN
+  s.from := p; s.haveFrom := TRUE; s.atLast := FALSE
+END SetFrom;
+
+(* "to p": a new segment, unless the last is given nothing, goes to p;
+   what follows it in the segment goes on from there. *)
+PROCEDURE SetTo*(VAR s: Spec; p: Point);
+BEGIN
+  IF s.segs[s.nsegs - 1].given THEN NewSegment(s) END;
+  s.segs[s.nsegs - 1].to := p; s.segs[s.nsegs - 1].haveTo := TRUE;
+  s.segs[s.nsegs - 1].given := TRUE;
+  s.to := p; s.haveTo := TRUE
+END SetTo;
+
+(* "at p": the object is placed there. The last "at" counts, and for a
+   path, of "at" and "from", the later. *)
+PROCEDURE SetAt*(VAR s: Spec; p: Point);
+BEGIN
+  s.at := p; s.haveAt := TRUE; s.atLast := TRUE
+END SetAt;
+
+(* "then": the segment ends, going the default length if it was given
+   nothing, and another starts. *)
+PROCEDURE Then*(VAR s: Spec);
+BEGIN
+  IF ~s.segs[s.nsegs - 1].given THEN DefaultSegment(s) END;
+  NewSegment(s)
+END Then;
+
+(* "same". *)
+PROCEDURE SetSame*(VAR s: Spec);
+BEGIN
+  s.same := TRUE
+END SetSame;
+
+(* "cw" (cw TRUE) or "ccw": the last counts. *)
+PROCEDURE SetClockwise*(VAR s: Spec; cw: BOOLEAN);
+BEGIN
+  s.cw := cw
+END SetClockwise;
+
+(* "chop e", or "chop" alone if given is FALSE. *)
+PROCEDURE AddChop*(VAR s: Spec; given: BOOLEAN; e: LONGREAL);
+BEGIN
+  IF ~given THEN e := 0 END;
+  INC(s.chops);
+  IF s.chops = 1 THEN s.chop0 := e; s.bare0 := ~given END;
+  s.chop1 := e; s.bare1 := ~given
+END AddChop;
+
+(* "with" a corner (N ... EndCorner): x and y name the same corner, or,
+   for "with (.a, .b)", the corner whose x and whose y are taken. *)
+PROCEDURE WithCorner*(VAR s: Spec; x, y: INTEGER);
+BEGIN
+  s.with := ByCorner; s.withX := x; s.withY := y
+END WithCorner;
+
+(* "with .v n" and "with .mid n". *)
+PROCEDURE WithVertex*(VAR s: Spec; n: LONGREAL);
+BEGIN
+  s.with := ByVertex; s.withN := n
+END WithVertex;
+
+PROCEDURE WithMid*(VAR s: Spec; n: LONGREAL);
+BEGIN
+  s.with := ByMid; s.withN := n
+END WithMid;
+
+(* "with p": the point p from the start of a path, or from the center
+   of anything else. *)
+PROCEDURE WithPoint*(VAR s: Spec; p: Point);
+BEGIN
+  s.with := ByPoint; s.withP := p
+END WithPoint;
 
 (* A string, in or beside the object. *)
 PROCEDURE AddString*(VAR s: Spec; text: Ropes.Rope);
@@ -247,6 +431,109 @@ BEGIN
   s.lastString := t; INC(s.count)
 END AddString;
 
+(* Corners *)
+
+(* p := o's corner k (N ... EndCorner), as groff's are:
+
+   - a box's or text's, the points of its box; a circle's and an
+     ellipse's diagonal corners on their curve, the others where their
+     axes cross it; their start and end their center;
+   - an arc's, those of its whole circle, and its start and end;
+   - a line's, arrow's, spline's or polygon's, its start or its end:
+     the north the end if it is higher, else the start; the south the
+     end if it is lower; east and west alike; the other four the start;
+     the center halfway from start to end;
+   - a move's, its end. *)
+PROCEDURE Corner*(o: Object; k: INTEGER; VAR p: Point);
+  CONST rt2 = 1.4142135623730950488D0;
+  VAR a, b: Point; w, h: LONGREAL;
+BEGIN
+  WITH o: Closed DO
+    w := o.wid / 2; h := o.ht / 2;
+    IF (o.kind = Circle) OR (o.kind = Ellipse) THEN
+      a.x := w / rt2; a.y := h / rt2
+    ELSE a.x := w; a.y := h
+    END;
+    p := o.center;
+    CASE k OF
+      N: p.y := p.y + h
+    | NE: p.x := p.x + a.x; p.y := p.y + a.y
+    | E: p.x := p.x + w
+    | SE: p.x := p.x + a.x; p.y := p.y - a.y
+    | S: p.y := p.y - h
+    | SW: p.x := p.x - a.x; p.y := p.y - a.y
+    | W: p.x := p.x - w
+    | NW: p.x := p.x - a.x; p.y := p.y + a.y
+    | C, StartCorner, EndCorner:
+    END
+  | o: ArcObject DO
+    w := o.rad; a.x := w / rt2;
+    p := o.center;
+    CASE k OF
+      N: p.y := p.y + w
+    | NE: p.x := p.x + a.x; p.y := p.y + a.x
+    | E: p.x := p.x + w
+    | SE: p.x := p.x + a.x; p.y := p.y - a.x
+    | S: p.y := p.y - w
+    | SW: p.x := p.x - a.x; p.y := p.y - a.x
+    | W: p.x := p.x - w
+    | NW: p.x := p.x - a.x; p.y := p.y + a.x
+    | C:
+    | StartCorner: p := o.start
+    | EndCorner: p := o.end
+    END
+  ELSE
+    a := o.start; b := o.end;
+    IF o.kind = Move THEN p := b
+    ELSE
+      p := a;
+      CASE k OF
+        N: IF b.y > a.y THEN p := b END
+      | S: IF b.y < a.y THEN p := b END
+      | E: IF b.x > a.x THEN p := b END
+      | W: IF b.x < a.x THEN p := b END
+      | NE, SE, SW, NW, StartCorner:
+      | C: Middle(a, b, p)
+      | EndCorner: p := b
+      END
+    END
+  END
+END Corner;
+
+(* Whether x is a whole number from 1 to n; i := it. *)
+PROCEDURE Ordinal(x: LONGREAL; n: INTEGER; VAR i: INTEGER): BOOLEAN;
+BEGIN
+  IF (x >= 1) & (x <= n) & (x = PicMath.Floor(x)) THEN i := SHORT(ENTIER(x)); RETURN TRUE
+  ELSE RETURN FALSE
+  END
+END Ordinal;
+
+(* p := the point of o, placed for now, that s's "with" names, to be
+   put at s's "at": o's start, or a closed object's center, if it names
+   none. A polygon's vertices and the midpoints of its sides are named
+   from 1 (other objects have none: their start is taken); a move's
+   start is taken whatever is named. *)
+PROCEDURE WithPlace(o: Object; VAR s: Spec; VAR p: Point);
+  VAR q: Point; i: INTEGER;
+BEGIN
+  Corner(o, StartCorner, p);
+  IF o.kind = Move THEN p := o.start
+  ELSIF s.with = ByCorner THEN
+    Corner(o, s.withX, p); Corner(o, s.withY, q); p.y := q.y
+  ELSIF s.with = ByPoint THEN
+    p.x := p.x + s.withP.x; p.y := p.y + s.withP.y
+  ELSIF (s.with = ByVertex) OR (s.with = ByMid) THEN
+    WITH o: Linear DO
+      IF (o.kind = Polygon) & Ordinal(s.withN, o.n, i) THEN
+        IF s.with = ByVertex THEN p := o.points[i - 1]
+        ELSE Middle(o.points[i - 1], o.points[i MOD o.n], p)
+        END
+      END
+    ELSE
+    END
+  END
+END WithPlace;
+
 (* Placing *)
 
 PROCEDURE Append(o: Object);
@@ -256,77 +543,172 @@ BEGIN
   last := o
 END Append;
 
-(* A closed object of size wid by ht, with its entry side at Here. *)
+(* A closed object of size wid by ht: at s's "at" if it has one, else
+   with its entry side at Here. *)
 PROCEDURE PlaceClosed(VAR s: Spec; wid, ht: LONGREAL; VAR o: Object);
-  VAR c: Closed; half: Point;
+  VAR c: Closed; half, k: Point;
 BEGIN
-  NEW(c); c.wid := wid; c.ht := ht;
+  NEW(c); c.kind := s.kind; c.wid := wid; c.ht := ht;
   IF Vertical(dir) THEN Along(dir, ht / 2, half) ELSE Along(dir, wid / 2, half) END;
-  c.start := here;
-  c.center.x := here.x + half.x; c.center.y := here.y + half.y;
+  IF s.haveAt THEN
+    c.center.x := 0; c.center.y := 0; WithPlace(c, s, k);
+    c.center.x := s.at.x - k.x; c.center.y := s.at.y - k.y
+  ELSE c.center.x := here.x + half.x; c.center.y := here.y + half.y
+  END;
+  c.start.x := c.center.x - half.x; c.start.y := c.center.y - half.y;
   c.end.x := c.center.x + half.x; c.end.y := c.center.y + half.y;
   here := c.end; o := c
 END PlaceClosed;
 
-(* A quarter arc counter-clockwise from Here, starting in direction d. *)
+(* An arc, as the module's comment says. *)
 PROCEDURE PlaceArc(VAR s: Spec; VAR o: Object);
-  VAR a: ArcObject; d: INTEGER; r: LONGREAL; p: Point;
+  VAR a: ArcObject; d: INTEGER; r, half, h: LONGREAL; p, m, n: Point;
 BEGIN
-  NEW(a);
+  NEW(a); a.kind := s.kind; a.cw := s.cw;
   IF s.haveRad THEN r := s.rad ELSE r := PicEnv.Get("arcrad") END;
-  d := s.dir; IF d = None THEN d := dir END;
-  a.rad := r; a.start := here;
-  Along((d + 1) MOD 4, r, p);
-  a.center.x := here.x + p.x; a.center.y := here.y + p.y;
-  Along(d, r, p);
-  a.end.x := a.center.x + p.x; a.end.y := a.center.y + p.y;
-  here := a.end; dir := (d + 1) MOD 4; o := a
+  IF s.haveFrom THEN a.start := s.from ELSE a.start := here END;
+  IF s.haveTo THEN a.end := s.to
+  ELSE  (* a quarter turn *)
+    d := s.dir; IF d = None THEN d := dir END;
+    IF s.cw THEN Along((d + 3) MOD 4, r, p) ELSE Along((d + 1) MOD 4, r, p) END;
+    m.x := a.start.x + p.x; m.y := a.start.y + p.y;
+    Along(d, r, p);
+    a.end.x := m.x + p.x; a.end.y := m.y + p.y;
+    IF s.cw THEN dir := (d + 3) MOD 4 ELSE dir := (d + 1) MOD 4 END
+  END;
+  Middle(a.start, a.end, m); a.center := m;
+  half := Distance(a.start, a.end) / 2;
+  IF (half > 0) & (r >= half) THEN
+    h := PicMath.Sqrt(r * r - half * half);
+    (* the unit normal to the chord, to its left going counter-clockwise *)
+    n.x := -(a.end.y - a.start.y) / (2 * half); n.y := (a.end.x - a.start.x) / (2 * half);
+    IF s.cw THEN n.x := -n.x; n.y := -n.y END;
+    a.center.x := m.x + h * n.x; a.center.y := m.y + h * n.y
+  END;
+  IF s.haveAt THEN a.center := s.at END;  (* groff's quirk: the ends stay *)
+  a.rad := Distance(a.start, a.center);
+  here := a.end; o := a
 END PlaceArc;
 
-(* A line from Here by its vectors, or by its default length in the
-   current direction. *)
-PROCEDURE PlaceLinear(VAR s: Spec; VAR o: Object);
-  VAR l: Linear; p: Point;
+(* Moves the ends of the line l in along its first and last segments,
+   by cs and ce. *)
+PROCEDURE Chop(l: Linear; cs, ce: LONGREAL);
+  VAR us, ue: Point; ls, le: LONGREAL;
 BEGIN
-  NEW(l); l.start := here;
-  IF s.haveMove THEN p := s.move ELSE Along(dir, DefaultLength(s.kind, dir), p) END;
-  l.end.x := here.x + p.x; l.end.y := here.y + p.y;
+  us.x := l.points[1].x - l.points[0].x; us.y := l.points[1].y - l.points[0].y;
+  ue.x := l.points[l.n - 1].x - l.points[l.n - 2].x;
+  ue.y := l.points[l.n - 1].y - l.points[l.n - 2].y;
+  ls := PicMath.Sqrt(us.x * us.x + us.y * us.y);
+  le := PicMath.Sqrt(ue.x * ue.x + ue.y * ue.y);
+  IF ls > 0 THEN
+    l.points[0].x := l.points[0].x + cs * us.x / ls;
+    l.points[0].y := l.points[0].y + cs * us.y / ls
+  END;
+  IF le > 0 THEN
+    l.points[l.n - 1].x := l.points[l.n - 1].x - ce * ue.x / le;
+    l.points[l.n - 1].y := l.points[l.n - 1].y - ce * ue.y / le
+  END
+END Chop;
+
+(* A path, as the module's comment says. *)
+PROCEDURE PlaceLinear(VAR s: Spec; VAR o: Object);
+  VAR l: Linear; p, k: Point; i: INTEGER; cs, ce: LONGREAL;
+BEGIN
+  IF ~s.segs[s.nsegs - 1].given THEN
+    IF s.same & (s.kind = Move) & sameMove THEN AddVector(s, moveVec)
+    ELSIF s.same & ((s.kind = Line) OR (s.kind = Arrow)) & sameLine THEN AddVector(s, lineVec)
+    ELSE DefaultSegment(s)
+    END
+  END;
+  NEW(l); l.kind := s.kind; l.n := s.nsegs + 1; NEW(l.points, l.n);
+  IF s.haveFrom THEN p := s.from ELSE p := here END;
+  l.points[0] := p;
+  FOR i := 0 TO s.nsegs - 1 DO
+    IF s.segs[i].haveTo THEN p := s.segs[i].to END;
+    p.x := p.x + s.segs[i].rel.x; p.y := p.y + s.segs[i].rel.y;
+    l.points[i + 1] := p
+  END;
+  l.start := l.points[0]; l.end := l.points[l.n - 1];
+  IF s.haveAt & s.atLast THEN
+    WithPlace(l, s, k); k.x := s.at.x - k.x; k.y := s.at.y - k.y;
+    FOR i := 0 TO l.n - 1 DO
+      l.points[i].x := l.points[i].x + k.x; l.points[i].y := l.points[i].y + k.y
+    END;
+    l.start := l.points[0]; l.end := l.points[l.n - 1]
+  END;
+  IF s.kind = Move THEN
+    moveVec.x := l.end.x - l.start.x; moveVec.y := l.end.y - l.start.y; sameMove := TRUE
+  ELSE
+    lineVec.x := l.end.x - l.start.x; lineVec.y := l.end.y - l.start.y; sameLine := TRUE
+  END;
+  IF (s.chops > 0) & (s.kind # Move) & (s.kind # Polygon) THEN
+    (* one chop cuts both ends, by circlerad if it is given no length;
+       of more, the first cuts the start and the last the end *)
+    IF s.chops = 1 THEN
+      IF s.bare0 THEN cs := PicEnv.Get("circlerad") ELSE cs := s.chop0 END;
+      ce := cs
+    ELSE cs := s.chop0; ce := s.chop1
+    END;
+    Chop(l, cs, ce);
+    l.start := l.points[0]; l.end := l.points[l.n - 1]
+  END;
   here := l.end;
   IF s.dir # None THEN dir := s.dir END;
   o := l
 END PlaceLinear;
 
-(* Places the object s describes, at Here, and adds it to the picture;
-   o is the object. *)
+(* Places the object s describes and adds it to the picture; o is the
+   object. *)
 PROCEDURE Make*(VAR s: Spec; VAR o: Object);
   VAR wid, ht: LONGREAL;
 BEGIN
   CASE s.kind OF
     Box:
-      IF s.haveWid THEN wid := s.wid ELSE wid := PicEnv.Get("boxwid") END;
-      IF s.haveHt THEN ht := s.ht ELSE ht := PicEnv.Get("boxht") END;
+      IF s.haveWid THEN wid := s.wid ELSIF s.same & sameBox THEN wid := boxWid
+      ELSE wid := PicEnv.Get("boxwid")
+      END;
+      IF s.haveHt THEN ht := s.ht ELSIF s.same & sameBox THEN ht := boxHt
+      ELSE ht := PicEnv.Get("boxht")
+      END;
+      boxWid := wid; boxHt := ht; sameBox := TRUE;
       PlaceClosed(s, wid, ht, o)
   | Circle:
-      IF s.haveRad THEN wid := 2 * s.rad ELSE wid := 2 * PicEnv.Get("circlerad") END;
+      IF s.haveRad THEN wid := 2 * s.rad ELSIF s.same & sameCircle THEN wid := 2 * circleRad
+      ELSE wid := 2 * PicEnv.Get("circlerad")
+      END;
+      circleRad := wid / 2; sameCircle := TRUE;
       PlaceClosed(s, wid, wid, o)
   | Ellipse:
-      IF s.haveWid THEN wid := s.wid ELSE wid := PicEnv.Get("ellipsewid") END;
-      IF s.haveHt THEN ht := s.ht ELSE ht := PicEnv.Get("ellipseht") END;
+      IF s.haveWid THEN wid := s.wid ELSIF s.same & sameEllipse THEN wid := ellipseWid
+      ELSE wid := PicEnv.Get("ellipsewid")
+      END;
+      IF s.haveHt THEN ht := s.ht ELSIF s.same & sameEllipse THEN ht := ellipseHt
+      ELSE ht := PicEnv.Get("ellipseht")
+      END;
+      ellipseWid := wid; ellipseHt := ht; sameEllipse := TRUE;
       PlaceClosed(s, wid, ht, o)
   | Text:
       IF s.haveWid THEN wid := s.wid ELSE wid := PicEnv.Get("textwid") END;
       IF s.haveHt THEN ht := s.ht ELSE ht := PicEnv.Get("textht") * s.count END;
       PlaceClosed(s, wid, ht, o)
   | Arc: PlaceArc(s, o)
-  | Line, Arrow, Spline, Move: PlaceLinear(s, o)
+  | Line, Arrow, Spline, Move, Polygon: PlaceLinear(s, o)
   ELSE HALT(badKind)
   END;
-  o.kind := s.kind; o.strings := s.strings; o.count := s.count;
+  o.strings := s.strings; o.count := s.count;
   o.invis := s.invis;
   IF s.haveThick THEN o.thick := s.thick ELSE o.thick := PicEnv.Get("linethick") END;
   o.heads := s.heads;
   IF (s.kind = Arrow) & (o.heads = {}) THEN o.heads := {EndHead} END;
-  o.headWid := PicEnv.Get("arrowwid"); o.headHt := PicEnv.Get("arrowht");
+  IF s.kind = Polygon THEN o.heads := {} END;
+  (* on a line, spline or arc, wid and ht are its heads' width and
+     length; same does not copy them *)
+  IF s.haveWid & (s.kind IN {Line, Arrow, Spline, Arc}) THEN o.headWid := s.wid
+  ELSE o.headWid := PicEnv.Get("arrowwid")
+  END;
+  IF s.haveHt & (s.kind IN {Line, Arrow, Spline, Arc}) THEN o.headHt := s.ht
+  ELSE o.headHt := PicEnv.Get("arrowht")
+  END;
   o.solid := PicEnv.Get("arrowhead") # 0;
   IF s.inexact THEN lost := TRUE END;
   Append(o)
@@ -334,19 +716,53 @@ END Make;
 
 (* The picture's extent *)
 
-PROCEDURE Include(VAR lo, hi: Point; x, y: LONGREAL);
+PROCEDURE Include(VAR lo, hi: Point; p: Point);
 BEGIN
-  IF x < lo.x THEN lo.x := x END; IF x > hi.x THEN hi.x := x END;
-  IF y < lo.y THEN lo.y := y END; IF y > hi.y THEN hi.y := y END
+  IF p.x < lo.x THEN lo.x := p.x END; IF p.x > hi.x THEN hi.x := p.x END;
+  IF p.y < lo.y THEN lo.y := p.y END; IF p.y > hi.y THEN hi.y := p.y END
 END Include;
+
+(* The extent of the arc a's curve: its ends, and where it crosses its
+   circle's axes. *)
+PROCEDURE ArcBounds(a: ArcObject; VAR lo, hi: Point);
+  CONST pi = 3.14159265358979323846D0;
+  VAR s, e, p, q: Point; a0, a1, t: LONGREAL; k: INTEGER;
+BEGIN
+  Include(lo, hi, a.start); Include(lo, hi, a.end);
+  IF a.cw THEN s := a.end; e := a.start ELSE s := a.start; e := a.end END;
+  a0 := PicMath.Atan2(s.y - a.center.y, s.x - a.center.x);
+  a1 := PicMath.Atan2(e.y - a.center.y, e.x - a.center.x);
+  IF a1 < a0 THEN a1 := a1 + 2 * pi END;
+  FOR k := -2 TO 6 DO
+    t := k * pi / 2;
+    IF (t > a0) & (t < a1) THEN
+      Along(k MOD 4, a.rad, q);
+      p.x := a.center.x + q.x; p.y := a.center.y + q.y; Include(lo, hi, p)
+    END
+  END
+END ArcBounds;
+
+(* The extent of the spline l, as groff's: its ends, and the middle of
+   each of its pieces, the quadratic from halfway along one segment to
+   halfway along the next, guided by the point between. *)
+PROCEDURE SplineBounds(l: Linear; VAR lo, hi: Point);
+  VAR i: INTEGER; a, b, p: Point;
+BEGIN
+  Include(lo, hi, l.points[0]); Include(lo, hi, l.points[l.n - 1]);
+  FOR i := 1 TO l.n - 2 DO
+    Middle(l.points[i - 1], l.points[i], a); Middle(l.points[i], l.points[i + 1], b);
+    p.x := (a.x + 2 * l.points[i].x + b.x) / 4; p.y := (a.y + 2 * l.points[i].y + b.y) / 4;
+    Include(lo, hi, p)
+  END
+END SplineBounds;
 
 (* lo and hi := the corners of the box that holds the picture's objects,
    as groff 1.25 finds it: each object's extent, moves and invisible
-   objects too, an arc's as drawn, text by its wid and ht; not its
-   arrowheads or the thickness of its lines. Returns FALSE, and lo and
-   hi are (0, 0), if there are no objects. *)
+   objects too, an arc's and a spline's as above, text by its wid and
+   ht; not its arrowheads or the thickness of its lines. Returns FALSE,
+   and lo and hi are (0, 0), if there are no objects. *)
 PROCEDURE Bounds*(VAR lo, hi: Point): BOOLEAN;
-  VAR o: Object;
+  VAR o: Object; p: Point; i: INTEGER;
 BEGIN
   lo.x := 0; lo.y := 0; hi := lo;
   IF first = NIL THEN RETURN FALSE END;
@@ -354,11 +770,13 @@ BEGIN
   o := first;
   WHILE o # NIL DO
     WITH o: Closed DO
-      Include(lo, hi, o.center.x - o.wid / 2, o.center.y - o.ht / 2);
-      Include(lo, hi, o.center.x + o.wid / 2, o.center.y + o.ht / 2)
-    ELSE
-      (* a line, or a quarter arc between axes: its ends *)
-      Include(lo, hi, o.start.x, o.start.y); Include(lo, hi, o.end.x, o.end.y)
+      p.x := o.center.x - o.wid / 2; p.y := o.center.y - o.ht / 2; Include(lo, hi, p);
+      p.x := o.center.x + o.wid / 2; p.y := o.center.y + o.ht / 2; Include(lo, hi, p)
+    | o: ArcObject DO ArcBounds(o, lo, hi)
+    | o: Linear DO
+      IF o.kind = Spline THEN SplineBounds(o, lo, hi)
+      ELSE FOR i := 0 TO o.n - 1 DO Include(lo, hi, o.points[i]) END
+      END
     END;
     o := o.next
   END;
@@ -366,5 +784,7 @@ BEGIN
 END Bounds;
 
 BEGIN
+  sameBox := FALSE; sameCircle := FALSE; sameEllipse := FALSE;
+  sameLine := FALSE; sameMove := FALSE;
   Start
 END PicObjects.

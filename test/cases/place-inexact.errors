@@ -19,7 +19,8 @@ mppic:place-inexact.pic:30: error: division by zero
 mppic:place-inexact.pic:30: error: giving up on this picture
 mppic:place-inexact.pic:33: error: division by zero
 mppic:place-inexact.pic:33: error: giving up on this picture
-0.75
+mppic:place-inexact.pic:36: error: division by zero
+mppic:place-inexact.pic:36: error: giving up on this picture
 mppic:place-inexact.pic:39: error: division by zero
 mppic:place-inexact.pic:39: error: giving up on this picture
 mppic:place-inexact.pic:41: error: there is no variable 'z'

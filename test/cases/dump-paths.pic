@@ -1,0 +1,17 @@
+Lines of several segments, "to", "by", "then", "from", "at" and
+"with", "chop" and "same", and polygons, with the strings on them.
+.PS
+line right 1 then up 1 then left 0.5 "a"
+arrow from (2,0) to (3,1) to (4,0) then down 1
+arrow <-> right 1 then up 0.5 by (0.5,0.5)
+line right 2 chop 0.25 ->
+line from (0,-2) right 1 then up 0.5 chop 0.2 chop 0.1 <->
+spline right 1 then up 1 then right 1 "s"
+spline from (0,-3) to (1,-1) to (2,-3) ->
+line right 1 then down 1 with .end at (5,-1)
+line same
+polygon right 1 then up 1 then left 0.5 "p"
+polygon right 1 then up 1 then left 1 with .v 3 at (6,2) ->
+polygon right 1 then up 1 then left 1 with .mid 2 at (6,-2)
+box with .sw at (7,0) "b"; circle with .n at (8,0); ellipse same at (9,0)
+.PE

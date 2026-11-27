@@ -28,8 +28,10 @@ errors as gpic does, the evaluation of expressions, variables and
 `print`: `PicMath`, `PicExpr`, `PicEnv`, the primitive objects placed
 one after another: `PicObjects`, the drivers' interface and the
 geometry dump: `PicOutput`, `PicDump`, `--dump`, and the oracle:
-`tools/groffdump`, `tools/dumpcmp`, `make oracle`). Phase 5.1, moving
-and joining, is next. See PLAN.md's State.
+`tools/groffdump`, `tools/dumpcmp`, `make oracle`), and Phase 5.1,
+moving and joining (paths of segments, `at` and `with`, `chop`,
+`same`, `cw`, `polygon`, arcs by their chord, arrowheads on arcs).
+Phase 5.2, positions and labels, is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -37,6 +39,7 @@ and joining, is next. See PLAN.md's State.
 |---|---|
 | The specification: `pic(1)` | `man 1 pic` (groff 1.25.0), source `/usr/local/sw/src/doctools/roff/groff/groff-1.25.0/src/preproc/pic/pic.1.man` |
 | The specification: *Making Pictures With GNU PIC* | `/usr/local/sw/versions/groff/1.25.0/share/doc/groff-1.25.0/pdf/pic.pdf` (§21: lexical items and grammar) |
+| troff's pic, for comparison: Kernighan, *PIC — A Graphics Language for Typesetting*, CSTR 116 (revised 1991) | `~/Reference/Document-Tools/troff/116.pdf`; where groff differs, see `GPIC-BUGS.md` §4 |
 | Its source (GPLv3; examples for tests, read in place) | `/usr/local/sw/versions/groff/1.25.0/share/doc/groff-1.25.0/pic.ms` |
 | The oracle: GNU pic and groff 1.25.0 | `/usr/local/sw/versions/groff/1.25.0/bin/{pic,groff}` (`/usr/bin/gpic` is 1.23.0: do not use it) |
 | groff's pic tests (inputs only) | `/usr/local/sw/src/doctools/roff/groff/groff-1.25.0/src/preproc/pic/tests/` |
@@ -163,6 +166,12 @@ codes in use, and how `HALT` and `ASSERT` report them, are in
   `pic.pdf` is silent or wrong, run groff and do what it does, and
   record the case, with the test that pins it, in
   `docs/dialect-notes.md` (decision 5).
+- **Keep `GPIC-BUGS.md` up to date.** It lists groff's bugs, where the
+  manuals and groff disagree, and groff's oddities. Add each one as it
+  is found, in the same change as its dialect note, with the test that
+  pins it, and say whether mppic copies it or differs. Check new
+  behaviour against CSTR 116 too, and list where groff differs from
+  troff's pic in its §4; mppic still follows groff.
 - **Formatting is type-safe** (decision 4): numbers are written with
   `PicFormat`'s procedures. C format strings appear only in pic's own
   `sprintf`, which is parsed and sent to them.

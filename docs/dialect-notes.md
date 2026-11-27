@@ -185,26 +185,85 @@ capitalised; `here` is a variable). The cases are `place-*`.
   (-1, 0). (`place-closed`)
 - **Attributes an object does not take are ignored**: `rad` and `diam`
   on a box, `ht` and `wid` on a circle, `rad` on an ellipse, `ht` and
-  `wid` on a line, move or arc, and on a box, circle, ellipse or text a
-  direction (`box up` goes right, if that is the direction) or a bare
-  expression (`box 3`). (`place-closed`, `place-lines`)
+  `wid` on a move (on a line, spline or arc they size its arrowheads:
+  see Arrowheads), and on a box, circle, ellipse or text a direction
+  (`box up` goes right, if that is the direction) or a bare expression
+  (`box 3`). (`place-closed`, `place-lines`)
 - **Changing the direction does not move Here**: after `box ht 2; up`
   the next box starts at (0.75, 0). (`place-closed`)
-- **A line, arrow, spline or move** goes from Here by the sum of its
+- **A line, arrow, spline, move or polygon** is a path of segments,
+  from Here, or from the place the last `from` gives, wherever it
+  comes among the attributes. Each segment goes from the end of the
+  one before, or to the place `to` gives, and then by the sum of its
   vectors. A direction adds the expression after it, or the default
   length (`linewid` or `lineht`; `movewid` or `moveht` for a move)
   that way; a bare expression adds that much along the last direction
-  given, or the current one before any: `line up 2 3` ends at (0, 5),
-  `line 2 up` at (2, 0.5), `line right 1 left 1` at (0, 0). With no
-  vector it goes its default length in the current direction.
-  Afterwards the direction is the last one given in the line, even
-  with length 0 (`line up 0; box` ends at (0, 0.5)), or as it was if
-  none was given. (`place-lines`)
-- **An arc** turns a quarter counter-clockwise with radius `rad`,
-  `diam / 2` or `arcrad`, starting in the last direction given in it
-  or else the current one: from right it ends at (r, r), and the
-  direction becomes up; four arcs return to (0, 0) going right.
-  (`place-arcs`)
+  given, or the current one before any; `by (x, y)` adds (x, y):
+  `line up 2 3` ends at (0, 5), `line 2 up` at (2, 0.5),
+  `line right 1 left 1` at (0, 0). `then` ends a segment, and a `to`
+  after anything else in a segment starts another: `line from (1,1)
+  to (2,2) to (3,1)` has two segments, and `line to (3,3) then up 1 by
+  (1,2)` ends at (4, 6). A segment given nothing, before a `then` or
+  at the end, goes the default length in the last direction given, or
+  the current one: `line then then` is three segments. Afterwards the
+  direction is the last one given in the line, even with length 0
+  (`line up 0; box` ends at (0, 0.5)), or as it was if none was given;
+  `to` and `by` do not change it. Here is the path's last point.
+  (`place-lines`, `place-paths`)
+- **`polygon`** is such a path, closed: drawn as a polygon through its
+  points, without arrowheads; `polygon` alone is two points 0.5 apart.
+  (`place-paths`, `dump-paths`)
+- **`at`** moves a path so that its start, or the point `with` names,
+  is at the place given; of `at` and `from` the later counts, so
+  `line right 1 from (5,5) at (2,2)` starts at (2, 2), and with them
+  the other way round, at (5, 5). `with` without `at` does nothing. A
+  box, circle, ellipse or text given `at` has its centre there, or its
+  corner `with` names, and Here is then its exit point, as if it had
+  been entered from Here's side: `box at (1,1)` leaves Here at
+  (1.375, 1). `from`, `to`, `by` and `then` do nothing to a closed
+  object. (`place-paths`)
+- **What `with` names**: a corner (`.ne`, `.start`, `upper left` as
+  `.nw`, `left` as `.w`), a point (x, y) from the start of a path or
+  the centre of a closed object, `(.a, .b)` (x from corner a, y from
+  corner b), and on a polygon `.v n` and `.mid n`, its nth point and
+  the middle of the side from it to the next, counted from 1 (a number
+  out of range names the start). On a line `.v` and `.mid` name its
+  start, and on a move everything does.
+- **A line's corners** are its ends: `.n` is the end if it is higher
+  than the start, else the start, and `.s`, `.e` and `.w` likewise;
+  `.ne`, `.nw`, `.se` and `.sw` are the start; `.c` is halfway from
+  start to end. Every corner of a move is its end. A circle's and an
+  ellipse's diagonal corners are on their curves (r/√2 from the centre
+  each way, for a circle); a box's and text's are its corners; an
+  arc's, those of its whole circle.
+- **`chop`** (on a line, arrow or spline; not a move) moves its ends
+  in, along its first and last segments as given: one `chop e` both
+  ends by e, a bare `chop` by `circlerad`; with two or more, the start
+  by the first's length and the end by the last's, a bare one counting
+  as 0. A chop longer than the line moves an end past the other. Here
+  is the chopped end. (`place-paths`, `dump-paths`)
+- **`same`** copies the size of the last box, circle or ellipse made
+  (the size used, given or the default), in this picture or one
+  before; an explicit `wid`, `ht` or `rad` overrides it. A line or
+  arrow given `same` and nothing for its last segment goes as the
+  last line, arrow, spline or polygon did, from start to end; a move,
+  as the last move did. `same` does nothing to a spline, polygon, arc
+  or text, though a spline or polygon sets what a line copies.
+  (`place-paths`)
+- **An arc** goes from Here, or `from`'s place, to `to`'s place; or,
+  with no `to`, it turns a quarter counter-clockwise (`cw`: clockwise)
+  with radius r, `rad`, `diam / 2` or `arcrad`, starting in the last
+  direction given in it or else the current one: from right it ends at
+  (r, r), and the direction becomes up; four arcs return to (0, 0)
+  going right. An arc with `to` leaves the direction as it was. Its
+  centre is on the perpendicular bisector of its chord, to the left of
+  it going from start to end (to the right for `cw`), as far from the
+  chord's middle as r allows; if r is less than half the chord, or
+  negative, the centre is the chord's middle (so `arc rad -1` ends at
+  (-1, -1) about (-0.5, -0.5)). The radius drawn is the distance from
+  the start to the centre. `at` sets only the centre, leaving the ends
+  where they were, as groff does. `wid`, `ht`, `then` and `same` do
+  nothing to it. (`place-arcs`, `place-paths`, `dump-arcs`)
 - **Text** is `wid` wide, or `textwid` (0), and `ht` high, or `textht`
   (0) times the number of strings. Strings in a box do not change its
   size. (`place-text`)
@@ -224,7 +283,9 @@ cases are `dump-*`.
   of its ends (`arc from (1,0) to (-1,0) rad 1` spans (-1, 0) to
   (1, 1); `arc` is 0.25 by 0.25, `arc; arc` 0.25 wide and 0.5 high);
   text counts by its `wid` and `ht`
-  (0 by default, so `"t"` alone gives a box of no size); arrowheads and
+  (0 by default, so `"t"` alone gives a box of no size); a spline by
+  its ends and, at each point between, (a + 2p + b)/4, where a and b
+  are the middles of the segments on either side of p; arrowheads and
   the thickness of lines do not. Negative sizes give the box they
   reach: `box wid -1 ht -2` spans (-1, -1) to (0, 1). A picture with no
   objects, and one given up, draws nothing. (`dump-closed`,
@@ -238,11 +299,15 @@ cases are `dump-*`.
   with `boxwid` 1.5, and then one 0.75 by 0.5. (`dump-scale`)
 - **What is drawn**: a box as a polygon from its lower right corner,
   counter-clockwise; a circle, an ellipse; an arc counter-clockwise from
-  its start; a line or spline; a move and an invisible object not at
-  all, nor an invisible object's arrowheads. (`dump-closed`,
-  `dump-lines`)
+  its start, and a `cw` arc counter-clockwise from its end; a line or
+  spline through its points, a polygon through its points and back; a
+  move and an invisible object not at all, nor an invisible object's
+  arrowheads. (`dump-closed`, `dump-lines`, `dump-paths`, `dump-arcs`)
 - **Strings** are centred at the centre of a box, circle, ellipse, text
-  or arc, at the middle of a line or spline, and at the end of a move
+  or arc, halfway from the start of a line or spline to its end (not
+  at the middle of its path: `line "a" right 1 then up 1` puts it at
+  (0.5, 0.5)), at the mean of a polygon's points, and at the end of a
+  move
   (`move "m"` puts it 0.5 to the right). Several are stacked a line
   apart about that point, the first highest: troff's line spacing,
   which pic does not know. Invisible objects' strings are drawn.
@@ -258,6 +323,13 @@ point before it), n u turned a quarter counter-clockwise, and `wid`
 and `ht` the values of `arrowwid` and `arrowht` when the object was
 made (as are `arrowhead` and `linethick`; setting them later changes
 nothing):
+
+- **`wid` and `ht` on a line, arrow, spline or arc are its heads'**
+  width and length, in place of `arrowwid` and `arrowht`: `arrow ht 0.3
+  wid 0.2`. The last of each given counts, and they are scaled as
+  `arrowwid` and `arrowht` are. `same` does not copy them, and they do
+  not change the object's own `.wid` and `.ht`, which stay 0. `pic.pdf`
+  (§21) and CSTR 116 both say so. (`dump-head-size`)
 
 - **`arrow` is `line ->`** unless it is given heads of its own:
   `arrow <-` has only the head at its start. `<-`, `->` and `<->`
@@ -286,6 +358,18 @@ nothing):
   <->` is drawn from 0.4 beyond its end to 0.4 beyond its start.
   (`dump-heads-diag`, which has heads on diagonals in each quadrant,
   of both kinds, with `arrowwid` and `arrowht` changed)
+- **A line of several segments** has its heads on its first and last
+  segments, which are shortened as a line of one is.
+  (`dump-paths`)
+- **On an arc**, with r its radius and the tip at one of its ends, the
+  arc is drawn only to B, the point on it `ht` along the arc back from
+  the tip (an angle of ht/r), and the head points from B to the tip: u
+  is the unit vector from B to the tip. A solid head is then the
+  triangle above. An open head's tip is moved back along the arc by s
+  (an angle of s/r), and u taken from B to that point; it is the two
+  strokes above, and a third from that point to B. The start's head
+  is drawn first, the start being where a `cw` arc ends.
+  (`dump-arc-heads`)
 - **A line or spline of no length with a head** is not drawn, heads or
   line: groff reports `cannot draw arrow on object with zero length`,
   once for each, at the line of the end of the picture, and does not
@@ -309,7 +393,8 @@ nothing):
 
 The first four are decision 10 (PLAN.md). The next two, decisions 22
 and 23, follow C where glibc does not, and keep a NUL out of a
-message. The last is decision 24.
+message. The next is decision 24, and the last two avoid what look
+like groff's bugs.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -339,6 +424,13 @@ message. The last is decision 24.
   of every later picture in the file; mppic reads the next picture
   as usual. (`body-then`, `body-none`: each such body is in the last
   picture of its file)
+- **`chop` on a polygon is ignored.** groff writes NaN for the
+  picture's size (`.PS -nani -nani`), which troff cannot use.
+- **`with .mid n` on a polygon** names the middle of the side from
+  the nth point to the next, the last side going back to the first.
+  groff does this for the sides between (`.mid 2` of a triangle); for
+  the first side, and the last, it gives points that depend on where
+  the polygon is put, none of them on the side.
 
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):
@@ -348,21 +440,16 @@ in `docs/grammar.md`, "Where mppic differs from groff"):
   picture, mppic reports no error that evaluation finds (division by
   zero, `:=` with no variable and the like) for the rest of it, and
   `print` writes 0 where gpic writes the place's coordinate.
-- **`at`, `from`, `to`, `with`, `by`, `then`, `chop`, `same`, `cw`**
-  and **`polygon`** (Phase 5.1), **`plot`**, and **`[ ]` blocks**
-  (Phase 5.3) are not followed: the object is placed as if they were
-  not there, and Here is lost until the picture ends, or a `{ }`
-  begun before restores it. Using Here while it is lost is as using
-  any other place. (`place-inexact`)
+- **An object given a place other than Here** (`at A`, `with .A.ne`,
+  `with .n of A`), **`plot`**, and **`[ ]` blocks** (Phase 5.3) are
+  not followed: the object is placed with 0 for what it is not given,
+  and Here is lost until the picture ends, or a `{ }` begun before
+  restores it. Using Here while it is lost is as using any other
+  place. (`place-inexact`)
 - **`if` and `for` bodies, `copy` and macro uses** are passed by, not
   run, until Phase 7; after the first, mppic reports no error that
   evaluation finds for the rest of the run, since the variables may
   not have the values gpic would give them.
-- **Arrowheads on arcs** are not drawn in the dump until Phase 5.1,
-  which measures their direction. Until then an arc's part of the
-  bounding box is the box of its ends, which is the curve's extent for
-  every arc mppic places now (a quarter turn from a horizontal or
-  vertical direction), but not for one with `from`, `to` or `cw`; `.PS wid ht` does not scale the
-  picture until Phase 5.4.
+- **`.PS wid ht`** does not scale the picture until Phase 5.4.
 - **Macro uses and `for` bodies** are not checked until Phase 7
   expands and runs them.

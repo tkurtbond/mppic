@@ -1,0 +1,82 @@
+Paths: "then", "to", "by", "from", "same", "chop", "at" and "with",
+arcs by "cw", "to" and "rad", and what "same" keeps across pictures.
+% mppic: picture 1 (place-paths.pic:3): .PS
+% line right 1 then up 1; print Here
+% line then then; print Here
+% line to (3,3) then up 1 by (1,2); print Here
+% line up 1 from (5,5); print Here
+% line from (1,1) to (2,2) to (3,1); print Here
+% line right 1 left 2 up 0.5; print Here
+% down; line by (0.5,0.5); line; print Here
+% line 2; print Here
+% mppic: end of picture 1 (place-paths.pic:12): .PE
+% mppic: picture 2 (place-paths.pic:13): .PS
+% line right 2 up 1; line same; print Here
+% arrow same; print Here
+% spline right 1 then up 1; line same; print Here
+% polygon right 1 then up 1; line same; print Here
+% move up 1; move same; print Here
+% line; spline same; print Here
+% mppic: end of picture 2 (place-paths.pic:20): .PE
+% mppic: picture 3 (place-paths.pic:21): .PS
+% line chop; print Here
+% line right 2 chop 0.25; print Here
+% line right 2 chop 0.25 chop 0.5; print Here
+% line right 2 chop chop 0.5; print Here
+% line right 1 then up 1 chop 0.25; print Here
+% move right 1 chop 0.25; print Here
+% mppic: end of picture 3 (place-paths.pic:28): .PE
+% mppic: picture 4 (place-paths.pic:29): .PS
+% box at (1,1); print Here
+% box with .ne at (1,1); print Here
+% circle with .sw at (2,2); print Here
+% ellipse with .n at (0,0); print Here
+% box with (0.1,0.2) at (0,0); print Here
+% box with (.n, .e) at (0,0); print Here
+% box with upper left at (1,1); print Here
+% box with left at (1,1); print Here
+% box from (5,5) to (6,6) then up 1; print Here
+% up; box at (0,0); print Here
+% mppic: end of picture 4 (place-paths.pic:40): .PE
+% mppic: picture 5 (place-paths.pic:41): .PS
+% line right 1 then up 1 at (0,0); print Here
+% line right 1 then up 1 with .end at (0,0); print Here
+% line right 1 at (2,2) from (5,5); print Here
+% line right 1 from (5,5) at (2,2); print Here
+% line right 1 with .end; print Here
+% move right 1 with .end at (3,3); print Here
+% polygon right 1 then up 1 then left 1 with .v 2 at (0,0); print Here
+% polygon right 1 then up 1 then left 1 with .mid 2 at (0,0); print Here
+% mppic: end of picture 5 (place-paths.pic:50): .PE
+% mppic: picture 6 (place-paths.pic:51): .PS
+% arc cw; print Here
+% arc ccw; print Here
+% arc to (1,0); print Here
+% arc cw to (1,0); print Here
+% arc from (2,2) to (3,3); print Here
+% arc rad 2 to (1,0); print Here
+% arc rad -1; print Here
+% arc cw rad -1; print Here
+% left; arc cw; print Here
+% arc at (5,5); print Here
+% up; arc to (1,0); line; print Here
+% mppic: end of picture 6 (place-paths.pic:63): .PE
+% mppic: picture 7 (place-paths.pic:64): .PS
+% box wid 2 ht 1; box same; print Here
+% circle rad 1; circle same; print Here
+% ellipse wid 3; ellipse same; print Here
+% mppic: end of picture 7 (place-paths.pic:68): .PE
+% mppic: picture 8 (place-paths.pic:69): .PS
+% box same; print Here
+% circle same; print Here
+% mppic: end of picture 8 (place-paths.pic:72): .PE
+% mppic: picture 9 (place-paths.pic:73): .PS
+% line right 2 up 1
+% mppic: end of picture 9 (place-paths.pic:75): .PE
+% mppic: picture 10 (place-paths.pic:76): .PS
+% line same; print Here
+% move up 3
+% mppic: end of picture 10 (place-paths.pic:79): .PE
+% mppic: picture 11 (place-paths.pic:80): .PS
+% move same; print Here
+% mppic: end of picture 11 (place-paths.pic:82): .PE

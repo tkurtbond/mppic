@@ -34,13 +34,13 @@ are written with four decimals; one nearer 0 than 0.00005 is written
 | Line | Meaning |
 |---|---|
 | `bbox x0 y0 x1 y1` | the picture's bounding box, lower left and upper right |
-| `polygon n p1 … pn` | a closed polygon: a box, from its lower right corner counter-clockwise, or an arrowhead's outline |
+| `polygon n p1 … pn` | a closed polygon: a box, from its lower right corner counter-clockwise, a `polygon`, through its points, or an arrowhead's outline |
 | `filled n p1 … pn` | a filled polygon: a solid arrowhead |
 | `line n p1 … pn` | an open polyline: a line or arrow, or a stroke of an open arrowhead |
 | `spline n p1 … pn` | a spline from p1 to pn, guided by the points between |
 | `circle c r` | a circle, its centre and radius |
 | `ellipse c w h` | an ellipse, its centre, width and height |
-| `arc s c e` | an arc about c, counter-clockwise from s to e |
+| `arc s c e` | an arc about c, counter-clockwise from s to e (a `cw` arc from its end to its start) |
 | `text c k n "s"` | the kth string (from 0) of the n an object has, centred at c |
 | `fillcircle c r`, `fillellipse c w h` | a filled circle or ellipse (from groffdump only, until mppic fills, Phase 5.4) |
 
@@ -53,8 +53,9 @@ since it depends on troff's line spacing.
 
 - **Arrowheads** are drawn as groff draws them (decision 21): a solid
   head as a `filled` triangle and then the same triangle as a
-  `polygon`; an open head (`arrowhead = 0`) as two `line` strokes. The
-  line or spline under a head ends where groff ends it. The rules are
+  `polygon`; an open head (`arrowhead = 0`) as two `line` strokes, and
+  on an arc a third. The line, spline or arc under a head ends where
+  groff ends it. The rules are
   in `docs/dialect-notes.md`, "Arrowheads". The heads come before the
   line they are on, the start's first.
 - **Not drawn**: invisible objects (their strings are), moves, and a
@@ -66,9 +67,8 @@ since it depends on troff's line spacing.
   (`ljust`, `above` and the rest). They do not move what is drawn.
   Fill is (groff draws a filled shape and then its outline), but
   mppic does not fill until Phase 5.4.
-- **Not yet** (see `docs/dialect-notes.md`'s list): arrowheads on
-  arcs (Phase 5.1); lines of several segments, and `polygon`
-  (Phase 5.1); `.PS wid ht` (Phase 5.4).
+- **Not yet** (see `docs/dialect-notes.md`'s list): `.PS wid ht`
+  (Phase 5.4).
 
 ## Example
 
@@ -118,7 +118,9 @@ same pictures, in order, and in each the same bounding box and the
 same primitives in any order. Two primitives match if they are of the
 same kind, with the same number of points (and for a string the same
 k, n and text), and every number is within TOL, 0.002 inch by
-default, of the other's. Positions are compared from each picture's
+default, of the other's. A `line` of n points is taken as its n - 1
+segments, each a `line 2`, since groff draws each segment alone (a
+`Dl` each) and mppic writes the line whole. Positions are compared from each picture's
 lower left corner: a picture is placed by its bounding box, so moving
 all of it is not seen, and groffdump finds that corner only roughly.
 It prints what is in one dump and not in the other.

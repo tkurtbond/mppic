@@ -1,0 +1,291 @@
+# Bugs and oddities in GNU pic
+
+Gathered from this project's history up to Phase 5.1 (2026-11-27):
+`docs/dialect-notes.md`, `docs/grammar.md`, PLAN.md's Decisions and
+State, and the probes run along the way. Every item was found by
+running groff 1.25.0's `pic` (and `groff -Z`) as a black box, never by
+reading its source (decision 2). The case test that pins each item is
+given in parentheses, and `docs/dialect-notes.md` describes each one
+in full. From Phase 5.2 on, each new item is added here as it is
+found (AGENTS.md, Conventions).
+
+The list has three parts:
+
+1. **Bugs**: groff's output is wrong or can't be used.
+2. **Where the manuals and groff disagree**.
+3. **Oddities**: groff behaves the same way every time, but not the
+   way a reader of the manuals would expect.
+4. **Where groff differs from troff's pic**, as Kernighan's CSTR 116
+   (revised May 1991) describes it.
+
+mppic copies the oddities. For the bugs it copies some and fixes
+others, as each entry says.
+
+## 1. Bugs
+
+1. **`chop` on a polygon makes the picture's size NaN.** groff writes
+   `.PS -nani -nani`, which troff can't use. mppic ignores `chop` on a
+   polygon.
+2. **`with .mid n` on a polygon's first and last sides is wrong.**
+   groff names the right point for the sides in between (`.mid 2` of a
+   triangle). For the first and last sides the point it gives depends
+   on where the polygon is put, and it isn't on the side at all. mppic
+   names the middle of the side, the last side running back to the
+   first point.
+3. **`arc at P` moves only the centre.** The ends stay where they were,
+   so the arc drawn no longer passes through them. mppic copies this.
+   (`place-paths`, `dump-arcs`)
+4. **A `%` at the end of a sprintf format puts a NUL byte in the
+   message.** groff writes the NUL between the quotes of `invalid
+   sprintf conversion specifier ''`. mppic writes nothing there
+   (decision 23). (`test/PicSprintfTest`)
+5. **`%#g` loses its zeros when rounding carries into a new digit.**
+   `sprintf("%#g", 999999.5)` gives `1.e+06` where C asks for
+   `1.00000e+06`. The bug is glibc's, so gpic has it on Linux and not
+   on the BSDs. mppic follows C (decision 22). (`test/PicFormatTest`)
+6. **A bad body's error spreads to every later picture.** After a
+   `then`, `else`, `do` or `sh` body with no delimiter, or no closing
+   one, groff reports `missing closing delimiter` at the `.PE` of every
+   later picture in the file. mppic reads each picture on its own
+   (decision 24). (`body-then`, `body-none`)
+7. **The message for a file that can't be opened is garbled.**
+   groff 1.25.0's fatal `cannot open` message carries a file name and
+   line number, and they come out garbled. mppic leaves them out.
+   (`missing-file`)
+8. **Some errors leave the exit status at 0.** groff reports them as
+   `error:`, but:
+   - a nested `.PS` is reported and dropped, and the status is still 0
+     (`nested-ps`);
+   - a bad sprintf conversion, and too few sprintf arguments, leave it
+     at 0 (`expr-sprintf`);
+   - `cannot draw arrow on object with zero length` leaves it at 0
+     (`dump-zero`);
+   - `reset` of a name that isn't a built-in variable reports `'x' is
+     not a predefined variable` and carries on with the picture
+     (`expr-reset-unknown`).
+
+   mppic copies all four.
+
+## 2. Where the manuals and groff disagree
+
+1. **`linewid` and `movewid` default to 0.5, not 0.75.** The other
+   defaults match `pic.pdf`. (`expr-defaults`, `expr-variables`)
+2. **groff uses exit status 3, which `pic(1)` doesn't list.** It exits
+   with 3 on a fatal error, such as a file that can't be opened.
+   `pic(1)` lists only 0, 1 and 2. (`missing-file`)
+3. **`pic.pdf` leaves many points of its grammar ambiguous**, and groff
+   settles each one its own way. The resolutions are in
+   `docs/grammar.md`.
+4. **`pic.pdf` calls `maxpsht` `maxpsheight`** in its section on
+   `.PS`. groff knows only `maxpsht`: `print maxpsheight` is `there is
+   no variable 'maxpsheight'`.
+
+## 3. Oddities
+
+### Finding pictures
+
+- **`.PS` must be followed by a space or the end of the line.**
+  `.PS<tab>` and `.PSX` are ordinary lines. Likewise `.PE<tab>` doesn't
+  end a picture. Under `-C`, any character may follow. (`not-markers`,
+  `compat`)
+- **Where "end of file before .PE" is reported depends on the last
+  line.** The error is given on the line after the last new line, so
+  if the file has no final new line, it is the last line itself.
+  (`eof-in-picture`, `eof-no-newline`)
+- **The order of the end-of-file and syntax errors also depends on the
+  final new line.** Without one, the end-of-file messages come before
+  the syntax error; with one, after it. (`eof-syntax`,
+  `eof-syntax-newline`)
+
+### The lexer
+
+- **A NUL byte ends the picture's text.** Nothing more is read up to
+  `.PE`. (`test/PicLexerTest`)
+- **Any ordinal suffix is accepted after a number**, so `1th` and `3st`
+  are taken.
+- **`north`, `south`, `east`, `west`, `top`, `bottom`, `start`, `end`
+  and `center` are keywords only before `of`.** Elsewhere they are
+  variables. In the same way, `upper` and `lower` are keywords only
+  before `left` or `right`.
+- **`.v` and `.mid` take partial words.** `.v` takes as much of
+  `ertex` as follows, so `.ver` is accepted, and `.mid` takes as much
+  of `point` as follows.
+- **A string ends at a new line**, with `newline in string`. In a
+  string, `\"` is a quote, and every other backslash is kept.
+- **A body delimited by `"` is closed by the next `"`.** With any
+  other delimiter, strings inside the body are skipped whole.
+  (`body-quote`, `body-string`)
+- **`Here` is the place and `here` is an ordinary variable.**
+
+### The grammar
+
+- **`left` and `right` in an expression always start `left of ...`.**
+  So `x = left` and `box at left` are syntax errors. (`syntax-errors`)
+- **`:=` is shown as `':'` in a syntax error.** Every other token is
+  shown as written. (`syntax-errors`)
+- **The arguments of `print` are exprs, not any-exprs**, so
+  `TEXT == TEXT` must be in parentheses. (`syntax-errors`)
+- **`define` or `undef` with no name isn't a syntax error.** groff
+  reports `can only define variable or placename`, drops the two
+  tokens, and goes on with the picture. (`macros`)
+- **Evaluation errors come before syntax errors.** groff evaluates
+  while it parses, so an error such as `there is no variable 'x'` can
+  give up on the picture before a syntax error later in it.
+  (`docs/grammar.md`)
+
+### Numbers and expressions
+
+- **Numbers are read digit by digit, not rounded to the nearest
+  double.** So `0.3` is 0.30000000000000004, `1e23` is
+  1.0000000000000001e+23, and `0.1+0.2 == 0.3` is 1, although `==` is
+  exact. (`expr-numbers`)
+- **`print` runs before the statement is checked.** So `print (1,2)*3`
+  prints `1, 2` and then reports a syntax error. (`expr-positions`)
+- **`&&` and `||` evaluate both sides**: `0 && 1/0` is a division by
+  zero. (`expr-errors`)
+- **The maths is libm's**:
+  - `exp(x)` is `pow(10, x)`, and `log` is to base 10, as in troff's
+    pic (§4);
+  - `max(1, NaN)` is NaN, but `max(NaN, 1)` is 1;
+  - the log of a negative number is NaN, not an error;
+  - `10^-323` is a subnormal, not a range error.
+
+  (`expr-functions`, `expr-arith`)
+- **-0 keeps its sign**: `print -0` and `sprintf("%g", -0)` both write
+  `-0`. On x86, `(1e308*10)-(1e308*10)` comes out as `-nan`.
+- **sprintf is lax**:
+  - extra arguments are ignored without a word;
+  - a width or precision on `%%` is ignored (`%5%` is `%`);
+  - after an error, the rest of the format is copied from its `%`
+    unchanged.
+
+  (`test/PicSprintfTest`)
+- **`rand()` is the low 15 bits of glibc's `random()`, over 32768.**
+  `rand(x)` is deprecated, with a warning each time it is used, and
+  gives the same value as `rand()`. `srand(x)` reduces `x` modulo 2^32,
+  so `srand(-1)` is `srand(4294967295)`. An infinity or a NaN becomes
+  `srand(0)`, which glibc treats as 1. (`test/PicMathTest`,
+  `expr-functions`)
+- **Errors are reported at the line groff has read to when it
+  evaluates.** For a binary operator, that is after its right operand
+  and the token after it. (`expr-errors`)
+
+### Placement
+
+- **Attributes an object doesn't take are silently ignored.** This
+  covers a direction or a bare number on a box (`box up`, `box 3`),
+  `rad` on a box, and `ht` and `wid` on a move. (On a line, spline or
+  arc, `ht` and `wid` size its arrowheads, as both manuals say.)
+  (`place-closed`, `place-lines`)
+- **Negative sizes are used as given**: `box wid -1` leaves Here at
+  (-1, 0). (`place-closed`)
+- **Changing the direction doesn't move Here.** After `box ht 2; up`,
+  the next box starts at (0.75, 0). (`place-closed`)
+- **A direction given with length 0 still changes the direction**:
+  `line up 0; box` ends at (0, 0.5). (`place-lines`)
+- **Of `at` and `from`, whichever comes later counts.** (`place-paths`)
+- **`with` without `at` does nothing.** (`place-paths`)
+- **A closed object placed with `at` leaves Here at its exit point**,
+  as if it had been entered from Here's side: `box at (1,1)` leaves
+  Here at (1.375, 1). (`place-paths`)
+- **A line's diagonal corners are all its start.** Its `.v` and `.mid`
+  also name the start. Every corner of a move is its end.
+- **An arc's corners are those of its whole circle.**
+- **`chop` is inconsistent.** A single bare `chop` cuts by
+  `circlerad`, but among several chops a bare one counts as 0. With
+  several, only the first and the last count. A chop longer than the
+  line moves an end past the other. (`place-paths`, `dump-paths`)
+- **`same` carries over into later pictures.** On a line, `same`
+  copies the last line, arrow, spline or polygon, but `same` on a
+  spline or polygon does nothing. (`place-paths`)
+- **An arc whose radius is under half its chord, or negative, is
+  centred on the chord's middle.** So `arc rad -1` ends at (-1, -1)
+  about (-0.5, -0.5). An arc given `to` leaves the direction as it
+  was. (`place-arcs`)
+
+### Drawing
+
+- **Scaling uses the values at the end of the picture.** So
+  `scale = 2; box; scale = 1; box` draws a box 1.5 by 1 and then one
+  0.75 by 0.5. (`dump-scale`)
+- **Text is 0 by 0 by default.** So `"t"` alone gives a bounding box
+  of no size. (`dump-closed`)
+- **Strings on a line or spline are centred halfway from its start to
+  its end, not at the middle of its path.** So
+  `line "a" right 1 then up 1` puts the string at (0.5, 0.5).
+  - On a move, they go at its end.
+  - On a polygon, they go at the mean of its points.
+  - The strings of invisible objects are drawn.
+
+  (`dump-lines`)
+
+### Arrowheads
+
+- **Any non-zero `arrowhead`, 0.5 or 7, gives a solid head.**
+- **A solid head shortens a line by `arrowht`, but a spline by only
+  `arrowht`/10.** So `arrow 0.05` is drawn backwards, from 0 to -0.05.
+  (`dump-heads`)
+- **An open head's shortening depends on the line's thickness, not the
+  head's size.** It is |thickness in points| / 288 in the picture's
+  own units, so it also changes with `scale`. (`dump-heads`)
+- **Each head points along the line as given, even when it is longer
+  than the line.** Then it carries that end past the other.
+  (`dump-heads-diag`)
+- **An arrowhead on a line of no length is an error that doesn't
+  count.** groff reports it once for each such object, at the line
+  where the picture ends; the exit status stays 0. A move's heads are
+  never drawn. (`dump-zero`)
+
+## 4. Where groff differs from troff's pic
+
+Checked on 2026-11-27 against *PIC — A Graphics Language for
+Typesetting, User Manual*, CSTR 116, revised May 1991
+(`~/Reference/Document-Tools/troff/116.pdf`), by running groff 1.25.0
+on each of its claims. mppic follows groff in each case (decision 5).
+`pic.pdf` itself notes items 2 and 3.
+
+1. **Defaults.** CSTR 116 lists the defaults twice, in §3 and in its
+   Appendix A, and the two lists disagree on two of them:
+
+   | Variable | CSTR §3 | CSTR App. A | groff |
+   |---|---|---|---|
+   | `linewid`, `movewid` | 0.75 | 0.5 | 0.5 |
+   | `dashwid` | 0.05 | 0.1 | 0.05 |
+   | `arrowhead` | 2 | 2 | 1 |
+   | `maxpsht` | 8.5 | 8.5 | 11 |
+   | `maxpswid` | 11 | 11 | 8.5 |
+   | `fillval` | 0.3 | 0.3 | 0.5 |
+
+   The rest agree. `pic.pdf`'s 0.75 for `linewid` and `movewid` (§2,
+   item 1) is CSTR 116's §3 value. (`expr-defaults`)
+2. **`arrowhead`.** In troff's pic, 2 (the default) is an open head
+   and 7 a solid one, filled by overstriking. In groff any value but
+   0 is solid, so the default head is solid, and CSTR 116's
+   `arrowhead = 7; arrow; move; arrowhead = 2; arrow` draws two solid
+   heads. (`dump-heads`)
+3. **Fill values run the other way.** In troff's pic, as in
+   PostScript, smaller is darker; in groff 0 is white and 1 black
+   (`box fill 0.1` is drawn with grey 0.9). groff also fills polygons;
+   CSTR 116 fills only boxes, circles and ellipses. (To be pinned in
+   Phase 6.3.)
+4. **`bot` is a corner only after a dot.** CSTR 116 lists `top bot
+   left right start end` as the corners that go before `of`. groff
+   takes `last box.bot`, but `bot of last box` is `there is no
+   variable 'bot'`; it wants `bottom of`. (To be pinned in Phase 5.2.)
+5. **Syntax errors are reported differently.** troff's pic writes
+   `pic: syntax error near line 5, file -` and the context, with
+   `>>>` and `<<<` round the token; groff writes `pic:FILE:5: error:
+   syntax error before 'arrow'`. (`syntax-errors`)
+6. **Blocks nest deeper.** CSTR 116 says only one level can be looked
+   into (`B.A`, `B.A.sw`); groff takes `B.A.C` too. (To be pinned with
+   blocks.)
+
+What CSTR 116 documents, groff does, so these are troff pic's
+behaviour, not groff's oddities: `exp` and `log` are both to base 10
+("Beware: both base 10"); attributes an object does not take are
+silently ignored; `ht` and `wid` on a line, spline or arc size its
+arrowheads; place names start with a capital and variables with a
+small letter; both last from one picture to the next; variables set
+inside `[ ]` revert when it ends; `int` truncates; `for ... by *x`
+multiplies; `.PS <file` and `.PF` work.
+

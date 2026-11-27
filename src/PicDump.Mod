@@ -10,8 +10,8 @@ MODULE PicDump;
    in inches, as groff 1.25's pic draws it (scaled, with y up), with four
    decimals. Arrowheads are drawn as groff draws them (decision 21): a
    solid head as a filled triangle and its outline, an open head
-   (arrowhead = 0) as two strokes, with the line under the head
-   shortened (docs/dialect-notes.md, "Arrowheads"). *)
+   (arrowhead = 0) as two strokes (and on an arc a third), with the
+   line or arc under the head shortened (docs/dialect-notes.md, "Arrowheads"). *)
 
 IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput;
 
@@ -133,9 +133,60 @@ BEGIN
   PicIO.WriteString("ellipse"); WritePoint(c); Number(wid); Number(ht); PicIO.WriteLn
 END Ellipse;
 
-(* Arrowheads on arcs are not drawn yet (Phase 5.1). *)
-PROCEDURE (d: Driver) Arc*(s, c, e: Point; VAR st: PicOutput.Style);
+(* q := p turned about c by a radians, counter-clockwise. *)
+PROCEDURE Turn(p, c: Point; a: LONGREAL; VAR q: Point);
+  VAR x, y, cs, sn: LONGREAL;
 BEGIN
+  x := p.x - c.x; y := p.y - c.y; cs := PicMath.Cos(a); sn := PicMath.Sin(a);
+  q.x := c.x + x * cs - y * sn; q.y := c.y + x * sn + y * cs
+END Turn;
+
+(* Draws the head of an arc about c of radius r whose tip is tip, the
+   arc coming to it turning by sign (1 counter-clockwise, -1 clockwise),
+   and moves tip to where the arc under it ends: arrowht back along the
+   arc. The head points from there to the tip; an open head's tip is
+   moved back along the arc as a line's is, and a stroke joins it to
+   the arc's end. *)
+PROCEDURE ArcHead(VAR tip: Point; c: Point; r, sign: LONGREAL; VAR st: PicOutput.Style);
+  VAR b, t, u, n, base: Point; l: ARRAY 3 OF Point; s: LONGREAL;
+BEGIN
+  Turn(tip, c, -sign * st.headHt / r, b);
+  t := tip;
+  IF ~st.solid THEN
+    s := ABS(st.thick) / 72 / 4 * st.factor;
+    Turn(tip, c, -sign * s / r, t)
+  END;
+  IF Unit(t, b, u) THEN
+    n.x := -u.y; n.y := u.x;
+    base.x := t.x - st.headHt * u.x; base.y := t.y - st.headHt * u.y;
+    IF st.solid THEN
+      l[0] := t;
+      l[1].x := base.x - st.headWid / 2 * n.x; l[1].y := base.y - st.headWid / 2 * n.y;
+      l[2].x := base.x + st.headWid / 2 * n.x; l[2].y := base.y + st.headWid / 2 * n.y;
+      Points("filled", l, 3); Points("polygon", l, 3)
+    ELSE
+      l[1] := t;
+      l[0].x := base.x + st.headWid / 2 * n.x; l[0].y := base.y + st.headWid / 2 * n.y;
+      Points("line", l, 2);
+      l[0].x := base.x - st.headWid / 2 * n.x; l[0].y := base.y - st.headWid / 2 * n.y;
+      Points("line", l, 2);
+      l[0] := t; l[1] := b; Points("line", l, 2)
+    END
+  END;
+  tip := b
+END ArcHead;
+
+(* Arrowheads on an arc are drawn as groff draws them: each head along
+   the chord from its tip to the point arrowht back along the arc, where
+   the arc then ends. *)
+PROCEDURE (d: Driver) Arc*(s, c, e: Point; VAR st: PicOutput.Style);
+  VAR r: LONGREAL;
+BEGIN
+  r := PicMath.Sqrt((s.x - c.x) * (s.x - c.x) + (s.y - c.y) * (s.y - c.y));
+  IF r > 0 THEN
+    IF PicObjects.StartHead IN st.heads THEN ArcHead(s, c, r, -1, st) END;
+    IF PicObjects.EndHead IN st.heads THEN ArcHead(e, c, r, 1, st) END
+  END;
   PicIO.WriteString("arc"); WritePoint(s); WritePoint(c); WritePoint(e); PicIO.WriteLn
 END Arc;
 
