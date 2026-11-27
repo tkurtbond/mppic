@@ -1,0 +1,13 @@
+.PS
+{ up; box; print Here }; box; print Here
+box; { box; { left; box; print Here }; print Here }; print Here
+up; box; down; box; print Here
+box wid Here.x + 1; print Here; line right Here.x + 1 up; print Here
+box; print 1/(Here.x - 0.75)
+.PE
+.PS
+up; box; print Here
+.PE
+.PS
+box; print 1/(Here.x - 0.75)
+.PE

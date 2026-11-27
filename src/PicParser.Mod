@@ -18,9 +18,11 @@ MODULE PicParser;
    is applied at its ")", before the token after it; an operator once
    its right operand is followed by the next token.
 
-   Until the objects are placed (Phase 4.2 on), a place's value is not
-   known: it is taken as (0, 0), and for the rest of the picture no
-   semantic error is reported (the picture is "inexact"). So for the
+   Objects are placed as they are parsed (PicObjects), so Here is known,
+   unless something not followed yet has lost it. The value of any
+   other place is not known yet (Phase 5.2): it is taken as (0, 0). Once
+   a value not known is used, no semantic error is reported for the rest
+   of the picture (the picture is "inexact"). So for the
    rest of the run after a body that gpic would run and this parser
    passes by (the chosen one of "if", a "for" loop's, "copy"), or a
    macro's use: they may assign variables.
@@ -33,7 +35,7 @@ MODULE PicParser;
    thru" with no file, whose data lines follow it (Phase 7.3). *)
 
 IMPORT Ropes, PicIO, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
-  PicFormat, PicSprintf;
+  PicFormat, PicSprintf, PicObjects;
 
 CONST
   (* What an expression, or a position, turned out to be *)
@@ -346,8 +348,10 @@ BEGIN
   END
 END Suffix;
 
-(* A place; tok starts one (IsPlaceStart or IsSideOf). Its value is not
-   known yet: v is (0, 0), and the picture inexact. *)
+(* A place; tok starts one (IsPlaceStart or IsSideOf). Here is the
+   current position, which may be lost (PicObjects); the value of any
+   other is not known yet (Phase 5.2): v is (0, 0). A place not known
+   makes the picture inexact. *)
 PROCEDURE Place(VAR v: Value);
   VAR k: INTEGER;
 BEGIN
@@ -363,7 +367,12 @@ BEGIN
   ELSE (* north ... center, left, right: before "of" *)
     Advance; Expect(PicLexer.Of); LabelRef
   END;
-  v.kind := KPos; v.x := 0; v.y := 0; unknown := TRUE
+  v.kind := KPos;
+  IF k = PicLexer.Here THEN
+    v.x := PicObjects.here.x; v.y := PicObjects.here.y;
+    IF PicObjects.lost THEN unknown := TRUE END
+  ELSE v.x := 0; v.y := 0; unknown := TRUE
+  END
 END Place;
 
 (* Expressions *)
@@ -716,35 +725,96 @@ BEGIN
   END
 END With;
 
-PROCEDURE Attributes;
+(* The direction a token up, down, left or right names. *)
+PROCEDURE Direction(k: INTEGER): INTEGER;
+  VAR d: INTEGER;
+BEGIN
+  CASE k OF
+    PicLexer.Up: d := PicObjects.Up
+  | PicLexer.Down: d := PicObjects.Down
+  | PicLexer.Left: d := PicObjects.Left
+  | PicLexer.Right: d := PicObjects.Right
+  END;
+  RETURN d
+END Direction;
+
+(* An object's attributes, into s. Those that change where it goes and
+   are not followed yet (Phase 5.1) make s inexact, which loses Here;
+   those that change only how it is drawn are left to the output (Phase
+   5.4). *)
+PROCEDURE Attributes(VAR s: PicObjects.Spec);
   VAR k: INTEGER; v: Value; r: Ropes.Rope;
 BEGIN
   LOOP
     k := tok.kind;
-    IF IsSideOf() THEN Expr({}, v)  (* "left of A.x" *)
+    IF IsSideOf() THEN  (* "left of A.x" *)
+      Expr({}, v); PicObjects.AddLength(s, v.x)
     ELSIF (k = PicLexer.Height) OR (k = PicLexer.Width) OR (k = PicLexer.Radius)
-      OR (k = PicLexer.Diameter) OR (k = PicLexer.Thickness)
-      OR (k = PicLexer.XSlanted) OR (k = PicLexer.YSlanted) THEN
+      OR (k = PicLexer.Diameter) THEN
+      Advance; Expr({}, v);
+      IF k = PicLexer.Height THEN PicObjects.SetHeight(s, v.x)
+      ELSIF k = PicLexer.Width THEN PicObjects.SetWidth(s, v.x)
+      ELSIF k = PicLexer.Radius THEN PicObjects.SetRadius(s, v.x)
+      ELSE PicObjects.SetRadius(s, v.x / 2)
+      END
+    ELSIF (k = PicLexer.Thickness) OR (k = PicLexer.XSlanted) OR (k = PicLexer.YSlanted) THEN
       Advance; Expr({}, v)
-    ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) OR (k = PicLexer.Dotted)
-      OR (k = PicLexer.Dashed) OR (k = PicLexer.Chop) OR (k = PicLexer.Fill) THEN
+    ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN
+      Advance;
+      IF IsExprStart() THEN Expr({}, v); PicObjects.SetDirectionOf(s, Direction(k), TRUE, v.x)
+      ELSE PicObjects.SetDirectionOf(s, Direction(k), FALSE, 0)
+      END
+    ELSIF (k = PicLexer.Dotted) OR (k = PicLexer.Dashed) OR (k = PicLexer.Chop)
+      OR (k = PicLexer.Fill) THEN
+      IF k = PicLexer.Chop THEN s.inexact := TRUE END;
       Advance; IF IsExprStart() THEN Expr({}, v) END
     ELSIF (k = PicLexer.From) OR (k = PicLexer.To) OR (k = PicLexer.At) THEN
-      Advance; Position(v)
-    ELSIF k = PicLexer.With THEN With
-    ELSIF k = PicLexer.By THEN Advance; ExprPair(v)
-    ELSIF (k = PicLexer.Then) OR (k = PicLexer.Invis) OR (k = PicLexer.Solid)
+      Advance; Position(v); s.inexact := TRUE
+    ELSIF k = PicLexer.With THEN With; s.inexact := TRUE
+    ELSIF k = PicLexer.By THEN Advance; ExprPair(v); s.inexact := TRUE
+    ELSIF (k = PicLexer.Then) OR (k = PicLexer.Same) OR (k = PicLexer.Cw) THEN
+      Advance; s.inexact := TRUE
+    ELSIF (k = PicLexer.Invis) OR (k = PicLexer.Solid)
       OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned)
       OR (k >= PicLexer.RightArrow) & (k <= PicLexer.DoubleArrow) THEN
       Advance
     ELSIF (k = PicLexer.Color) OR (k = PicLexer.Outline) OR (k = PicLexer.Shaded) THEN
       Advance; Text(r)
-    ELSIF IsText() THEN Text(r)
-    ELSIF IsExprStart() THEN Expr({}, v)
+    ELSIF IsText() THEN Text(r); PicObjects.AddString(s, r)
+    ELSIF IsExprStart() THEN Expr({}, v); PicObjects.AddLength(s, v.x)
     ELSE EXIT
     END
   END
 END Attributes;
+
+(* An object of the kind given: its attributes, then the object placed,
+   if the picture is not given up. *)
+PROCEDURE Object(VAR s: PicObjects.Spec);
+  VAR o: PicObjects.Object;
+BEGIN
+  Attributes(s);
+  IF ~quit THEN PicObjects.Make(s, o) END
+END Object;
+
+(* The kind of object a token box ... move names; a polygon, which is
+   not followed yet, as an inexact line. *)
+PROCEDURE Primitive(k: INTEGER; VAR s: PicObjects.Spec);
+  VAR kind: INTEGER;
+BEGIN
+  CASE k OF
+    PicLexer.Box: kind := PicObjects.Box
+  | PicLexer.Circle: kind := PicObjects.Circle
+  | PicLexer.Ellipse: kind := PicObjects.Ellipse
+  | PicLexer.Polygon: kind := PicObjects.Line
+  | PicLexer.Arc: kind := PicObjects.Arc
+  | PicLexer.Line: kind := PicObjects.Line
+  | PicLexer.Arrow: kind := PicObjects.Arrow
+  | PicLexer.Spline: kind := PicObjects.Spline
+  | PicLexer.Move: kind := PicObjects.Move
+  END;
+  PicObjects.Begin(s, kind);
+  IF k = PicLexer.Polygon THEN s.inexact := TRUE END
+END Primitive;
 
 (* Commands *)
 
@@ -933,23 +1003,31 @@ END Labelled;
 (* One command; block is set when none of ";", a new line or a
    closing bracket need follow it ("{...}", define, undef). *)
 PROCEDURE Command(VAR block: BOOLEAN);
-  VAR k: INTEGER; v: Value; r: Ropes.Rope;
+  VAR k: INTEGER; v: Value; r: Ropes.Rope; s: PicObjects.Spec; state: PicObjects.State;
 BEGIN
   k := tok.kind;
-  IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Attributes
-  ELSIF k = PicLexer.Plot THEN Advance; Expr({}, v); Text(r); Attributes
-  ELSIF IsText() THEN Text(r); Attributes
-  ELSIF k = PicLexer.LBracket THEN
-    Advance; PicExpr.Open; Statements(PicLexer.RBracket); PicExpr.Close;
-    Expect(PicLexer.RBracket); Attributes
+  IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Primitive(k, s); Object(s)
+  ELSIF k = PicLexer.Plot THEN  (* not followed yet *)
+    Advance; Expr({}, v); Text(r);
+    PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r);
+    s.inexact := TRUE; Object(s)
+  ELSIF IsText() THEN
+    Text(r); PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r); Object(s)
+  ELSIF k = PicLexer.LBracket THEN  (* placed in Phase 5.3 *)
+    Advance; PicObjects.Save(state); PicExpr.Open;
+    Statements(PicLexer.RBracket); PicExpr.Close; PicObjects.Restore(state);
+    Expect(PicLexer.RBracket);
+    PicObjects.Begin(s, PicObjects.Box); Attributes(s); PicObjects.Lose
   ELSIF k = PicLexer.LBrace THEN
-    Advance; Statements(PicLexer.RBrace); Expect(PicLexer.RBrace); block := TRUE
+    Advance; PicObjects.Save(state); Statements(PicLexer.RBrace);
+    Expect(PicLexer.RBrace); PicObjects.Restore(state); block := TRUE
   ELSIF k = PicLexer.Variable THEN Assignment
   ELSIF k = PicLexer.Label THEN
     Advance; Expect(PicLexer.Colon);
     WHILE (tok.kind = PicLexer.Semicolon) OR (tok.kind = PicLexer.Newline) DO Advance END;
     Labelled(block)
-  ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN Advance
+  ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN
+    Advance; PicObjects.SetDirection(Direction(k))
   ELSIF k = PicLexer.Print THEN Advance; PrintArgs(r); IF ~quit THEN PicIO.Print(r) END
   ELSIF k = PicLexer.Command THEN Advance; PrintArgs(r)  (* written out: Phase 7.3 *)
   ELSIF k = PicLexer.Sh THEN AdvanceBody; ExpectBody
@@ -987,7 +1065,7 @@ END Statements;
 PROCEDURE Parse*;
 BEGIN
   quit := FALSE; haveAhead := FALSE; unknown := FALSE; PicExpr.CloseAll;
-  Advance; Statements(PicLexer.EOF)
+  PicObjects.Start; Advance; Statements(PicLexer.EOF)
 END Parse;
 
 BEGIN

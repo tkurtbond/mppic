@@ -168,6 +168,51 @@ settled by running groff, is `docs/grammar.md`. In short:
   default and `scale` to 1, leaving `linethick`, `arrowhead`,
   `maxpswid`, `maxpsht` and `fillval` as they are. (`expr-variables`)
 
+### Placement
+
+Found with `print Here` after objects (`Here`, the keyword, is
+capitalised; `here` is a variable). The cases are `place-*`.
+
+- **Each picture starts at (0, 0), going right**; neither carries over
+  from the picture before.
+- **A box, circle, ellipse or text** is placed with its entry side at
+  Here, and Here becomes its exit point: Here plus its size along the
+  direction (its width going left or right, its height going up or
+  down). The sizes are `wid` and `ht`, or `boxwid` and `boxht`,
+  `ellipsewid` and `ellipseht`; a circle's is `2 * rad`, from `rad`,
+  `diam / 2` (the last of the two given counts) or `circlerad`. A
+  negative size is used as it is: `box wid -1` leaves Here at
+  (-1, 0). (`place-closed`)
+- **Attributes an object does not take are ignored**: `rad` and `diam`
+  on a box, `ht` and `wid` on a circle, `rad` on an ellipse, `ht` and
+  `wid` on a line, move or arc, and on a box, circle, ellipse or text a
+  direction (`box up` goes right, if that is the direction) or a bare
+  expression (`box 3`). (`place-closed`, `place-lines`)
+- **Changing the direction does not move Here**: after `box ht 2; up`
+  the next box starts at (0.75, 0). (`place-closed`)
+- **A line, arrow, spline or move** goes from Here by the sum of its
+  vectors. A direction adds the expression after it, or the default
+  length (`linewid` or `lineht`; `movewid` or `moveht` for a move)
+  that way; a bare expression adds that much along the last direction
+  given, or the current one before any: `line up 2 3` ends at (0, 5),
+  `line 2 up` at (2, 0.5), `line right 1 left 1` at (0, 0). With no
+  vector it goes its default length in the current direction.
+  Afterwards the direction is the last one given in the line, even
+  with length 0 (`line up 0; box` ends at (0, 0.5)), or as it was if
+  none was given. (`place-lines`)
+- **An arc** turns a quarter counter-clockwise with radius `rad`,
+  `diam / 2` or `arcrad`, starting in the last direction given in it
+  or else the current one: from right it ends at (r, r), and the
+  direction becomes up; four arcs return to (0, 0) going right.
+  (`place-arcs`)
+- **Text** is `wid` wide, or `textwid` (0), and `ht` high, or `textht`
+  (0) times the number of strings. Strings in a box do not change its
+  size. (`place-text`)
+- **`{ }`** restores Here and the direction at its end; it opens no
+  scope. (`place-blocks`)
+- **Sizes are in pic's units**: after `scale = 2` a box moves Here by
+  1.5, since `boxwid` is 1.5. (`place-closed`)
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -219,11 +264,17 @@ message. The last is decision 24.
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):
 
-- **Places** (`A`, `last box`, `A.x`, `here`) have no values until
-  Phase 4.2: they are 0, and after one is used in a picture, mppic
-  reports no error that evaluation finds (division by zero, `:=` with
-  no variable and the like) for the rest of it, and `print` writes 0
-  where gpic writes the place's coordinate.
+- **Places other than `Here`** (`A`, `last box`, `A.x`, corners) have
+  no values until Phase 5.2: they are 0, and after one is used in a
+  picture, mppic reports no error that evaluation finds (division by
+  zero, `:=` with no variable and the like) for the rest of it, and
+  `print` writes 0 where gpic writes the place's coordinate.
+- **`at`, `from`, `to`, `with`, `by`, `then`, `chop`, `same`, `cw`**
+  and **`polygon`** (Phase 5.1), **`plot`**, and **`[ ]` blocks**
+  (Phase 5.3) are not followed: the object is placed as if they were
+  not there, and Here is lost until the picture ends, or a `{ }`
+  begun before restores it. Using Here while it is lost is as using
+  any other place. (`place-inexact`)
 - **`if` and `for` bodies, `copy` and macro uses** are passed by, not
   run, until Phase 7; after the first, mppic reports no error that
   evaluation finds for the rest of the run, since the variables may

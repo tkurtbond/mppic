@@ -285,9 +285,9 @@ mppic:file:line: error: giving up on this picture
   `there is no place 'A'`...) can give up on the picture before a
   syntax error mppic reports later in it. mppic evaluates expressions
   and variables as it parses, as groff does (Phase 4.1), so these come
-  in groff's order; places are not evaluated until Phase 4.2, and the
-  bodies of if and for, copy and macros until Phase 7 (see
-  dialect-notes.md, the end).
+  in groff's order; `Here` is (Phase 4.2), other places are not until
+  Phase 5.2, and the bodies of if and for, copy and macros until Phase
+  7 (see dialect-notes.md, the end).
 - **Error recovery across pictures** (decision 24, on purpose).
   After a then, else, do or sh body that has no delimiter or no
   closing one, groff seems to carry the body's state into the next

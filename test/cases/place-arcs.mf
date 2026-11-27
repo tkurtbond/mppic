@@ -1,0 +1,11 @@
+% mppic: picture 1 (place-arcs.pic:1): .PS
+% arc; print Here; arc; print Here; arc; print Here; arc; print Here; box; print Here
+% mppic: end of picture 1 (place-arcs.pic:3): .PE
+% mppic: picture 2 (place-arcs.pic:4): .PS
+% arc rad 1; arc; print Here
+% arc up; print Here; box; print Here
+% arc up left; print Here; arc up 3; print Here
+% arc diam 4 rad 1; print Here; arc rad 1 diam 4; print Here
+% arc ht 2 wid 2; print Here
+% arcrad = 1; arc; print Here
+% mppic: end of picture 2 (place-arcs.pic:11): .PE

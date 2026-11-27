@@ -22,11 +22,12 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-27: Phases 1 to 3 and 4.1 done (the build, a program
-that finds pictures, the groundwork, the lexer and a parser that
-reports syntax errors as gpic does, and the evaluation of expressions,
-variables and `print`: `PicMath`, `PicExpr`, `PicEnv`). Phase 4.2,
-the objects, is next. See PLAN.md's State.
+As of 2026-11-27: Phases 1 to 3, 4.1 and 4.2 done (the build, a
+program that finds pictures, the groundwork, the lexer and a parser
+that reports syntax errors as gpic does, the evaluation of
+expressions, variables and `print`: `PicMath`, `PicExpr`, `PicEnv`,
+and the primitive objects placed one after another: `PicObjects`).
+Phase 4.3, the output and the geometry dump, is next. See PLAN.md's State.
 
 ## Reference material
 

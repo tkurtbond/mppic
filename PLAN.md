@@ -132,6 +132,10 @@ Made by the user on 2026-11-26, on the questions of §7.
     refuses `pow` of a negative base, and has no `log10` (its
     `ln(x)/ln(10)` differs from `log10` in the last bit for most
     numbers). There is still no C source.
+26. **`polygon` in Phase 5.1** (2026-11-27). groff 1.25's `polygon`
+    (used by its test `polygon-command-works.sh`) is scheduled with
+    the lines of several segments, in Phase 5.1. Until then it is
+    parsed and placed as a line that loses Here.
 
 ## Design
 
@@ -325,7 +329,7 @@ assigned.
 - Positions: `(x,y)`, vector arithmetic, `.x` and `.y`.
 - `print`, as the first visible output of an expression.
 
-### Phase 4.2: `PicObjects`, `PicEnv` and the primitive objects
+### Phase 4.2: `PicObjects`, `PicEnv` and the primitive objects [done]
 
 - `box`, `circle`, `ellipse`, `arc`, `line`, `arrow`, `spline`, `move`
   and text, with their sizes (`ht wid rad diam`) and the built-in
@@ -358,6 +362,7 @@ assigned.
 
 - `from`, `to`, `at`, `with`, `by`, `then`, `chop`, `same`, `cw`,
   `ccw`; lines and splines with several segments.
+- `polygon`, as groff 1.25 draws it (decision 26).
 - Arrowheads on arcs and splines in the dump: their direction measured
   from groff and recorded (decision 21).
 
@@ -575,3 +580,22 @@ assigned.
   conversions), the earlier unit tests, and 32 of 32 case tests (9
   new, `expr-*`, whose expected messages and statuses are groff's).
   `make corpus-syntax`: 3 of 3.
+- 2026-11-27: Phase 4.2 done. `src/PicObjects.Mod`: the objects of a
+  picture, in order (closed objects, arcs and lines as extensions of
+  one record), the current position and direction, and a `Spec` that
+  the parser fills from an object's attributes before `Make` places
+  it. `PicParser` places each box, circle, ellipse, arc, line, arrow,
+  spline, move and text as it parses it, follows `up`/`down`/`left`/
+  `right` as commands and attributes, saves and restores Here and the
+  direction around `{ }`, and gives `Here` its value. What is not
+  followed yet (`at from to with by then chop same cw`, `polygon`,
+  `plot`, `[ ]`) loses Here; a use of a lost Here, or of any other
+  place, makes the picture inexact, as before. Halt code 108; the
+  "Placement" section of `docs/dialect-notes.md`. The rules were found
+  with over 100 `print Here` probes against groff 1.25.0's `pic -t`
+  and compared message for message with mppic's: all agree except
+  where Phase 5 is needed (`box at (1,1)`, a label's value).
+  Verified: `make clean; make test` passes under `-O2` and `-OC`: the
+  unit tests and 38 of 38 case tests (6 new, `place-*`, whose expected
+  messages are groff's, except in `place-inexact` at the two places
+  marked for Phase 5). `make corpus-syntax`: 3 of 3.

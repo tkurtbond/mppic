@@ -1,0 +1,13 @@
+% mppic: picture 1 (place-blocks.pic:1): .PS
+% { up; box; print Here }; box; print Here
+% box; { box; { left; box; print Here }; print Here }; print Here
+% up; box; down; box; print Here
+% box wid Here.x + 1; print Here; line right Here.x + 1 up; print Here
+% box; print 1/(Here.x - 0.75)
+% mppic: end of picture 1 (place-blocks.pic:7): .PE
+% mppic: picture 2 (place-blocks.pic:8): .PS
+% up; box; print Here
+% mppic: end of picture 2 (place-blocks.pic:10): .PE
+% mppic: picture 3 (place-blocks.pic:11): .PS
+% box; print 1/(Here.x - 0.75)
+% mppic: end of picture 3 (place-blocks.pic:13): .PE

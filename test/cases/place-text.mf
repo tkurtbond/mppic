@@ -1,0 +1,6 @@
+% mppic: picture 1 (place-text.pic:1): .PS
+% "x"; print Here; "x" "y" wid 2; print Here; "x" 3; print Here
+% up; "x" wid 3; print Here; textht = 1; "a" "b"; print Here; "x" ht 3; print Here
+% right; textwid = 1; "x"; print Here; "x" up; print Here
+% box "a" "b"; print Here
+% mppic: end of picture 1 (place-text.pic:6): .PE

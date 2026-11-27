@@ -1,0 +1,18 @@
+% mppic: picture 1 (place-closed.pic:1): .PS
+% print Here; box; print Here; box; print Here
+% up; box; print Here; box ht 1 wid 2; print Here
+% left; circle; print Here; circle diam 3; print Here; circle rad 1 diam 2 rad 0.5; print Here
+% down; ellipse; print Here; right; ellipse; print Here
+% mppic: end of picture 1 (place-closed.pic:6): .PE
+% mppic: picture 2 (place-closed.pic:7): .PS
+% print Here
+% box wid -1; print Here; circle rad -1; print Here
+% box ht 2; up; box; print Here
+% box up 2 left; print Here; box 3; print Here
+% box rad 2 diam 3; print Here; circle ht 5 wid 5; print Here; ellipse rad 4; print Here
+% mppic: end of picture 2 (place-closed.pic:13): .PE
+% mppic: picture 3 (place-closed.pic:14): .PS
+% boxwid = 2; boxht = 3; circlerad = 1; ellipsewid = 4; ellipseht = 5
+% box; circle; ellipse; print Here; up; box; circle; ellipse; print Here
+% scale = 2; box; print Here
+% mppic: end of picture 3 (place-closed.pic:18): .PE

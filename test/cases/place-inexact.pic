@@ -1,0 +1,42 @@
+.PS
+box; print 1/0
+.PE
+.PS
+box at (1,1); print 1/0
+.PE
+.PS
+line then up; print 1/0
+.PE
+.PS
+line chop; print 1/0
+.PE
+.PS
+arc cw; print 1/0
+.PE
+.PS
+box same; print 1/0
+.PE
+.PS
+polygon; print 1/0
+.PE
+.PS
+[box]; print 1/0
+.PE
+.PS
+A: box; print A.x/0
+.PE
+.PS
+box; move to Here; print 1/0
+.PE
+.PS
+box "a" ljust; arrow <-; box dashed 0.1 fill invis; print 1/0
+.PE
+.PS
+box at (1,1); print Here.x/0
+.PE
+.PS
+{ box at (1,1) }; print Here.x/0
+.PE
+.PS
+[ z = 2 ]; print z; print Here.x/0
+.PE

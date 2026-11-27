@@ -1,0 +1,19 @@
+.PS
+line; print Here; arrow; print Here; spline; print Here; move; print Here
+line up 2 3; print Here; line 2 up; print Here
+line up 1 2 right; box; print Here
+line right 1 left 1; print Here; line -1; print Here; line 2 3; print Here
+.PE
+.PS
+line up; box; print Here
+line 2 down; box; print Here
+line up 0; box; print Here
+line left 1 right 0; box; print Here
+.PE
+.PS
+linewid = 3; lineht = 2; movewid = 4; moveht = 5
+line; arrow; spline; print Here; up; line; print Here; line right; print Here
+move; print Here; move up; print Here; move left 1 down; print Here
+line ht 3 wid 4 rad 5; print Here; move up 1 ht 3; print Here
+spline up 1 right 1; print Here; arrow 2 left; print Here
+.PE

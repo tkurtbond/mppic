@@ -54,6 +54,7 @@ List each code here when it is assigned: the code, `HALT` or
 | 105 | `ASSERT` | `PicEnv` | `Get` was given a name that is not a variable |
 | 106 | `ASSERT` | `PicEnv` | `Init` was called with a scope open |
 | 107 | `ASSERT` | `PicEnv` | the table of built-in variables does not have `Count` entries |
+| 108 | `HALT` | `PicObjects` | `Make` was given a kind of object it does not have |
 
 ## Checking again
 
