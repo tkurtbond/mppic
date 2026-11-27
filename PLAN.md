@@ -99,6 +99,16 @@ Made by the user on 2026-11-26, on the questions of §7.
     and `-mpost` choose the output form; `-dump` writes the geometry
     dump; `-troff-text` (decision 6); `-o file` writes to a file
     instead of standard output.
+21. **Arrowheads are in the geometry dump as groff draws them**
+    (2026-11-26). groff draws a solid head as a filled triangle and
+    its outline and shortens the line under it by `arrowht`; with
+    `arrowhead=0` it draws two open strokes and shortens the line a
+    little. mppic's dump driver, and only it, writes the same: the
+    head's triangle or strokes from `arrowwid` and `arrowht`, and the
+    shortened line. The MetaPost drivers still draw heads with
+    `drawarrow`, sized from the same variables (decision 8). The
+    shortening, and a head's direction on arcs and splines, are
+    measured from groff and recorded in `docs/dialect-notes.md`.
 
 ## Design
 
@@ -176,8 +186,8 @@ assigned.
   `make test` needs neither groff nor ConTeXt.
 - **The geometry dump** (`docs/developer/geometry-dump.md`) is one
   line per drawn primitive: its kind, its points in inches, and the
-  attributes that change where it lies (not dashes or arrowheads,
-  decision 8). `tools/groffdump` makes the same dump from groff 1.25's
+  attributes that change where it lies; arrowheads as groff draws
+  them (decision 21), but not dashes or dots (decision 8). `tools/groffdump` makes the same dump from groff 1.25's
   `groff -Z` output (its `D` drawing commands and `t`/`H`/`V` text
   positions).
 - **`make oracle`**, where groff 1.25.0 is installed, runs groff and
@@ -294,6 +304,11 @@ assigned.
 
 - The driver interface (Design) and `PicDump`;
   `docs/developer/geometry-dump.md`.
+- Arrowheads in the dump as groff draws them (decision 21): solid
+  heads (`arrowhead` non-zero) as a filled triangle and its outline,
+  open heads as two strokes, from `arrowwid` and `arrowht`, with the
+  line shortened under the head; for `<-`, `->` and `<->` on lines.
+  The amounts measured from groff go in `docs/dialect-notes.md`.
 - The picture's bounding box at `.PE`.
 
 ### Phase 4.4: The oracle
@@ -301,6 +316,8 @@ assigned.
 - `tools/groffdump`: groff 1.25's `groff -Z` output to a geometry
   dump. `tools/dumpcmp`: two dumps compared within a tolerance.
 - `make oracle`; the first cases' `.dump` files made with it.
+- Cases that pin arrowheads: each direction, both head styles, and
+  changed `arrowwid` and `arrowht`.
 
 ## Phase 5: Placement
 
@@ -308,6 +325,8 @@ assigned.
 
 - `from`, `to`, `at`, `with`, `by`, `then`, `chop`, `same`, `cw`,
   `ccw`; lines and splines with several segments.
+- Arrowheads on arcs and splines in the dump: their direction measured
+  from groff and recorded (decision 21).
 
 ### Phase 5.2: Positions and labels
 
@@ -425,3 +444,10 @@ assigned.
   ran under `-O2` and `-OC` with poc 0.15.0; `groff -Z` (1.25.0) gives
   the drawing commands the oracle needs. No `mpost` installed yet
   (decision 18).
+- 2026-11-26: Decision 21 (arrowheads in the dump). Measured with
+  groff 1.25.0: a 0.5i `arrow` is drawn as a 0.4i line plus a filled
+  triangle 0.1i long and 0.05i wide, and its outline; with
+  `arrowhead=0`, as two strokes and a line of 0.497i.
+- 2026-11-26: `texlive-metapost` installed (decision 18): `/usr/bin/mpost`,
+  MetaPost 3.00 (TeX Live 2026), ran a figure with `drawarrow` and a
+  `btex…etex` label, status 0.

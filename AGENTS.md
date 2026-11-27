@@ -128,8 +128,9 @@ there.
 
 - **Claim only what has been verified.** Say in PLAN.md's State what
   was run and what passed, with the date.
-- **Commit only when asked.** Each phase ends with a commit, made when
-  the user asks.
+- **Commit only when asked.** When a phase is done and its tests
+  pass, stop and ask the user whether to commit (the user's rule,
+  2026-11-26).
 - **Commit on `devel`**, not `main`. Before committing, check the
   branch and bring `devel` up to date with `main`.
 - **Temporary files** go under `/usr/local/sw/tmp`, in a directory per
