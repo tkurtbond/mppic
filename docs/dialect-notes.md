@@ -213,6 +213,78 @@ capitalised; `here` is a variable). The cases are `place-*`.
 - **Sizes are in pic's units**: after `scale = 2` a box moves Here by
   1.5, since `boxwid` is 1.5. (`place-closed`)
 
+### Drawing and the bounding box
+
+Found from `pic`'s troff output (its `\D` commands, and the comment
+`.\" x0 y0 x1 y1` it writes with the bounding box in pic's units). The
+cases are `dump-*`.
+
+- **The bounding box** holds each object's extent: invisible objects
+  and moves count; an arc counts by the extent of the curve drawn, not
+  of its ends (`arc from (1,0) to (-1,0) rad 1` spans (-1, 0) to
+  (1, 1); `arc` is 0.25 by 0.25, `arc; arc` 0.25 wide and 0.5 high);
+  text counts by its `wid` and `ht`
+  (0 by default, so `"t"` alone gives a box of no size); arrowheads and
+  the thickness of lines do not. Negative sizes give the box they
+  reach: `box wid -1 ht -2` spans (-1, -1) to (0, 1). A picture with no
+  objects, and one given up, draws nothing. (`dump-closed`,
+  `dump-lines`, `dump-empty`)
+- **Scaling** is done at the end of the picture, with the values of
+  `scale`, `maxpswid` and `maxpsht` there: every size is divided by
+  `scale`, and then, if the picture is wider than `maxpswid` or higher
+  than `maxpsht`, it is shrunk, arrowheads and all, to fit both. So
+  `arrow 10` is drawn 8.5 inches long, and `box wid 10 ht 20` 5.5 by 11;
+  `scale = 2; box; scale = 1; box` draws a box 1.5 by 1, the size made
+  with `boxwid` 1.5, and then one 0.75 by 0.5. (`dump-scale`)
+- **What is drawn**: a box as a polygon from its lower right corner,
+  counter-clockwise; a circle, an ellipse; an arc counter-clockwise from
+  its start; a line or spline; a move and an invisible object not at
+  all, nor an invisible object's arrowheads. (`dump-closed`,
+  `dump-lines`)
+- **Strings** are centred at the centre of a box, circle, ellipse, text
+  or arc, at the middle of a line or spline, and at the end of a move
+  (`move "m"` puts it 0.5 to the right). Several are stacked a line
+  apart about that point, the first highest: troff's line spacing,
+  which pic does not know. Invisible objects' strings are drawn.
+  (`dump-lines`)
+
+### Arrowheads
+
+Measured from `pic`'s troff output, which gives three decimals (so
+groff's `-Z` output, in 1/72000 inch, is no more precise). The case is
+`dump-heads`. With u the direction of the line at the tip (from the
+point before it), n u turned a quarter counter-clockwise, and `wid`
+and `ht` the values of `arrowwid` and `arrowht` when the object was
+made (as are `arrowhead` and `linethick`; setting them later changes
+nothing):
+
+- **`arrow` is `line ->`** unless it is given heads of its own:
+  `arrow <-` has only the head at its start. `<-`, `->` and `<->`
+  add up: `line -> <-` is `line <->`. A move's heads are not drawn.
+- **A solid head** (`arrowhead` not 0; any value, 0.5 or 7, is solid)
+  is a filled triangle, tip, tip - ht·u - (wid/2)·n,
+  tip - ht·u + (wid/2)·n, and then the same triangle as an outline. A
+  line under it is shortened by `ht`, and may pass its start
+  (`arrow 0.05` is drawn from 0 to -0.05); a spline is shortened by
+  only `ht`/10 (`spline 2 ->` ends at 1.99). Thickness changes
+  neither.
+- **An open head** (`arrowhead = 0`) is two strokes, from
+  tip' - ht·u + (wid/2)·n and then from tip' - ht·u - (wid/2)·n, to
+  tip', where tip' = tip - s·u, and the line or spline ends at tip'.
+  s is a quarter of the line's thickness in points (`thick`, or
+  `linethick`), taken as inches in the picture's own units:
+  |thickness| / 288, then scaled as the rest of the picture. So s is
+  1/288 at the default thickness (`linethick` -1), 10/288 for
+  `thick 10`, the same for `thick -10`, 0 for `thick 0`, and, after
+  `scale = 10`, 1/2880 inch. It does not depend on `arrowwid` or
+  `arrowht`.
+- **The start's head is drawn first**, then the end's, then the line.
+- **A line or spline of no length with a head** is not drawn, heads or
+  line: groff reports `cannot draw arrow on object with zero length`,
+  once for each, at the line of the end of the picture, and does not
+  count it: the exit status stays 0. Its strings are drawn. An
+  invisible one, or a move, is not reported. (`dump-zero`)
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -279,5 +351,11 @@ in `docs/grammar.md`, "Where mppic differs from groff"):
   run, until Phase 7; after the first, mppic reports no error that
   evaluation finds for the rest of the run, since the variables may
   not have the values gpic would give them.
+- **Arrowheads on arcs** are not drawn in the dump until Phase 5.1,
+  which measures their direction. Until then an arc's part of the
+  bounding box is the box of its ends, which is the curve's extent for
+  every arc mppic places now (a quarter turn from a horizontal or
+  vertical direction), but not for one with `from`, `to` or `cw`; `.PS wid ht` does not scale the
+  picture until Phase 5.4.
 - **Macro uses and `for` bodies** are not checked until Phase 7
   expands and runs them.

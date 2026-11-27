@@ -4,7 +4,7 @@ MODULE PicFile;
    A picture starts with a line ".PS", followed by a space or the end of
    the line, and ends with ".PE", ".PF" or ".PY" so followed; under -C
    (compat) any character may follow. Lines outside pictures are copied
-   to the output unchanged. A file with no ".PS" line, and something
+   to the output unchanged, unless copy is FALSE (the geometry dump). A file with no ".PS" line, and something
    other than blanks in it, is one picture (mppic's choice: dialect
    notes). In a picture a line that starts with "\" is TeX, passed on
    as it is; one that starts with "." is dropped with a warning (gpic
@@ -21,6 +21,7 @@ TYPE
 
 VAR
   compat*: BOOLEAN;  (* -C: .PS and .PE may be followed by any character *)
+  copy*: BOOLEAN;    (* whether lines outside pictures are copied; TRUE *)
 
 (* Reports the end of file in a picture, as Handler.Abandon says. *)
 PROCEDURE ReportEnd*(file: ARRAY OF CHAR; line, start: LONGINT);
@@ -123,7 +124,7 @@ BEGIN
       IF IsMarker(t, s, e, "S") THEN
         inPicture := TRUE; startLine := line;
         h.Begin(file, line, t, s, e - s)
-      ELSE
+      ELSIF copy THEN
         PicIO.WriteChars(t, s, e - s); PicIO.WriteLn
       END
     ELSIF IsMarker(t, s, e, "S") THEN
@@ -151,5 +152,5 @@ BEGIN
 END Process;
 
 BEGIN
-  compat := FALSE
+  compat := FALSE; copy := TRUE
 END PicFile.

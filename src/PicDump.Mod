@@ -1,0 +1,173 @@
+MODULE PicDump;
+(* PicDump: the geometry dump, a PicOutput driver, for the tests
+   (docs/developer/geometry-dump.md). Each picture is written as
+
+     picture N
+     bbox X0 Y0 X1 Y1
+     ... one line for each primitive drawn ...
+     end
+
+   in inches, as groff 1.25's pic draws it (scaled, with y up), with four
+   decimals. Arrowheads are drawn as groff draws them (decision 21): a
+   solid head as a filled triangle and its outline, an open head
+   (arrowhead = 0) as two strokes, with the line under the head
+   shortened (docs/dialect-notes.md, "Arrowheads"). *)
+
+IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput;
+
+TYPE
+  Point = PicOutput.Point;
+
+  Driver* = POINTER TO DriverDesc;
+  DriverDesc* = RECORD (PicOutput.DriverDesc)
+    count: LONGINT  (* the pictures dumped so far *)
+  END;
+
+(* A new dump driver. *)
+PROCEDURE New*(): Driver;
+  VAR d: Driver;
+BEGIN
+  NEW(d); d.count := 0;
+  RETURN d
+END New;
+
+(* Writing *)
+
+PROCEDURE Number(x: LONGREAL);
+  VAR r: Ropes.Rope;
+BEGIN
+  IF ABS(x) < 0.00005D0 THEN x := 0 END;  (* no "-0.0000" *)
+  PicFormat.Fixed(r, x, 4);
+  PicIO.WriteChar(" "); PicIO.WriteRope(r)
+END Number;
+
+PROCEDURE WritePoint(p: Point);
+BEGIN
+  Number(p.x); Number(p.y)
+END WritePoint;
+
+(* "kind n p0 ... pn-1" *)
+PROCEDURE Points(kind: ARRAY OF CHAR; VAR p: ARRAY OF Point; n: INTEGER);
+  VAR i: INTEGER;
+BEGIN
+  PicIO.WriteString(kind); PicIO.WriteChar(" "); PicIO.WriteInt(n);
+  FOR i := 0 TO n - 1 DO WritePoint(p[i]) END;
+  PicIO.WriteLn
+END Points;
+
+(* Arrowheads *)
+
+(* u := the unit vector from b to a; FALSE if they are the same point. *)
+PROCEDURE Unit(a, b: Point; VAR u: Point): BOOLEAN;
+  VAR len: LONGREAL;
+BEGIN
+  u.x := a.x - b.x; u.y := a.y - b.y;
+  len := PicMath.Sqrt(u.x * u.x + u.y * u.y);
+  IF len = 0 THEN RETURN FALSE END;
+  u.x := u.x / len; u.y := u.y / len;
+  RETURN TRUE
+END Unit;
+
+(* Draws the head whose tip is tip, pointing along u, and moves tip to
+   where the line under it ends. spline: the line is a spline. *)
+PROCEDURE Head(VAR tip: Point; u: Point; VAR st: PicOutput.Style; spline: BOOLEAN);
+  VAR n, base: Point; t: ARRAY 3 OF Point; s: LONGREAL;
+BEGIN
+  n.x := -u.y; n.y := u.x;  (* u turned a quarter counter-clockwise *)
+  IF st.solid THEN
+    base.x := tip.x - st.headHt * u.x; base.y := tip.y - st.headHt * u.y;
+    t[0] := tip;
+    t[1].x := base.x - st.headWid / 2 * n.x; t[1].y := base.y - st.headWid / 2 * n.y;
+    t[2].x := base.x + st.headWid / 2 * n.x; t[2].y := base.y + st.headWid / 2 * n.y;
+    Points("filled", t, 3); Points("polygon", t, 3);
+    IF spline THEN s := st.headHt / 10 ELSE s := st.headHt END
+  ELSE
+    (* as groff: by a quarter of the thickness, taken as inches in the
+       picture's units *)
+    s := ABS(st.thick) / 72 / 4 * st.factor;
+    tip.x := tip.x - s * u.x; tip.y := tip.y - s * u.y;
+    base.x := tip.x - st.headHt * u.x; base.y := tip.y - st.headHt * u.y;
+    t[1] := tip;
+    t[0].x := base.x + st.headWid / 2 * n.x; t[0].y := base.y + st.headWid / 2 * n.y;
+    Points("line", t, 2);
+    t[0].x := base.x - st.headWid / 2 * n.x; t[0].y := base.y - st.headWid / 2 * n.y;
+    Points("line", t, 2);
+    s := 0
+  END;
+  tip.x := tip.x - s * u.x; tip.y := tip.y - s * u.y
+END Head;
+
+(* Draws the heads of the line or spline p[0 .. n-1], shortening it. *)
+PROCEDURE Heads(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style; spline: BOOLEAN);
+  VAR u: Point;
+BEGIN
+  IF (PicObjects.StartHead IN st.heads) & Unit(p[0], p[1], u) THEN
+    Head(p[0], u, st, spline)
+  END;
+  IF (PicObjects.EndHead IN st.heads) & Unit(p[n - 1], p[n - 2], u) THEN
+    Head(p[n - 1], u, st, spline)
+  END
+END Heads;
+
+(* The driver *)
+
+PROCEDURE (d: Driver) Begin*(VAR lo, hi: Point);
+BEGIN
+  INC(d.count);
+  PicIO.WriteString("picture "); PicIO.WriteInt(d.count); PicIO.WriteLn;
+  PicIO.WriteString("bbox"); WritePoint(lo); WritePoint(hi); PicIO.WriteLn
+END Begin;
+
+PROCEDURE (d: Driver) Polygon*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
+BEGIN
+  Points("polygon", p, n)
+END Polygon;
+
+PROCEDURE (d: Driver) Circle*(c: Point; r: LONGREAL; VAR st: PicOutput.Style);
+BEGIN
+  PicIO.WriteString("circle"); WritePoint(c); Number(r); PicIO.WriteLn
+END Circle;
+
+PROCEDURE (d: Driver) Ellipse*(c: Point; wid, ht: LONGREAL; VAR st: PicOutput.Style);
+BEGIN
+  PicIO.WriteString("ellipse"); WritePoint(c); Number(wid); Number(ht); PicIO.WriteLn
+END Ellipse;
+
+(* Arrowheads on arcs are not drawn yet (Phase 5.1). *)
+PROCEDURE (d: Driver) Arc*(s, c, e: Point; VAR st: PicOutput.Style);
+BEGIN
+  PicIO.WriteString("arc"); WritePoint(s); WritePoint(c); WritePoint(e); PicIO.WriteLn
+END Arc;
+
+PROCEDURE (d: Driver) Line*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
+BEGIN
+  Heads(p, n, st, FALSE); Points("line", p, n)
+END Line;
+
+PROCEDURE (d: Driver) Spline*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
+BEGIN
+  Heads(p, n, st, TRUE); Points("spline", p, n)
+END Spline;
+
+(* "text x y k n "s"", with each " and \ in s after a \. *)
+PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; k, n: INTEGER);
+  VAR i, len: LONGINT; ch: CHAR;
+BEGIN
+  PicIO.WriteString("text"); WritePoint(c);
+  PicIO.WriteChar(" "); PicIO.WriteInt(k); PicIO.WriteChar(" "); PicIO.WriteInt(n);
+  PicIO.WriteString(' "');
+  len := Ropes.Length(s);
+  FOR i := 0 TO len - 1 DO
+    ch := Ropes.Fetch(s, i);
+    IF (ch = '"') OR (ch = "\") THEN PicIO.WriteChar("\") END;
+    PicIO.WriteChar(ch)
+  END;
+  PicIO.WriteChar('"'); PicIO.WriteLn
+END Text;
+
+PROCEDURE (d: Driver) End*;
+BEGIN
+  PicIO.WriteString("end"); PicIO.WriteLn
+END End;
+
+END PicDump.

@@ -65,7 +65,7 @@ TYPE
 VAR
   tok, ahead: PicLexer.Token;  (* the next token, and the one after *)
   haveAhead: BOOLEAN;          (* whether ahead has been read *)
-  quit: BOOLEAN;               (* whether the picture is given up *)
+  quit-: BOOLEAN;              (* whether the picture is given up *)
   macros: PicTables.Table;     (* the macros defined, by name *)
   unknown: BOOLEAN;            (* whether a value in this picture is not known *)
   passed: BOOLEAN;             (* whether a body gpic would run was passed by *)
@@ -757,7 +757,9 @@ BEGIN
       ELSIF k = PicLexer.Radius THEN PicObjects.SetRadius(s, v.x)
       ELSE PicObjects.SetRadius(s, v.x / 2)
       END
-    ELSIF (k = PicLexer.Thickness) OR (k = PicLexer.XSlanted) OR (k = PicLexer.YSlanted) THEN
+    ELSIF k = PicLexer.Thickness THEN
+      Advance; Expr({}, v); PicObjects.SetThickness(s, v.x)
+    ELSIF (k = PicLexer.XSlanted) OR (k = PicLexer.YSlanted) THEN
       Advance; Expr({}, v)
     ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN
       Advance;
@@ -774,9 +776,12 @@ BEGIN
     ELSIF k = PicLexer.By THEN Advance; ExprPair(v); s.inexact := TRUE
     ELSIF (k = PicLexer.Then) OR (k = PicLexer.Same) OR (k = PicLexer.Cw) THEN
       Advance; s.inexact := TRUE
-    ELSIF (k = PicLexer.Invis) OR (k = PicLexer.Solid)
-      OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned)
-      OR (k >= PicLexer.RightArrow) & (k <= PicLexer.DoubleArrow) THEN
+    ELSIF k = PicLexer.Invis THEN Advance; s.invis := TRUE
+    ELSIF k = PicLexer.RightArrow THEN Advance; PicObjects.AddHeads(s, {PicObjects.EndHead})
+    ELSIF k = PicLexer.LeftArrow THEN Advance; PicObjects.AddHeads(s, {PicObjects.StartHead})
+    ELSIF k = PicLexer.DoubleArrow THEN
+      Advance; PicObjects.AddHeads(s, {PicObjects.StartHead, PicObjects.EndHead})
+    ELSIF (k = PicLexer.Solid) OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned) THEN
       Advance
     ELSIF (k = PicLexer.Color) OR (k = PicLexer.Outline) OR (k = PicLexer.Shaded) THEN
       Advance; Text(r)

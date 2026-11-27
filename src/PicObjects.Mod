@@ -11,6 +11,11 @@ MODULE PicObjects;
    and after a line or an arc the direction may change. The objects of
    the picture are kept in order, first to last, for the output.
 
+   An object keeps what its drawing needs, as it was when the object
+   was made: invis, its thickness, its arrowheads, and arrowwid,
+   arrowht and arrowhead. An arrow is a line with "->" unless it is
+   given heads of its own.
+
    What the parser does not follow yet (at, from, to, with, by, then,
    chop, same, cw, polygons: Phase 5) it records in the Spec as
    "inexact": the object is placed as if it were not there, and Here is
@@ -27,6 +32,10 @@ CONST
   (* the directions, counter-clockwise from right *)
   Right* = 0; Up* = 1; Left* = 2; Down* = 3;
   None* = -1;  (* no direction given *)
+
+  (* the ends an arrowhead may be on, a SET of: *)
+  StartHead* = 0;  (* "<-" *)
+  EndHead* = 1;    (* "->" *)
 
   badKind = 108;  (* HALT: Make was given a kind it does not have *)
 
@@ -45,6 +54,12 @@ TYPE
     kind*: INTEGER;
     start*, end*: Point;   (* where it was entered and left *)
     strings*: String;      (* first to last *)
+    count*: INTEGER;       (* how many strings *)
+    invis*: BOOLEAN;       (* "invis": only its strings are drawn *)
+    thick*: LONGREAL;      (* its thickness in points, or linethick's *)
+    heads*: SET;           (* its arrowheads: StartHead, EndHead *)
+    headWid*, headHt*: LONGREAL;  (* arrowwid and arrowht when made *)
+    solid*: BOOLEAN;       (* arrowhead # 0 when made: solid heads *)
     next*: Object          (* the next in the picture *)
   END;
 
@@ -78,6 +93,10 @@ TYPE
     haveMove*: BOOLEAN;     (* whether a vector was given *)
     strings*, lastString: String;
     count*: INTEGER;        (* how many strings *)
+    invis*: BOOLEAN;        (* "invis" *)
+    thick*: LONGREAL;       (* "thick e" *)
+    haveThick*: BOOLEAN;
+    heads*: SET;            (* "<-", "->", "<->" *)
     inexact*: BOOLEAN       (* whether an attribute is not followed yet *)
   END;
 
@@ -151,8 +170,23 @@ BEGIN
   s.kind := kind; s.wid := 0; s.ht := 0; s.rad := 0;
   s.haveWid := FALSE; s.haveHt := FALSE; s.haveRad := FALSE;
   s.dir := None; s.move.x := 0; s.move.y := 0; s.haveMove := FALSE;
-  s.strings := NIL; s.lastString := NIL; s.count := 0; s.inexact := FALSE
+  s.strings := NIL; s.lastString := NIL; s.count := 0;
+  s.invis := FALSE; s.thick := 0; s.haveThick := FALSE; s.heads := {};
+  s.inexact := FALSE
 END Begin;
+
+(* "thick e", "thickness e": the line's thickness in points. *)
+PROCEDURE SetThickness*(VAR s: Spec; e: LONGREAL);
+BEGIN
+  s.thick := e; s.haveThick := TRUE
+END SetThickness;
+
+(* "<-", "->" or "<->": adds the heads given (a SET of StartHead and
+   EndHead). *)
+PROCEDURE AddHeads*(VAR s: Spec; heads: SET);
+BEGIN
+  s.heads := s.heads + heads
+END AddHeads;
 
 (* "ht e", "wid e": as given, even below 0. *)
 PROCEDURE SetHeight*(VAR s: Spec; e: LONGREAL);
@@ -287,10 +321,49 @@ BEGIN
   | Line, Arrow, Spline, Move: PlaceLinear(s, o)
   ELSE HALT(badKind)
   END;
-  o.kind := s.kind; o.strings := s.strings;
+  o.kind := s.kind; o.strings := s.strings; o.count := s.count;
+  o.invis := s.invis;
+  IF s.haveThick THEN o.thick := s.thick ELSE o.thick := PicEnv.Get("linethick") END;
+  o.heads := s.heads;
+  IF (s.kind = Arrow) & (o.heads = {}) THEN o.heads := {EndHead} END;
+  o.headWid := PicEnv.Get("arrowwid"); o.headHt := PicEnv.Get("arrowht");
+  o.solid := PicEnv.Get("arrowhead") # 0;
   IF s.inexact THEN lost := TRUE END;
   Append(o)
 END Make;
+
+(* The picture's extent *)
+
+PROCEDURE Include(VAR lo, hi: Point; x, y: LONGREAL);
+BEGIN
+  IF x < lo.x THEN lo.x := x END; IF x > hi.x THEN hi.x := x END;
+  IF y < lo.y THEN lo.y := y END; IF y > hi.y THEN hi.y := y END
+END Include;
+
+(* lo and hi := the corners of the box that holds the picture's objects,
+   as groff 1.25 finds it: each object's extent, moves and invisible
+   objects too, an arc's as drawn, text by its wid and ht; not its
+   arrowheads or the thickness of its lines. Returns FALSE, and lo and
+   hi are (0, 0), if there are no objects. *)
+PROCEDURE Bounds*(VAR lo, hi: Point): BOOLEAN;
+  VAR o: Object;
+BEGIN
+  lo.x := 0; lo.y := 0; hi := lo;
+  IF first = NIL THEN RETURN FALSE END;
+  lo := first.start; hi := lo;
+  o := first;
+  WHILE o # NIL DO
+    WITH o: Closed DO
+      Include(lo, hi, o.center.x - o.wid / 2, o.center.y - o.ht / 2);
+      Include(lo, hi, o.center.x + o.wid / 2, o.center.y + o.ht / 2)
+    ELSE
+      (* a line, or a quarter arc between axes: its ends *)
+      Include(lo, hi, o.start.x, o.start.y); Include(lo, hi, o.end.x, o.end.y)
+    END;
+    o := o.next
+  END;
+  RETURN TRUE
+END Bounds;
 
 BEGIN
   Start

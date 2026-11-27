@@ -1,0 +1,17 @@
+A picture is scaled by 1/scale at its end, and shrunk to fit maxpswid
+and maxpsht, as they are there too.
+.PS
+scale = 2; box; scale = 1; box
+.PE
+.PS
+arrow 10
+.PE
+.PS
+box wid 10 ht 20; maxpsht = 30
+.PE
+.PS
+maxpswid = 0.5; box; maxpswid = 8.5
+.PE
+.PS
+scale = 2; box wid 30
+.PE

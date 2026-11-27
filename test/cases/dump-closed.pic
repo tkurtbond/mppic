@@ -1,0 +1,10 @@
+Closed objects in the geometry dump: a box from its lower right
+corner, circles and ellipses by their centres, text by its strings.
+.PS
+box; circle; ellipse
+box wid 1 ht 0.25 "one"; circle rad 0.1 "a" "b" "c"; ellipse wid 0.2 ht 1
+.PE
+.PS
+down; box wid -1 ht -2; circle diam 0.2; "x" wid 1 ht 0.5
+"\"quoted\" and \\ back"
+.PE

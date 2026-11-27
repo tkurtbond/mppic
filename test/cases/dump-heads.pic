@@ -1,0 +1,17 @@
+Arrowheads as groff 1.25 draws them: solid, a filled triangle and its
+outline, the line under it shortened by arrowht (by arrowht/10 on a
+spline); open, two strokes, the line shortened by its thickness/288.
+.PS
+arrow; arrow up; arrow left; arrow down
+line <-; line ->; line <->; arrow <-; arrow <->; spline ->; spline <-
+arrowwid = 0.2; arrowht = 0.3; arrow 1; line 1 <->
+reset; arrowhead = 7; arrow
+arrowhead = 0
+arrow; arrow up; line left <->; spline down <->
+arrow thick 10; arrow thick 0; linethick = 4; arrow; spline right 1 ->
+arrowwid = 0.1; arrow right 1 thick 20
+move ->; arrow invis
+.PE
+.PS
+scale = 2; arrowhead = 0; arrow 4 thick 10; spline 4 ->; arrow 4
+.PE

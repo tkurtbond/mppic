@@ -7,10 +7,11 @@ MODULE mppic;
 
    Each file, or standard input if there is none or for "-", is read in
    turn; the pictures in it are translated and the other lines copied
-   through. So far (Phase 3) each picture is checked for syntax errors
-   and written as MetaPost comments, its lines unchanged. *)
+   through. So far (Phase 4) each picture is parsed, its objects placed,
+   and written as MetaPost comments, its lines unchanged; or, under
+   --dump, written as a geometry dump (PicDump), with nothing else. *)
 
-IMPORT Out, ArgParser, PicIO, PicFile, PicInput, PicParser;
+IMPORT Out, ArgParser, PicIO, PicFile, PicInput, PicParser, PicOutput, PicDump;
 
 CONST
   Version = "0.1.0";
@@ -31,6 +32,12 @@ TYPE
   Echo = POINTER TO EchoDesc;
   EchoDesc = RECORD (PicInput.ReaderDesc)
     count: LONGINT  (* the pictures so far, in all files *)
+  END;
+
+  (* A Reader that parses each picture and dumps it. *)
+  Dumper = POINTER TO DumperDesc;
+  DumperDesc = RECORD (PicInput.ReaderDesc)
+    driver: PicOutput.Driver
   END;
 
 VAR
@@ -200,8 +207,16 @@ BEGIN
   PicParser.Parse
 END Picture;
 
+(* The geometry dump *)
+
+PROCEDURE (h: Dumper) Picture*;
+BEGIN
+  PicParser.Parse;
+  IF ~PicParser.quit THEN PicOutput.Draw(h.driver) END
+END Picture;
+
 (* Reads the file f and translates it. *)
-PROCEDURE Translate(f: File; h: Echo);
+PROCEDURE Translate(f: File; h: PicFile.Handler);
   VAR text: PicIO.Text; len: LONGINT;
 BEGIN
   PicIO.ReadFile(f.name^, text, len);
@@ -211,11 +226,15 @@ BEGIN
 END Translate;
 
 PROCEDURE Run;
-  VAR h: Echo; f: File; dash: ARRAY 2 OF CHAR;
+  VAR e: Echo; d: Dumper; h: PicFile.Handler; f: File; dash: ARRAY 2 OF CHAR;
 BEGIN
   IF files = NIL THEN dash := "-"; IF AddInput(0, dash) THEN END END;
   PicIO.OpenOutput(output);
-  NEW(h); h.count := 0;
+  IF form = Dump THEN
+    NEW(d); d.driver := PicDump.New(); h := d; PicFile.copy := FALSE
+  ELSE
+    NEW(e); e.count := 0; h := e
+  END;
   f := files;
   WHILE f # NIL DO Translate(f, h); f := f.next END;
   PicIO.CloseOutput;

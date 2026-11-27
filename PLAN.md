@@ -337,7 +337,7 @@ assigned.
 - The current position and direction (`up`, `down`, `left`, `right`),
   objects placed one after another.
 
-### Phase 4.3: `PicOutput` and the geometry dump
+### Phase 4.3: `PicOutput` and the geometry dump [done]
 
 - The driver interface (Design) and `PicDump`;
   `docs/developer/geometry-dump.md`.
@@ -365,6 +365,8 @@ assigned.
 - `polygon`, as groff 1.25 draws it (decision 26).
 - Arrowheads on arcs and splines in the dump: their direction measured
   from groff and recorded (decision 21).
+- An arc's part of the bounding box: the extent of its curve, as
+  groff's (now the box of its ends).
 
 ### Phase 5.2: Positions and labels
 
@@ -379,9 +381,12 @@ assigned.
 
 ### Phase 5.4: Attributes and scaling
 
-- `invis`, `solid`, `dotted`, `dashed` with their lengths, arrowheads
-  (`<- -> <->`, `arrowhead`, `arrowwid`, `arrowht`), `fill`/`filled`.
-- `scale`, `.PS wid ht`, `maxpswid` and `maxpsht`.
+- `solid`, `dotted`, `dashed` with their lengths, `fill`/`filled`,
+  and the attributes not yet followed (`invis`, `thick`, the
+  arrowheads with `<- -> <->`, `arrowhead`, `arrowwid` and `arrowht`
+  are, since Phase 4.3).
+- `.PS wid ht` (`scale`, `maxpswid` and `maxpsht` are followed since
+  Phase 4.3).
 - The corpus's placements match groff's, within the tolerance; each
   difference fixed or recorded in `docs/dialect-notes.md`.
 
@@ -599,3 +604,24 @@ assigned.
   unit tests and 38 of 38 case tests (6 new, `place-*`, whose expected
   messages are groff's, except in `place-inexact` at the two places
   marked for Phase 5). `make corpus-syntax`: 3 of 3.
+- 2026-11-27: Phase 4.3 done. `src/PicOutput.Mod`: the drivers'
+  interface (an abstract `Driver` with a procedure for each
+  primitive) and `Draw`, which at the end of a picture finds its
+  bounding box (`PicObjects.Bounds`) and scale (`scale`, then the fit
+  to `maxpswid` and `maxpsht`) and draws each object as groff does,
+  then its strings; `src/PicDump.Mod`: the geometry dump
+  (`docs/developer/geometry-dump.md`), with arrowheads on lines and
+  splines as groff draws them (decision 21); `mppic --dump`.
+  `PicObjects` records `invis`, `thick`, the heads (`<- -> <->`, and
+  `arrow`'s) and `arrowwid`, `arrowht`, `arrowhead` when an object is
+  made. groff's "cannot draw arrow on object with zero length". The
+  "Drawing and the bounding box" and "Arrowheads" sections of
+  `docs/dialect-notes.md`. The rules were measured from groff 1.25.0's
+  `pic` troff output (its `\D` commands and bounding-box comment);
+  each of the 6 new cases' dumps was compared with groff's drawing, by
+  a throwaway script not kept (4.4 makes the real one), primitive for
+  primitive within 0.0015 inch: all agree. Verified: `make clean; make test`
+  passes under `-O2` and `-OC`: the unit tests and 44 of 44 case
+  tests (6 new, `dump-*`; the messages and statuses in `dump-zero`
+  and `dump-empty` are groff's). `make corpus-syntax`: 3 of 3. No new
+  halt codes.
