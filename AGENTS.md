@@ -22,13 +22,14 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-27: Phases 1 to 3 and 4.1 to 4.3 done (the build, a
-program that finds pictures, the groundwork, the lexer and a parser
-that reports syntax errors as gpic does, the evaluation of
-expressions, variables and `print`: `PicMath`, `PicExpr`, `PicEnv`,
-the primitive objects placed one after another: `PicObjects`, and the
-drivers' interface and the geometry dump: `PicOutput`, `PicDump`,
-`--dump`). Phase 4.4, the oracle, is next. See PLAN.md's State.
+As of 2026-11-27: Phases 1 to 4 done (the build, a program that finds
+pictures, the groundwork, the lexer and a parser that reports syntax
+errors as gpic does, the evaluation of expressions, variables and
+`print`: `PicMath`, `PicExpr`, `PicEnv`, the primitive objects placed
+one after another: `PicObjects`, the drivers' interface and the
+geometry dump: `PicOutput`, `PicDump`, `--dump`, and the oracle:
+`tools/groffdump`, `tools/dumpcmp`, `make oracle`). Phase 5.1, moving
+and joining, is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -100,7 +101,7 @@ and names the one that is missing or out of date.
 
 ## Building and testing
 
-`make oracle` and `make images` are planned (Phases 4 and 6).
+`make images` is planned (Phase 6).
 
 - `make` builds `mppic` under `-O2` and `-OC` in `build/O2` and
   `build/OC`.
@@ -119,8 +120,12 @@ and names the one that is missing or out of date.
   checks that every message mppic writes is one that groff's pic
   writes too. It is skipped, with a message, where groff is missing.
 - `make oracle` (where groff 1.25.0 is installed) makes geometry dumps
-  from `groff -Z` and compares them with mppic's within a tolerance
-  (decision 17), over `test/cases` and the GPL corpus read in place.
+  from groff's drawing (`tools/groffdump`) and compares them with
+  mppic's within a tolerance (`tools/dumpcmp`, decision 17), over each
+  case with a `.dump`, which must match, and the GPL corpus read in
+  place, which is only counted until Phase 5.4. A new `.dump` is
+  mppic's output, checked with `make oracle` before it is committed;
+  where mppic must differ, the case goes in `docs/dialect-notes.md`.
 - `make images` (where ConTeXt is installed) typesets the image tests
   and compares them with committed PNGs.
 

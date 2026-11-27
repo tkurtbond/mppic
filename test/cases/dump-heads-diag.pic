@@ -1,0 +1,17 @@
+Arrowheads on diagonal lines and splines, in each quadrant, solid and
+open, with arrowwid and arrowht changed; and a head longer than its
+line, which groff draws past the line's start.
+.PS
+line up 1 right 1 <->; line down 0.5 right 2 <->
+line down 1 left 1 <->; line up 0.5 left 2 <->
+arrowwid = 0.3; arrowht = 0.05
+arrow up 1 right 0.25; arrow down 1 left 0.25 <-; spline down 1 right 1 <->
+arrowwid = 0.05; arrowht = 0.4
+arrow up 0.3 right 0.3; arrow 0.1; arrow up 0.1 left 0.05 <->
+arrowhead = 0
+line up 1 right 1 <->; line down 0.5 right 2 <-> thick 3
+arrowwid = 0.3; arrowht = 0.05
+line down 1 left 1 <->; spline up 0.5 left 2 <->
+arrowwid = 0.05; arrowht = 0.4
+arrow up 0.3 right 0.3 thick 8; arrow down 0.2 left 0.1
+.PE

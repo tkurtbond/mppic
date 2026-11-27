@@ -97,16 +97,16 @@ BEGIN
   tip.x := tip.x - s * u.x; tip.y := tip.y - s * u.y
 END Head;
 
-(* Draws the heads of the line or spline p[0 .. n-1], shortening it. *)
+(* Draws the heads of the line or spline p[0 .. n-1], shortening it.
+   Both heads' directions are those of the line as given, as groff's: a
+   head longer than the line moves its end past the other. *)
 PROCEDURE Heads(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style; spline: BOOLEAN);
-  VAR u: Point;
+  VAR us, ue: Point; s, e: BOOLEAN;
 BEGIN
-  IF (PicObjects.StartHead IN st.heads) & Unit(p[0], p[1], u) THEN
-    Head(p[0], u, st, spline)
-  END;
-  IF (PicObjects.EndHead IN st.heads) & Unit(p[n - 1], p[n - 2], u) THEN
-    Head(p[n - 1], u, st, spline)
-  END
+  s := (PicObjects.StartHead IN st.heads) & Unit(p[0], p[1], us);
+  e := (PicObjects.EndHead IN st.heads) & Unit(p[n - 1], p[n - 2], ue);
+  IF s THEN Head(p[0], us, st, spline) END;
+  IF e THEN Head(p[n - 1], ue, st, spline) END
 END Heads;
 
 (* The driver *)

@@ -251,8 +251,9 @@ cases are `dump-*`.
 ### Arrowheads
 
 Measured from `pic`'s troff output, which gives three decimals (so
-groff's `-Z` output, in 1/72000 inch, is no more precise). The case is
-`dump-heads`. With u the direction of the line at the tip (from the
+groff's `-Z` output, in 1/72000 inch, is no more precise). The cases are
+`dump-heads` and `dump-heads-diag`, and `make oracle` checks them
+against groff. With u the direction of the line at the tip (from the
 point before it), n u turned a quarter counter-clockwise, and `wid`
 and `ht` the values of `arrowwid` and `arrowht` when the object was
 made (as are `arrowhead` and `linethick`; setting them later changes
@@ -279,6 +280,12 @@ nothing):
   `scale = 10`, 1/2880 inch. It does not depend on `arrowwid` or
   `arrowht`.
 - **The start's head is drawn first**, then the end's, then the line.
+  Both heads point along the line as it was given, so a head longer
+  than its line moves that end past the other end, and the other head
+  still points the line's way: `arrowht = 0.4; line up 0.1 left 0.05
+  <->` is drawn from 0.4 beyond its end to 0.4 beyond its start.
+  (`dump-heads-diag`, which has heads on diagonals in each quadrant,
+  of both kinds, with `arrowwid` and `arrowht` changed)
 - **A line or spline of no length with a head** is not drawn, heads or
   line: groff reports `cannot draw arrow on object with zero length`,
   once for each, at the line of the end of the picture, and does not

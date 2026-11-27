@@ -136,6 +136,14 @@ Made by the user on 2026-11-26, on the questions of §7.
     (used by its test `polygon-command-works.sh`) is scheduled with
     the lines of several segments, in Phase 5.1. Until then it is
     parsed and placed as a line that loses Here.
+27. **groffdump's strings from pic's troff** (2026-11-27). `groff -Z`
+    gives only where a string starts, which depends on its font, so
+    tools/groffdump takes the strings' centres, and the bounding box,
+    from what groff's `pic` writes for troff, and the drawing from
+    `groff -Z`.
+28. **The corpus is counted, not required, by `make oracle` until
+    Phase 5.4** (2026-11-27). The cases must match groff; the corpus
+    needs placement, `polygon` and macros first.
 
 ## Design
 
@@ -221,8 +229,10 @@ assigned.
   line per drawn primitive: its kind, its points in inches, and the
   attributes that change where it lies; arrowheads as groff draws
   them (decision 21), but not dashes or dots (decision 8). `tools/groffdump` makes the same dump from groff 1.25's
-  `groff -Z` output (its `D` drawing commands and `t`/`H`/`V` text
-  positions).
+  output: the drawing from `groff -Z` (its `D` commands), and the
+  bounding box and the strings' centres from what groff's `pic` writes
+  for troff, since `-Z` gives only where a string starts, which
+  depends on its font.
 - **`make oracle`**, where groff 1.25.0 is installed, runs groff and
   mppic over every case and over the corpus, and compares the dumps
   within a tolerance (`tools/dumpcmp`). A case's committed `.dump` is
@@ -348,7 +358,7 @@ assigned.
   The amounts measured from groff go in `docs/dialect-notes.md`.
 - The picture's bounding box at `.PE`.
 
-### Phase 4.4: The oracle
+### Phase 4.4: The oracle [done]
 
 - `tools/groffdump`: groff 1.25's `groff -Z` output to a geometry
   dump. `tools/dumpcmp`: two dumps compared within a tolerance.
@@ -387,8 +397,11 @@ assigned.
   are, since Phase 4.3).
 - `.PS wid ht` (`scale`, `maxpswid` and `maxpsht` are followed since
   Phase 4.3).
+- groffdump joins the pieces of a dashed or dotted line, as the dump
+  has them (decision 8); mppic's dump writes fill.
 - The corpus's placements match groff's, within the tolerance; each
-  difference fixed or recorded in `docs/dialect-notes.md`.
+  difference fixed or recorded in `docs/dialect-notes.md`. `make
+  oracle` then requires the corpus to match, not only the cases.
 
 ## Phase 6: MetaPost output
 
@@ -625,3 +638,27 @@ assigned.
   tests (6 new, `dump-*`; the messages and statuses in `dump-zero`
   and `dump-empty` are groff's). `make corpus-syntax`: 3 of 3. No new
   halt codes.
+- 2026-11-27: Phase 4.4 done. `tools/groffdump` makes the geometry
+  dump from groff 1.25.0's drawing (`groff -Z`'s `D` commands, after a
+  mark at each picture's origin), with the bounding box and the
+  strings' centres from `pic`'s troff output; `tools/dumpcmp` compares
+  two dumps, primitive for primitive in any order, within 0.002 inch,
+  from each picture's lower left corner; `tools/oracle` and `make
+  oracle` do both for every case with a `.dump` and, counted but not
+  required until Phase 5.4, for the corpus. `tools/corpusinputs` takes
+  the pictures out of groff's test scripts, for `syntaxpass` and the
+  oracle. The oracle found one bug: a head longer than its line took
+  the other head's direction from the moved end (fixed in `PicDump`,
+  recorded under "Arrowheads"). New case `dump-heads-diag`. The
+  committed `.dump` files are mppic's output, checked against groff
+  with the oracle. dumpcmp was checked to report a point moved by
+  0.01, a primitive missing and a string changed. Verified: `make
+  oracle`: 7 of 7 cases match groff; the corpus 0 of 3 (pic.ms, where
+  mppic draws 35 pictures and groff 50; `polygon`, Phase 5.1; a macro,
+  Phase 7). `make clean; make test` passes under `-O2` and `-OC`: the
+  unit tests and 45 of 45 case tests. `make corpus-syntax`: 3 of 3.
+  `make oracle` and `make corpus-syntax` give the same with `awk` as
+  `gawk --posix` and the tools run by `bash --posix` (no other awk or
+  sh is installed here). That found that `syntaxpass`'s `\x27`, not
+  POSIX, took no pictures from groff's test scripts under a POSIX awk;
+  corpusinputs uses `\047`.

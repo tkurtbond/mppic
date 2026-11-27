@@ -14,6 +14,11 @@
 # error that groff 1.25's pic does not. It is skipped, with a message,
 # where groff or the corpus is missing.
 #
+# `make oracle` (tools/oracle) compares the geometry dump made from groff
+# 1.25's drawing (tools/groffdump) with mppic's (--dump), within a
+# tolerance (tools/dumpcmp), for each case with a .dump and, counted but
+# not yet required, for the corpus. It is skipped where groff is missing.
+#
 # The libraries mppic uses (Ropes, ArgParser) are found in $(POCLIBDIR),
 # ~/.local/lib/poc by default, where their own makefiles install them;
 # tools/checklibs checks that they are there, for both models, and were
@@ -44,7 +49,7 @@ SRCS := $(wildcard src/*.Mod)
 TESTS := $(patsubst test/%.Mod,%,$(wildcard test/*Test.Mod))
 CASES := $(wildcard test/cases/*)
 
-.PHONY: all test test-o2 test-oc corpus-syntax clean FORCE
+.PHONY: all test test-o2 test-oc corpus-syntax oracle clean FORCE
 .SECONDEXPANSION:
 
 all: $(MODELS:%=$(BUILD)/%/mppic)
@@ -97,6 +102,15 @@ ifeq ($(and $(wildcard $(GPIC)),$(CORPUS)),)
 	@echo "corpus-syntax: skipped: no groff 1.25.0 pic or no corpus"
 else
 	tools/syntaxpass $(BUILD)/O2/mppic $(GPIC) $(BUILD)/corpus-syntax $(CORPUS)
+endif
+
+GROFF := $(GROFF_PREFIX)/bin/groff
+
+oracle: $(BUILD)/O2/mppic
+ifeq ($(and $(wildcard $(GPIC)),$(wildcard $(GROFF))),)
+	@echo "oracle: skipped: no groff 1.25.0"
+else
+	tools/oracle $(BUILD)/O2/mppic $(GPIC) $(GROFF) $(BUILD)/oracle test/cases $(CORPUS)
 endif
 
 clean:

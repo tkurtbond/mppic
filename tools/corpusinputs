@@ -1,0 +1,46 @@
+#!/bin/sh
+# corpusinputs WORKDIR FILE ...
+#
+# Prints the path of each corpus input in the FILEs, one to a line. A
+# FILE ending in .sh is one of groff's test scripts: the pictures in its
+# input='...' strings are taken out, into WORKDIR/<script>-<n>.pic, and
+# their paths printed. Any other FILE is printed as it is, to be read in
+# place. The corpus is GPL, so none of it is kept in the repository: the
+# files are read where groff's tree has them. Exits 3 if a FILE cannot
+# be read.
+
+if [ $# -lt 1 ]; then
+  echo "usage: corpusinputs workdir file ..." >&2
+  exit 2
+fi
+work=$1
+shift
+mkdir -p "$work" || exit 3
+
+for f in "$@"; do
+  if [ ! -r "$f" ]; then
+    echo "corpusinputs: cannot read $f" >&2; exit 3
+  fi
+  case $f in
+  *.sh)
+    base=$(basename "$f" .sh)
+    rm -f "$work/$base"-*.pic
+    # each input='... ' string, up to a line that is "'" or ends in it
+    awk -v out="$work/$base" '
+      /^input=\047/ { n++; inside = 1; sub(/^input=\047/, "");
+        file = out "-" n ".pic"; printf "" > file }
+      inside {
+        if ($0 ~ /\047$/) { sub(/\047$/, ""); print >> file; inside = 0; close(file) }
+        else print >> file
+      }' "$f"
+    for p in "$work/$base"-*.pic; do
+      [ -f "$p" ] && echo "$p"
+    done
+    ;;
+  *)
+    echo "$f"
+    ;;
+  esac
+done
+
+exit 0

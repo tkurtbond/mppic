@@ -1,0 +1,86 @@
+#!/bin/sh
+# dumpcmp [-t TOL] A B
+#
+# Compares two geometry dumps (docs/developer/geometry-dump.md), A and B,
+# usually groff's (tools/groffdump) and mppic's (mppic --dump). They are
+# the same if they have the same pictures, in order, and each picture's
+# bounding box and primitives match, in any order: each primitive in A
+# with one in B of the same kind and count of points (and, for a string,
+# the same place in its stack and the same text), whose numbers are all
+# within TOL inches (0.002 by default: pic writes three decimals, and the
+# offsets in a groff drawing command are rounded one by one).
+#
+# Positions are compared from each picture's lower left corner, since a
+# picture is placed by its bounding box and a shift of the whole is not
+# seen; groffdump can find that corner only to within pic's rounding of
+# the picture's size.
+#
+# Prints nothing and exits 0 if they are the same; otherwise prints what
+# is in one and not the other, and exits 1. Exits 2 on a bad command
+# line or a file that cannot be read.
+
+tol=0.002
+if [ "$1" = "-t" ]; then tol=$2; shift 2; fi
+if [ $# -ne 2 ]; then
+  echo "usage: dumpcmp [-t tol] a b" >&2
+  exit 2
+fi
+for f in "$1" "$2"; do
+  [ -r "$f" ] || { echo "dumpcmp: cannot read $f" >&2; exit 2; }
+done
+
+awk -v tol="$tol" -v A="$1" -v B="$2" '
+  # how many of the numbers after a line kind are coordinates (x, y in
+  # turn), and how many numbers it has in all; the rest is its key
+  function shape(kind) {
+    if (kind == "circle") { ncoord = 2; nnum = 3 }
+    else if (kind == "fillcircle") { ncoord = 2; nnum = 3 }
+    else if (kind == "ellipse" || kind == "fillellipse") { ncoord = 2; nnum = 4 }
+    else if (kind == "arc") { ncoord = 6; nnum = 6 }
+    else if (kind == "text") { ncoord = 2; nnum = 2 }
+    else if (kind == "bbox") { ncoord = 4; nnum = 4 }
+    else { ncoord = -1; nnum = -1 }  # polygon, filled, line, spline: n, then 2n
+  }
+  function load(file, w,   l, p, i, j, kind, n, key, t) {
+    p = 0;
+    while ((getline l < file) > 0) {
+      n = split(l, t, " "); kind = t[1];
+      if (kind == "picture") { p++; cnt[w, p] = 0; continue }
+      if (kind == "end" || p == 0) continue;
+      shape(kind); j = 2; key = kind;
+      if (ncoord < 0) { key = kind " " t[2]; j = 3; ncoord = nnum = 2 * t[2] }
+      if (kind == "bbox") { lox[w, p] = t[2]; loy[w, p] = t[3] }
+      i = ++cnt[w, p]; line[w, p, i] = l; nums[w, p, i] = nnum; crd[w, p, i] = ncoord;
+      for (k = 0; k < nnum; k++) val[w, p, i, k] = t[j + k];
+      if (kind == "text") { sub(/^text +[^ ]+ +[^ ]+ /, "", l); key = "text " l }
+      else for (k = j + nnum; k <= n; k++) key = key " " t[k];
+      keyof[w, p, i] = key
+    }
+    close(file); return p
+  }
+  function near(p, i, j,   k, a, b) {
+    if (keyof["A", p, i] != keyof["B", p, j] || nums["A", p, i] != nums["B", p, j]) return 0;
+    for (k = 0; k < nums["A", p, i]; k++) {
+      a = val["A", p, i, k]; b = val["B", p, j, k];
+      if (k < crd["A", p, i]) {
+        if (k % 2 == 0) { a -= lox["A", p]; b -= lox["B", p] } else { a -= loy["A", p]; b -= loy["B", p] }
+      }
+      if (a - b > tol || b - a > tol) return 0
+    }
+    return 1
+  }
+  BEGIN {
+    na = load(A, "A"); nb = load(B, "B"); bad = 0;
+    if (na != nb) { printf "%d pictures in %s, %d in %s\n", na, A, nb, B; bad = 1 }
+    for (p = 1; p <= na && p <= nb; p++) {
+      for (j = 1; j <= cnt["B", p]; j++) used[j] = 0;
+      for (i = 1; i <= cnt["A", p]; i++) {
+        for (j = 1; j <= cnt["B", p]; j++)
+          if (!used[j] && near(p, i, j)) { used[j] = 1; break }
+        if (j > cnt["B", p]) { printf "picture %d: only in %s: %s\n", p, A, line["A", p, i]; bad = 1 }
+      }
+      for (j = 1; j <= cnt["B", p]; j++)
+        if (!used[j]) { printf "picture %d: only in %s: %s\n", p, B, line["B", p, j]; bad = 1 }
+    }
+    exit bad
+  }'

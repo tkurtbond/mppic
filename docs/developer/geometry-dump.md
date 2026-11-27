@@ -3,9 +3,10 @@
 `mppic --dump` writes, instead of MetaPost, what each picture draws:
 one line for each primitive, with its points in inches. It is how
 mppic is tested against groff 1.25 (decision 17): `tools/groffdump`
-(Phase 4.4) makes the same dump from `groff -Z` output, and
-`tools/dumpcmp` compares two dumps within a tolerance. A case's
-expected dump is `test/cases/<name>.dump`.
+makes the same dump from groff's output, `tools/dumpcmp` compares two
+dumps within a tolerance, and `make oracle` (`tools/oracle`) does both
+for every case with an expected dump, `test/cases/<name>.dump`, and
+for the corpus.
 
 The dump is written by `PicDump`, a `PicOutput` driver, so it sees
 the picture as the MetaPost drivers will: placed, scaled and sorted
@@ -41,6 +42,7 @@ are written with four decimals; one nearer 0 than 0.00005 is written
 | `ellipse c w h` | an ellipse, its centre, width and height |
 | `arc s c e` | an arc about c, counter-clockwise from s to e |
 | `text c k n "s"` | the kth string (from 0) of the n an object has, centred at c |
+| `fillcircle c r`, `fillellipse c w h` | a filled circle or ellipse (from groffdump only, until mppic fills, Phase 5.4) |
 
 In a `text` line, each `"` and `\` in the string has a `\` before it.
 The string is as written in the picture; its stacking (the kth of n
@@ -58,9 +60,12 @@ since it depends on troff's line spacing.
 - **Not drawn**: invisible objects (their strings are), moves, and a
   line or spline with a head but no length (groff reports it).
 - **Not in the dump**: dashes and dots (a dashed line is one `line`,
-  decision 8, where groff draws many short ones; groffdump joins
-  them), line thickness, colour and fill, and the attributes of text
+  decision 8, where groff draws many short ones, and a dot as a line
+  of no length; groffdump writes them as groff draws them until Phase
+  5.4 joins them), line thickness, colour, and the attributes of text
   (`ljust`, `above` and the rest). They do not move what is drawn.
+  Fill is (groff draws a filled shape and then its outline), but
+  mppic does not fill until Phase 5.4.
 - **Not yet** (see `docs/dialect-notes.md`'s list): arrowheads on
   arcs (Phase 5.1); lines of several segments, and `polygon`
   (Phase 5.1); `.PS wid ht` (Phase 5.4).
@@ -82,3 +87,38 @@ dumps as
     circle 1.5000 0.0000 0.2500
     text 1.5000 0.0000 0 1 "c"
     end
+
+## groffdump
+
+`tools/groffdump PIC GROFF WORKDIR FILE` runs groff as a black box
+(decision 2), in two steps.
+
+1. groff's `pic` turns FILE into troff. From it come each picture's
+   bounding box, from the comment `.\" x0 y0 x1 y1` that pic writes in
+   its own units, and its size in inches, from `.PS ht wid`, and so
+   the factor between them; and its strings. pic writes each string
+   at its centre, as `\h'Xi…'\v'Yi-(Mv/2u)+Kv…'`, the Kth of M+1;
+   `groff -Z` gives only where the string starts, which depends on its
+   font, so the strings are taken from here.
+2. The pictures, each alone on a page, with a mark at its origin
+   (`\X'mppic-picture …'`), are run through `groff -Z`. Each drawing
+   command after the mark (groff_out(5): `Dl Dp DP D~ Da Dc DC De DE`)
+   is turned back into pic's coordinates, in inches, scaled, with y
+   up.
+
+Its numbers are as precise as pic's output, three decimals of an inch,
+and its corner of the bounding box as precise as the factor found from
+them. It writes a picture's strings after all its drawing, so the
+order of its lines is not mppic's.
+
+## dumpcmp
+
+`tools/dumpcmp [-t TOL] A B` says whether two dumps are the same: the
+same pictures, in order, and in each the same bounding box and the
+same primitives in any order. Two primitives match if they are of the
+same kind, with the same number of points (and for a string the same
+k, n and text), and every number is within TOL, 0.002 inch by
+default, of the other's. Positions are compared from each picture's
+lower left corner: a picture is placed by its bounding box, so moving
+all of it is not seen, and groffdump finds that corner only roughly.
+It prints what is in one dump and not in the other.

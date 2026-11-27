@@ -1,0 +1,64 @@
+#!/bin/sh
+# oracle MPPIC PIC GROFF WORKDIR CASEDIR [CORPUS ...]
+#
+# Compares what mppic draws with what groff 1.25 draws (decision 17):
+# for each input, the geometry dump made from groff's output
+# (tools/groffdump, with groff's PIC and GROFF) and mppic's own (MPPIC
+# --dump) are compared within a tolerance (tools/dumpcmp).
+#
+# The inputs are every case in CASEDIR that has an expected dump
+# (<name>.dump beside <name>.pic), run with the words of <name>.args if
+# there is one, and the CORPUS files, read as tools/corpusinputs reads
+# them. A case that differs is a failure; a corpus input that differs is
+# only counted, until Phase 5.4, which makes mppic place the corpus as
+# groff does. Prints "ok   - " or "FAIL - " (or "diff - " for the
+# corpus) for each, with the differences, and exits 1 if a case failed.
+# Results go in WORKDIR.
+
+if [ $# -lt 5 ]; then
+  echo "usage: oracle mppic pic groff workdir casedir [corpus ...]" >&2
+  exit 2
+fi
+mppic=$1 pic=$2 groff=$3 work=$4 casedir=$5
+shift 5
+tools=$(dirname "$0")
+mkdir -p "$work" || exit 3
+
+# compare NAME FILE ARGS: 0 if groff's and mppic's dumps of FILE match
+compare() {
+  "$tools/groffdump" "$pic" "$groff" "$work/groff" "$2" > "$work/$1.groff" || return 1
+  # shellcheck disable=SC2086
+  "$mppic" --dump $3 "$2" > "$work/$1.mppic" 2> /dev/null
+  "$tools/dumpcmp" "$work/$1.groff" "$work/$1.mppic" > "$work/$1.diff"
+}
+
+pass=0 fail=0
+for f in "$casedir"/*.pic; do
+  name=$(basename "$f" .pic)
+  [ -f "$casedir/$name.dump" ] || continue
+  args=
+  [ -f "$casedir/$name.args" ] && args=$(cat "$casedir/$name.args")
+  if compare "$name" "$f" "$args"; then
+    echo "ok   - $name"; pass=$((pass + 1))
+  else
+    echo "FAIL - $name"; fail=$((fail + 1))
+    sed 's/^/  /' "$work/$name.diff"
+  fi
+done
+echo "$pass of $((pass + fail)) cases match groff"
+
+if [ $# -gt 0 ]; then
+  inputs=$("$tools/corpusinputs" "$work/inputs" "$@") || exit 3
+  same=0 diff=0
+  for p in $inputs; do
+    name=corpus-$(basename "$p")
+    if compare "$name" "$p" ""; then
+      echo "ok   - $name"; same=$((same + 1))
+    else
+      echo "diff - $name: $(wc -l < "$work/$name.diff") lines differ"; diff=$((diff + 1))
+    fi
+  done
+  echo "$same of $((same + diff)) corpus inputs match groff (not required until Phase 5.4)"
+fi
+
+[ "$fail" -eq 0 ]
