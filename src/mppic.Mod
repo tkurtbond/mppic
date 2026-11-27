@@ -7,10 +7,10 @@ MODULE mppic;
 
    Each file, or standard input if there is none or for "-", is read in
    turn; the pictures in it are translated and the other lines copied
-   through. So far (Phase 1) each picture is written as MetaPost
-   comments, its lines unchanged. *)
+   through. So far (Phase 3) each picture is checked for syntax errors
+   and written as MetaPost comments, its lines unchanged. *)
 
-IMPORT Out, ArgParser, PicIO, PicFile;
+IMPORT Out, ArgParser, PicIO, PicFile, PicInput, PicParser;
 
 CONST
   Version = "0.1.0";
@@ -26,9 +26,10 @@ TYPE
     next: File
   END;
 
-  (* A Handler that writes each picture as MetaPost comments. *)
+  (* A Reader that parses each picture and writes it as MetaPost
+     comments. *)
   Echo = POINTER TO EchoDesc;
-  EchoDesc = RECORD (PicFile.HandlerDesc)
+  EchoDesc = RECORD (PicInput.ReaderDesc)
     count: LONGINT  (* the pictures so far, in all files *)
   END;
 
@@ -163,7 +164,8 @@ BEGIN
   PicIO.WriteString("% mppic: picture "); PicIO.WriteInt(h.count);
   WriteWhere(file, line);
   IF len > 0 THEN PicIO.WriteString(": "); PicIO.WriteChars(t, start, len) END;
-  PicIO.WriteLn
+  PicIO.WriteLn;
+  h.Begin^(file, line, t, start, len)
 END Begin;
 
 PROCEDURE (h: Echo) Line*(file: ARRAY OF CHAR; line: LONGINT;
@@ -171,13 +173,15 @@ PROCEDURE (h: Echo) Line*(file: ARRAY OF CHAR; line: LONGINT;
 BEGIN
   PicIO.WriteChar("%");
   IF len > 0 THEN PicIO.WriteChar(" "); PicIO.WriteChars(t, start, len) END;
-  PicIO.WriteLn
+  PicIO.WriteLn;
+  h.Line^(file, line, t, start, len)
 END Line;
 
 PROCEDURE (h: Echo) TexLine*(file: ARRAY OF CHAR; line: LONGINT;
   VAR t: ARRAY OF CHAR; start, len: LONGINT);
 BEGIN
-  PicIO.WriteChars(t, start, len); PicIO.WriteLn
+  PicIO.WriteChars(t, start, len); PicIO.WriteLn;
+  h.TexLine^(file, line, t, start, len)
 END TexLine;
 
 PROCEDURE (h: Echo) End*(file: ARRAY OF CHAR; line: LONGINT;
@@ -187,8 +191,14 @@ BEGIN
   IF len > 0 THEN
     WriteWhere(file, line); PicIO.WriteString(": "); PicIO.WriteChars(t, start, len)
   END;
-  PicIO.WriteLn
+  PicIO.WriteLn;
+  h.End^(file, line, t, start, len)
 END End;
+
+PROCEDURE (h: Echo) Picture*;
+BEGIN
+  PicParser.Parse
+END Picture;
 
 (* Reads the file f and translates it. *)
 PROCEDURE Translate(f: File; h: Echo);

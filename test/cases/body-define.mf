@@ -1,0 +1,7 @@
+A define body with no closing brace; the next picture is read.
+% mppic: picture 1 (body-define.pic:2): .PS
+% define foo {box
+% mppic: end of picture 1 (body-define.pic:4): .PE
+% mppic: picture 2 (body-define.pic:5): .PS
+% box wid
+% mppic: end of picture 2 (body-define.pic:7): .PE

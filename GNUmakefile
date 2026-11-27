@@ -8,6 +8,12 @@
 # (tools/runcases). None of it needs groff or ConTeXt. `make clean`
 # removes build/.
 #
+# `make corpus-syntax` runs the syntax-only pass (tools/syntaxpass) over
+# the GPL corpus, read in place from groff's trees: pic.ms and the
+# pictures in groff's pic test scripts. It checks that mppic reports no
+# error that groff 1.25's pic does not. It is skipped, with a message,
+# where groff or the corpus is missing.
+#
 # The libraries mppic uses (Ropes, ArgParser) are found in $(POCLIBDIR),
 # ~/.local/lib/poc by default, where their own makefiles install them;
 # tools/checklibs checks that they are there, for both models, and were
@@ -20,6 +26,13 @@ BUILD := build
 # "heap exhausted" (trap 11), not a NIL pointer met later. It applies to
 # the NEWs poc compiles here, not to those in installed libraries.
 POCFLAGS ?= -trap-heap-exhausted
+
+# groff 1.25.0, the oracle, and the GPL corpus, read in place
+GROFF_PREFIX ?= /usr/local/sw/versions/groff/1.25.0
+GROFF_SRC ?= /usr/local/sw/src/doctools/roff/groff/groff-1.25.0
+GPIC := $(GROFF_PREFIX)/bin/pic
+CORPUS := $(wildcard $(GROFF_PREFIX)/share/doc/groff-1.25.0/pic.ms \
+  $(GROFF_SRC)/src/preproc/pic/tests/*.sh)
 LIBS := ropes argparser
 
 # An installed library on POC_LIBRARY_PATH would be taken in place of the
@@ -31,7 +44,7 @@ SRCS := $(wildcard src/*.Mod)
 TESTS := $(patsubst test/%.Mod,%,$(wildcard test/*Test.Mod))
 CASES := $(wildcard test/cases/*)
 
-.PHONY: all test test-o2 test-oc clean FORCE
+.PHONY: all test test-o2 test-oc corpus-syntax clean FORCE
 .SECONDEXPANSION:
 
 all: $(MODELS:%=$(BUILD)/%/mppic)
@@ -78,6 +91,13 @@ $(BUILD)/%.passed: $(SRCS) test/$$(notdir $$*).Mod test/$$(notdir $$*).expected 
 $(BUILD)/%/cases.passed: $(BUILD)/%/mppic $(CASES) tools/runcases
 	tools/runcases $(BUILD)/$*/mppic $(BUILD)/$*/cases
 	touch $@
+
+corpus-syntax: $(BUILD)/O2/mppic
+ifeq ($(and $(wildcard $(GPIC)),$(CORPUS)),)
+	@echo "corpus-syntax: skipped: no groff 1.25.0 pic or no corpus"
+else
+	tools/syntaxpass $(BUILD)/O2/mppic $(GPIC) $(BUILD)/corpus-syntax $(CORPUS)
+endif
 
 clean:
 	rm -rf $(BUILD)

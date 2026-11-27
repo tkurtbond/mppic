@@ -22,10 +22,11 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-27: Phases 1 and 2 done (the build, a program that finds
-pictures and writes each as MetaPost comments, and the groundwork:
-`PicTables`, `PicFormat`, `PicSprintf`). Phase 3 is next. See PLAN.md's
-State.
+As of 2026-11-27: Phases 1 to 3 done (the build, a program that finds
+pictures and writes each as MetaPost comments, the groundwork:
+`PicTables`, `PicFormat`, `PicSprintf`, and the lexer and a parser that
+recognises pictures and reports syntax errors as gpic does, but builds
+nothing). Phase 4 is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -110,6 +111,11 @@ and names the one that is missing or out of date.
   standard input), under both models. It needs neither groff nor
   ConTeXt. `make` first runs `tools/checklibs`, which names a library
   that is missing or was built by another poc.
+- `make corpus-syntax` (where groff 1.25.0 and its sources are
+  installed) runs `tools/syntaxpass` over the GPL corpus, read in
+  place: `pic.ms` and the pictures in groff's pic test scripts. It
+  checks that every message mppic writes is one that groff's pic
+  writes too. It is skipped, with a message, where groff is missing.
 - `make oracle` (where groff 1.25.0 is installed) makes geometry dumps
   from `groff -Z` and compares them with mppic's within a tolerance
   (decision 17), over `test/cases` and the GPL corpus read in place.

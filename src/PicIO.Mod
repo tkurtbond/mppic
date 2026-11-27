@@ -76,6 +76,23 @@ BEGIN
   Report(file, line, "error", msg)
 END ErrorUncounted;
 
+(* The characters of r, followed by 0X. *)
+PROCEDURE Chars(r: Ropes.Rope): Text;
+  VAR t: Text; n: LONGINT;
+BEGIN
+  n := Ropes.Length(r); NEW(t, n + 1);
+  IF n > 0 THEN Ropes.Blit(r, 0, t^, 0, n) END;
+  t[n] := 0X;
+  RETURN t
+END Chars;
+
+(* Error, with the message a rope. *)
+PROCEDURE ErrorRope*(file: ARRAY OF CHAR; line: LONGINT; msg: Ropes.Rope);
+  VAR t: Text;
+BEGIN
+  t := Chars(msg); Error(file, line, t^)
+END ErrorRope;
+
 (* Reports a warning at line line of file; with file empty, one about no
    file, "mppic: warning: msg". *)
 PROCEDURE Warning*(file: ARRAY OF CHAR; line: LONGINT; msg: ARRAY OF CHAR);

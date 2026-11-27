@@ -1,0 +1,4 @@
+A then-body with no closing brace.
+% mppic: picture 1 (body-then.pic:2): .PS
+% if 1 then {box
+% mppic: end of picture 1 (body-then.pic:4): .PE

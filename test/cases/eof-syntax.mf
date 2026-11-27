@@ -1,0 +1,3 @@
+% mppic: picture 1 (eof-syntax.pic:1): .PS
+% box
+% box wid

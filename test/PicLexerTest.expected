@@ -1,0 +1,82 @@
+ok   - [1 2.5 .5 5. 1.e3] number(1)=1 number(2.5)=2.5 number(.5)=0.5 number(5.)=5 number(1.e3)=1000
+ok   - [1e2 1E+2 1e-2 2.50] number(1e2)=100 number(1E+2)=100 number(1e-2)=0.01 number(2.50)=2.5
+ok   - [1e] number(1)=1 variable(e)
+ok   - [1e+] number(1)=1 variable(e) +
+ok   - [1.2.3] number(1.2)=1.2 number(.3)=0.3
+ok   - [0x10] number(0)=0 variable(x10)
+ok   - [1e400] number(1e400)=inf
+ok   - [12345678901234567890] number(12345678901234567890)=1.23457e+19
+ok   - [2i 2I 2ix 2 i] number(2i)=2 number(2I)=2 number(2i)=2 variable(x) number(2)=2 variable(i)
+ok   - [1.x 1.5.x] number(1.)=1 variable(x) number(1.5)=1.5 .x
+ok   - [1st 2nd 3rd 4th 2st 1rd] ordinal(1st)=1 ordinal(2nd)=2 ordinal(3rd)=3 ordinal(4th)=4 ordinal(2st)=2 ordinal(1rd)=1
+ok   - [1stbox 1stx] ordinal(1st)=1 box ordinal(1st)=1 variable(x)
+ok   - [2 nd 1.5th 1e0th 2ind] number(2)=2 variable(nd) number(1.5)=1.5 variable(th) number(1e0)=1 variable(th) number(2i)=2 variable(nd)
+ok   - ['th 'thing ' th `] 'th 'th variable(ing) char(') variable(th) `
+ok   - [abc a_1 Abc A_2 _] variable(abc) variable(a_1) label(Abc) label(A_2) char(_)
+ok   - [th st here x y n e v mid vertex bot centre] variable(th) variable(st) variable(here) variable(x) variable(y) variable(n) variable(e) variable(v) variable(mid) variable(vertex) variable(bot) variable(centre)
+ok   - [Here here HERE Box] Here variable(here) label(HERE) label(Box)
+ok   - [ht height wid width rad radius diam diameter] ht ht(height) wid wid(width) rad rad(radius) diam diam(diameter)
+ok   - [thick thickness invis invisible fill filled] thick thick(thickness) invis invis(invisible) fill fill(filled)
+ok   - [colour color coloured colored outline outlined] colour colour(color) colour(coloured) colour(colored) outline outline(outlined)
+ok   - [box circle ellipse polygon arc line arrow spline move plot] box circle ellipse polygon arc line arrow spline move plot
+ok   - [up down left right from to at with by] up down left right from to at with by
+ok   - [dotted dashed chop solid xslanted yslanted shaded] dotted dashed chop solid xslanted yslanted shaded
+ok   - [same cw ccw ljust rjust above below aligned] same cw ccw ljust rjust above below aligned
+ok   - [of the way between and last] of the way between and last
+ok   - [sprintf print command copy until for if reset undef figname] sprintf print command copy until for if reset undef figname
+ok   - [sin cos atan2 log exp sqrt max min int rand srand] sin cos atan2 log exp sqrt max min int rand srand
+ok   - [first text nth is] variable(first) variable(text) variable(nth) variable(is)
+ok   - [north of south of east of west of] north of south of east of west of
+ok   - [top of bottom of start of end of center of] top of bottom of start of end of center of
+ok   - [north ofx top x center] variable(north) variable(ofx) variable(top) variable(x) variable(center)
+ok   - [north \@of] north of
+ok   - [north@of] variable(north) nl of
+ok   - [upper left lower right upper leftx lower] upper left lower right variable(upper) variable(leftx) variable(lower)
+ok   - [.n .ne .nw .s .se .sw .e .w .c .center] corner(.n)/0 corner(.ne)/1 corner(.nw)/7 corner(.s)/4 corner(.se)/3 corner(.sw)/5 corner(.e)/2 corner(.w)/6 corner(.c)/8 corner(.center)/8
+ok   - [.t .top .b .bot .bottom .l .left .r .right .start .end] corner(.t)/0 corner(.top)/0 corner(.b)/4 corner(.bot)/4 corner(.bottom)/4 corner(.l)/6 corner(.left)/6 corner(.r)/2 corner(.right)/2 corner(.start)/9 corner(.end)/10
+ok   - [.x .y .ht .height .wid .width .rad] .x .y .ht .ht(.height) .wid .wid(.width) .rad
+ok   - [.nx .cente .widt .radius .north] corner(.n)/0 variable(x) corner(.c)/8 variable(ente) .wid variable(t) .rad variable(ius) corner(.n)/0 variable(orth)
+ok   - [.st .en .bott .heightt .wid2] corner(.s)/4 variable(t) corner(.e)/2 variable(n) corner(.bot)/4 variable(t) .ht(.height) variable(t) .wid number(2)=2
+ok   - [.hei .diam .h] . variable(hei) . diam . variable(h)
+ok   - [.v .ve .ver .vert .verte .vertex .vertexx] .vertex(.v) .vertex(.v) .vertex(.v) .vertex(.ver) .vertex(.ver) .vertex .vertex variable(x)
+ok   - [.vex .v4] .vertex(.v) variable(x) .vertex(.v) number(4)=4
+ok   - [.mid .midp .midpoint .midpointx] .mid .mid .mid(.midpoint) .mid(.midpoint) variable(x)
+ok   - [.m .mi .mix .mB] . . . variable(x) . label(B)
+ok   - [A.B A.5 A . n] label(A) . label(B) label(A) number(.5)=0.5 label(A) . variable(n)
+ok   - [x.x] variable(x) .x
+ok   - ["abc" "a\"b" "a\b"] string("abc")[abc] string("a\"b")[a"b] string("a\b")[a\b]
+ok   - ["a\\" b"] string("a\\" b")[a\" b]
+ok   - ["a # b"] string("a # b")[a # b]
+ok   - ["ab@c] string("ab)[ab] variable(c)
+ok   - ["ab\@c] string("ab\)[ab\] variable(c)
+ok   - ["ab] string("ab)[ab]
+ok   - [a # b c@d] variable(a) nl variable(d)
+ok   - [a # b \@d] variable(a) nl variable(d)
+ok   - [pri\@nt] variable(pri) variable(nt)
+ok   - [a \ b] variable(a) char(\) variable(b)
+ok   - [a@\tex line@b] variable(a) nl tex(\tex line) nl variable(b)
+ok   - [a\@\b] variable(a) char(\) variable(b)
+ok   - [+ - * / % ^ < > <= >= == != && || ! = :=] + - * / % ^ < > <= >= == != && || ! = :=
+ok   - [-> <- <-> 1<-2] -> <- <-> number(1)=1 <- number(2)=2
+ok   - [, ; : ( ) [ ] [] { }] , ; : ( ) [ ] [ ] { }
+ok   - [& | ~ +=] char(&) char(|) char(~) + =
+ok   - [if 1 then { print 1 } else {x}] if number(1)=1 then body({ print 1 })[ print 1 ] else body({x})[x]
+ok   - [do@@ {a}] do body({a})[a]
+ok   - [then {a {b} c} d] then body({a {b} c})[a {b} c] variable(d)
+ok   - [then {a "}" b}] then body({a "}" b})[a "}" b]
+ok   - [then {a "\"}" b}] then body({a "\"}" b})[a "\"}" b]
+ok   - [then {a # } b] then body({a # })[a # ] variable(b)
+ok   - [then X a X b] then body(X a X)[ a ] variable(b)
+ok   - [then {a@b}] then body({a)[a@b]
+ok   - [define m { a $1 }] define variable(m) body({ a $1 })[ a $1 ]
+ok   - [sh % date % x] sh body(% date %)[ date ] variable(x)
+ok   - [then { print 1@print 2@] then bad({ print 1)
+ok   - [then \@{a}] then bad(\)
+ok   - [then@] then bad(then)
+ok   - [a] ends at line 1
+ok   - [a@] ends at line 2
+ok   - [a@b@c] ends at line 3
+ok   - [a \@b] ends at line 2
+ok   - [then {@@}] ends at line 3
+ok   - [print 1 NUL 2@print 3] print number(1)=1
+ok   - two sources: ab, then x y

@@ -1,0 +1,4 @@
+mppic:eof-syntax-newline.pic:4: error: syntax error before newline
+mppic:eof-syntax-newline.pic:4: error: giving up on this picture
+mppic:eof-syntax-newline.pic:4: error: end of file before .PE, .PF, or .PY
+mppic:eof-syntax-newline.pic:1: error: .PS was here

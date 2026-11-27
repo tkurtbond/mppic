@@ -1,0 +1,5 @@
+mppic:macros.pic:9: error: syntax error before 'wid'
+mppic:macros.pic:9: error: giving up on this picture
+mppic:macros.pic:12: error: can only define variable or placename
+mppic:macros.pic:13: error: syntax error before newline
+mppic:macros.pic:13: error: giving up on this picture

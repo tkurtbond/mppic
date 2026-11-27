@@ -1,0 +1,73 @@
+#!/bin/sh
+# syntaxpass MPPIC PIC WORKDIR FILE ...
+#
+# The syntax-only pass over the corpus (PLAN.md, Phase 3.2): runs mppic
+# and groff 1.25's pic (PIC) over each FILE and checks that every
+# message mppic writes on standard error, without its program name, is
+# one that groff's pic writes too: mppic finds no error where groff
+# finds none, and reports those it finds as groff does.
+#
+# A FILE ending in .sh is one of groff's test scripts: the pictures in
+# its input='...' strings are taken out, into WORKDIR, and checked. Any
+# other FILE is read in place. The corpus is GPL, so none of it is kept
+# in the repository: the files are read where groff's tree has them.
+#
+# Prints "ok   - name" or "FAIL - name" for each input, with the
+# differing messages, and ends with status 1 if any failed.
+
+if [ $# -lt 4 ]; then
+  echo "usage: syntaxpass mppic pic workdir file ..." >&2
+  exit 2
+fi
+mppic=$1 pic=$2 work=$3
+shift 3
+mkdir -p "$work" || exit 3
+
+pass=0 fail=0
+
+# check NAME INPUT: compare the messages for one input file
+check() {
+  "$mppic" "$2" > /dev/null 2> "$work/m.err"
+  "$pic" -t "$2" > /dev/null 2> "$work/g.err"
+  sed 's/^[^:]*://' "$work/m.err" > "$work/m.txt"
+  sed 's/^[^:]*://' "$work/g.err" > "$work/g.txt"
+  missing=$(grep -vxF -f "$work/g.txt" "$work/m.txt")
+  if [ -s "$work/m.txt" ] && [ ! -s "$work/g.txt" ]; then
+    missing=$(cat "$work/m.txt")
+  fi
+  if [ -z "$missing" ]; then
+    echo "ok   - $1"; pass=$((pass + 1))
+  else
+    echo "FAIL - $1"; fail=$((fail + 1))
+    printf '%s\n' "$missing" | sed 's/^/  mppic only: /'
+    sed 's/^/  groff: /' "$work/g.txt"
+  fi
+}
+
+for f in "$@"; do
+  if [ ! -r "$f" ]; then
+    echo "syntaxpass: cannot read $f" >&2; exit 3
+  fi
+  case $f in
+  *.sh)
+    base=$(basename "$f" .sh)
+    # each input='... ' string, up to a line that is "'" or ends in it
+    awk -v out="$work/$base" '
+      /^input=\x27/ { n++; inside = 1; sub(/^input=\x27/, "");
+        file = out "-" n ".pic"; printf "" > file }
+      inside {
+        if ($0 ~ /\x27$/) { sub(/\x27$/, ""); print >> file; inside = 0; close(file) }
+        else print >> file
+      }' "$f"
+    for p in "$work/$base"-*.pic; do
+      [ -f "$p" ] && check "$(basename "$p")" "$p"
+    done
+    ;;
+  *)
+    check "$(basename "$f")" "$f"
+    ;;
+  esac
+done
+
+echo "$pass of $((pass + fail)) corpus inputs passed"
+[ "$fail" -eq 0 ]

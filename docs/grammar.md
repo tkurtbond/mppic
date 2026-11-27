@@ -1,0 +1,298 @@
+# The grammar, as mppic resolves it
+
+This is `pic.pdf` §21.2, the grammar of GNU pic, with each of its
+ambiguities settled as groff 1.25.0's pic settles them (decision 16).
+`src/PicParser.Mod` follows it, and the two are changed together.
+Each point below was checked by running `pic -t` as a black box on a
+probe and comparing its messages with mppic's (decision 2). Where a
+point is pinned by a case test, the test is named:
+`test/cases/<name>`.
+
+The tokens are PicLexer's (`pic.pdf` §21.1). `TEXT` is a string or
+`sprintf("format", expr, ...)`; `LABEL` is a name with a capital
+first letter, and `VARIABLE` any other name. `{ x }` means x any
+number of times, `[ x ]` means x at most once, and `|` separates
+choices.
+
+## Pictures and statements
+
+```
+picture    = statements EOF .
+statements = { separator } [ command { separator { separator } command } ] { separator } .
+separator  = ";" | NEWLINE .
+```
+
+Each command must be followed by `;`, a new line, the bracket that
+closes its block, or the end of the picture. The exceptions are a
+`{...}` block, `define` and `undef`, which need nothing after them:
+`define m {box} box` is two statements.
+
+```
+command  = primitive attributes
+         | "plot" expr TEXT attributes
+         | TEXT attributes
+         | "[" statements "]" attributes
+         | "{" statements "}"
+         | VARIABLE ( "=" | ":=" ) any-expr
+         | LABEL ":" { separator } ( position | command )
+         | "up" | "down" | "left" | "right"
+         | ( "print" | "command" ) args
+         | "sh" BODY
+         | "copy" [ TEXT ] [ "thru" ( BODY | MACRO ) [ "until" TEXT ] ]
+         | "for" VARIABLE "=" expr "to" expr [ "by" [ "*" ] expr ] "do" BODY
+         | "if" any-expr "then" BODY [ "else" BODY ]
+         | "reset" [ VARIABLE { [ "," ] VARIABLE } ]
+         | "define" NAME BODY
+         | "undef" NAME
+         | "figname" "=" NAME
+         | TEXLINE .
+primitive = "box" | "circle" | "ellipse" | "polygon" | "arc" | "line"
+          | "arrow" | "spline" | "move" .
+args      = ( TEXT | item ) { TEXT | item } .
+```
+
+- **After `LABEL :`**, separators may come before the position or
+  command. A position is taken when the next token starts an
+  expression. The exceptions are a `VARIABLE` before `=` or `:=`, a
+  `LABEL` before `:`, and `left` or `right` not before `of`: each of
+  these starts a command.
+- **The arguments of `print` and `command`** are `TEXT` or `item`,
+  each an `expr`, not an `any-expr`. So `print 1 && "a"=="b"` is a
+  syntax error before `"a"`, but `print ("a"=="a")` is not. `left`
+  and `right` always start an argument, as `left of ...`.
+  (`syntax-errors`)
+- **`copy` with no file** is followed by its data lines (Phase 7.3).
+  mppic does not check the rest of the picture after it yet.
+
+## Bodies
+
+A `BODY` is read by the lexer, not parsed; groff parses it only when
+it runs it (Phases 7.1 and 7.2). It starts at the first character
+after the keyword that is not a blank. That character is its
+delimiter: `{`, which `}` closes with the braces inside balanced, or
+any other character, which closes itself.
+
+- **Strings are skipped whole** inside a body, so a delimiter inside a
+  string does not close it: `if 1 then X box "aXb" X`. The exception
+  is a body whose delimiter is `"`, which the next `"` closes:
+  `for i = 1 to 2 do "a" at 0,0` is a syntax error before `at`.
+  (`body-string`, `body-quote`)
+- **No delimiter** (a new line or the end of the picture after `sh`,
+  say) is `missing delimiter`, then a syntax error before the
+  keyword. (`body-none`)
+- **No closing delimiter** before the end of the picture is
+  `missing closing delimiter`. After `then`, `else`, `do` or `sh` a
+  syntax error follows it, before the body as written. After
+  `define`, nothing more is reported, the macro is not defined, and
+  the next picture is read as usual. (`body-then`, `body-define`)
+- **`copy ... thru NAME`**, where NAME is a defined macro, takes the
+  macro; anything else is a body.
+
+## Macros
+
+```
+NAME = VARIABLE | LABEL .
+```
+
+- **A macro is defined when its `define` is parsed**, and stays
+  defined in the pictures after it until `undef`. A name that is a
+  macro is a use of it wherever it is met, except right after
+  `define` and `undef`.
+- **mppic does not yet expand macros** (Phase 7.2). At the first use
+  of one it stops checking the picture. groff reports the syntax
+  errors in the expansion, and mppic will too then. (`macros`)
+- **`define` or `undef` without a name** (a number, a string, a new
+  line, `;` or the end of the picture after it) is reported as
+  `can only define variable or placename` at the line of the bad
+  token. It is not a syntax error, and nothing is given up: the
+  keyword and the bad token are dropped, no body is read, and the
+  picture goes on. `define 3 box wid` is a syntax error before the
+  new line, and `define 3 {box}` runs `{box}` as a block. (`macros`)
+
+## Attributes
+
+```
+attributes = { attribute } .
+attribute  = ( "ht" | "wid" | "rad" | "diam" | "thick"
+             | "xslanted" | "yslanted" ) expr
+           | ( "up" | "down" | "left" | "right"
+             | "dotted" | "dashed" | "chop" | "fill" ) [ expr ]
+           | ( "from" | "to" | "at" ) position
+           | "with" with-what
+           | "by" expr-pair
+           | "then" | "invis" | "solid" | "same" | "cw" | "ccw"
+           | "ljust" | "rjust" | "above" | "below" | "aligned"
+           | "->" | "<-" | "<->"
+           | ( "color" | "outline" | "shaded" ) TEXT
+           | TEXT
+           | expr .
+with-what  = path [ [ "of" ] label-ref { ( "+" | "-" ) expr-pair } ]
+           | "." LABEL { "." LABEL } [ suffix ]
+           | ( "left" | "right" )
+           | "(" path "," path ")"
+           | position .
+path       = "." LABEL { "." LABEL } [ suffix ] | CORNER
+           | ( ".v" | ".mid" ) ref | ( "upper" | "lower" ) ( "left" | "right" )
+           | "left" | "right" .
+```
+
+- **Attributes come in any order**, any number of times. A bare expr
+  is one too: groff takes it as the size along the direction of
+  motion.
+- **`left of` and `right of` in an attribute start an expr.**
+  `line left of A.x` is `line` with the attribute `(left of A).x`.
+  `line left of A` is a syntax error before the new line: a place
+  alone is not an expr. Any other `left` or `right` is the direction
+  attribute, with an optional expr after it.
+- **`with`**: a corner, `.v`, `.mid`, `upper` or `lower` starts a
+  path. When `of` or a label follows the path, the whole is a place.
+  `with left of A` is a position, and `with left` is a path. `(`
+  followed by a corner or `.` is the pair of paths `(path, path)`.
+  Anything else is a position.
+- **`.v expr` and `.mid expr`** may give the expr as `` `expr' ``.
+
+## Expressions
+
+From the loosest to the tightest:
+
+| Level | Operators | Associates |
+|---|---|---|
+| or | `\|\|` | left |
+| and | `&&` | left |
+| equality | `==` `!=` | left |
+| relation | `<` `>` `<=` `>=` | left |
+| additive | `+` `-` | left |
+| multiplicative | `*` `/` `%` | left |
+| unary | `-` `!` | prefix |
+| power | `^` | right |
+| primary | | |
+
+`^` binds tighter than unary minus: `-2^2` is −4. Its right operand
+is a unary: `2^-1` is 0.5.
+
+```
+primary = NUMBER | VARIABLE
+        | "(" ... ")"
+        | func1 "(" any-expr ")" | func2 "(" any-expr "," any-expr ")"
+        | "rand" "(" [ any-expr ] ")"
+        | TEXT ( "==" | "!=" ) TEXT            (in an any-expr only)
+        | place [ ".x" | ".y" | ".ht" | ".wid" | ".rad" ] .
+func1   = "sin" | "cos" | "log" | "exp" | "sqrt" | "int" | "srand" .
+func2   = "atan2" | "max" | "min" .
+```
+
+A place alone is a position, not an expr. Where only an expr can be
+(an attribute's argument, `print`'s, the bounds of `for`), it is a
+syntax error before the token after it.
+
+### The contexts
+
+What an expression may turn out to be depends on where it is. The
+parser carries a set of three flags down the leftmost operand of each
+operator, and clears them for the other operands:
+
+- **P: a position may be here.** A place alone, or `(position)`, is
+  then a position, and an operator after a position ends the
+  expression. In P, `<` after an expr does not compare. It is left to
+  start `expr < position , position >`.
+- **A: an any-expr.** `TEXT == TEXT` and `TEXT != TEXT` may be a
+  primary. They may be an operand of `!`, `==`, `!=`, `&&` and `||`
+  too, but not of arithmetic.
+- **Q: an expr-pair may be here** (after `by`, and after `+` or `-`
+  following a position). `(expr, expr)` is then a pair.
+
+An `any-expr` (`pic.pdf`'s term) is wanted after `if`, after `=` and
+`:=`, in a function's arguments, between `` ` `` and `'th`, and in
+parentheses. An `expr` is wanted everywhere else.
+
+### Positions
+
+```
+item     = any-expr(P)
+           [ "," expr
+           | "between" position "and" position
+           | "of" "the" "way" "between" position "and" position
+           | "<" position "," position ">" ]
+           { ( "+" | "-" ) expr-pair } .      (the last only after a position)
+position = item .                             (which must be a position)
+expr-pair = expr "," expr | "(" expr "," expr ")" .
+```
+
+- **`(x, y)` against `(expr)`.** In parentheses where P holds, the
+  inside is an item: a position, an any-expr, or a pair of positions
+  `(A, B)`, which takes the x of the first and the y of the second.
+  `(1, 2)` is an item with a comma, so a position. Where P does not
+  hold, the inside is an any-expr, or, under Q, an expr-pair.
+- **`between ... and` against `&&`.** `and` is a keyword and `&&` an
+  operator, so they never meet. Only `and` follows `between`.
+- **A fraction before `of the way between`, `between` and `<`** is
+  an expr. With P, `<` belongs to the position, not to a comparison:
+  `1/3 < A, B >`.
+
+### Places
+
+```
+place     = label-ref [ suffix ]
+          | CORNER [ "of" ] label-ref
+          | ( ".v" | ".mid" ) ref "of" label-ref
+          | ( "upper" | "lower" ) ( "left" | "right" ) [ "of" ] label-ref
+          | ( "north" | "south" | "east" | "west" | "top" | "bottom"
+            | "start" | "end" | "center" | "left" | "right" ) "of" label-ref
+          | "Here" .
+label-ref = ( LABEL | [ ORDINAL | "`" any-expr "'th" ] [ "last" ] object-type )
+            { "." LABEL } .
+object-type = primitive | TEXT | "[" "]" .
+suffix    = CORNER | ( ".v" | ".mid" ) ref | ( "upper" | "lower" ) ( "left" | "right" ) .
+ref       = expr | "`" expr "'" .
+```
+
+- **Ordinals:** `1st`, `2nd`, `3rd` and `4th`... are ORDINAL tokens.
+  `` `expr'th `` is an ordinal from an expression. Each may be
+  followed by `last`: `2nd last box`.
+- **`left` and `right` in an expression or a position** always start
+  a place, `left of ...`, whatever follows them. So `x = left`,
+  `print A left` and `box at left` are syntax errors before the token
+  after `left`. (`syntax-errors`)
+- **`.x`, `.y`, `.ht`, `.wid` and `.rad`** after a place make a
+  scalar primary. `A.x` is a number, and `A.x, A.y` a position.
+
+## Errors
+
+The first syntax error is reported, and the picture is given up:
+
+```
+mppic:file:line: error: syntax error before 'X'
+mppic:file:line: error: syntax error before newline
+mppic:file:line: error: syntax error at end of picture
+mppic:file:line: error: giving up on this picture
+```
+
+- **X is the token as written in the picture**, except `:=`, which
+  gpic shows as `':'`. (`syntax-errors`)
+- **The line is the line of the token** the error is before.
+- **A picture cut short by the end of the file is parsed as it is.**
+  The messages for the end of the file (`end of file before .PE,
+  .PF, or .PY` and `.PS was here`) come when the lexer first reads
+  past the last line. With no new line at the end of the file, they
+  come before `syntax error at end of picture`. With one, they come
+  after `syntax error before newline`. (`eof-syntax`,
+  `eof-syntax-newline`)
+
+## Where mppic differs from groff
+
+- **Semantic errors first.** groff evaluates while it parses, so a
+  semantic error (`there is no variable 'x'`, `no 1st last []`,
+  `there is no place 'A'`...) can give up on the picture before a
+  syntax error mppic reports later in it. mppic builds nothing yet,
+  and reports only the syntax error. This will narrow as Phase 4 and
+  the phases after it add the evaluation.
+- **Error recovery across pictures** (decision 24, on purpose).
+  After a then, else, do or sh body that has no delimiter or no
+  closing one, groff seems to carry the body's state into the next
+  picture. Every picture after it in the file then reports
+  `missing closing delimiter` at its `.PE`. mppic treats each picture
+  on its own. The case tests keep such a body in the last picture of
+  its file.
+- **Unexpanded macros and for bodies.** See Bodies and Macros above:
+  groff finds the syntax errors in these when it runs them, and mppic
+  will once it runs them (Phase 7).

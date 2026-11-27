@@ -1,0 +1,12 @@
+mppic:syntax-errors.pic:4: error: syntax error before 'at'
+mppic:syntax-errors.pic:4: error: giving up on this picture
+mppic:syntax-errors.pic:8: error: syntax error before newline
+mppic:syntax-errors.pic:8: error: giving up on this picture
+mppic:syntax-errors.pic:11: error: syntax error at end of picture
+mppic:syntax-errors.pic:11: error: giving up on this picture
+mppic:syntax-errors.pic:13: error: syntax error before ':'
+mppic:syntax-errors.pic:13: error: giving up on this picture
+mppic:syntax-errors.pic:17: error: syntax error before newline
+mppic:syntax-errors.pic:17: error: giving up on this picture
+mppic:syntax-errors.pic:19: error: syntax error before '&&'
+mppic:syntax-errors.pic:19: error: giving up on this picture

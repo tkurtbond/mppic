@@ -1,0 +1,13 @@
+Macros: defined across pictures; checking stops at a use (Phase 7.2).
+% mppic: picture 1 (macros.pic:2): .PS
+% define m {box wid 1}
+% mppic: end of picture 1 (macros.pic:4): .PE
+% mppic: picture 2 (macros.pic:5): .PS
+% m; box
+% mppic: end of picture 2 (macros.pic:7): .PE
+% mppic: picture 3 (macros.pic:8): .PS
+% undef m; m wid 1
+% mppic: end of picture 3 (macros.pic:10): .PE
+% mppic: picture 4 (macros.pic:11): .PS
+% define 3 box wid
+% mppic: end of picture 4 (macros.pic:13): .PE

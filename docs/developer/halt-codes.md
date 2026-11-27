@@ -49,6 +49,7 @@ List each code here when it is assigned: the code, `HALT` or
 | 100 | `ASSERT` | `PicIO` | `WriteInt` was given a negative number |
 | 101 | `ASSERT` | `PicTables` | `Put` was given an entry that is in a table |
 | 102 | `ASSERT` | `PicFormat` | `Fixed`, `Scientific` or `General` was given a negative precision |
+| 103 | `ASSERT` | `PicParser` | a body was to be read when the token after the current one had already been read (peeked) |
 
 ## Checking again
 

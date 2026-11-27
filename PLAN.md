@@ -119,6 +119,11 @@ Made by the user on 2026-11-26, on the questions of §7.
     (2026-11-27). gpic writes a NUL byte between the quotes of
     `invalid sprintf conversion specifier ''`; mppic writes nothing
     there.
+24. **Each picture is read on its own after a bad body** (2026-11-27).
+    After a `then`, `else`, `do` or `sh` body with no delimiter or no
+    closing one, gpic reports `missing closing delimiter` in every
+    later picture of the file; mppic does not carry the error into
+    the next picture.
 
 ## Design
 
@@ -277,9 +282,9 @@ assigned.
 - Unit tests, and a list of groff's answers for the edge cases in
   `docs/dialect-notes.md`.
 
-## Phase 3: The lexer and the grammar
+## Phase 3: The lexer and the grammar [done]
 
-### Phase 3.1: `PicInput` and `PicLexer`
+### Phase 3.1: `PicInput` and `PicLexer` [done]
 
 - `PicInput`: a stack of input sources (file, string), each with a
   name and line number, that the lexer reads characters from. It
@@ -291,7 +296,7 @@ assigned.
   and every keyword.
 - Unit tests over token streams.
 
-### Phase 3.2: `docs/grammar.md` and `PicParser`
+### Phase 3.2: `docs/grammar.md` and `PicParser` [done]
 
 - Write out `pic.pdf` §21.2 as mppic resolves it: precedence, and the
   settling of each ambiguity of §5.1 (`(expr)` against `(x,y)`,
@@ -506,3 +511,35 @@ assigned.
   PicSprintfTest 29 of 29, and the 14 case tests. `%.1100f`, `%.900e`,
   `%.900g` and `%#.900g` of 5e-324 matched awk's `printf` byte for
   byte under both models (a check run once, not kept).
+- 2026-11-27: Phase 3 done. Written: `src/PicInput.Mod` (a stack of
+  sources, each ending at its first NUL; the end-of-file messages
+  given when the lexer first reads past the last line),
+  `src/PicLexer.Mod` (pic.pdf §21.1, and bodies read whole),
+  `src/PicParser.Mod` (recursive descent over the whole grammar, with
+  the contexts P, A and Q; it reports the first syntax error as gpic
+  does and builds nothing), `docs/grammar.md`, `tools/syntaxpass` and
+  `make corpus-syntax` (skipped where groff or the corpus is missing),
+  `test/PicLexerTest`, 9 case tests (`syntax-errors`, `eof-syntax`,
+  `eof-syntax-newline`, the five `body-*`, `macros`), halt code 103,
+  and the lexer and grammar sections of `docs/dialect-notes.md`. In
+  `src/PicFile.Mod`, the end-of-file messages became `ReportEnd` and
+  `Handler.Abandon`; `src/mppic.Mod` parses each picture as it echoes
+  it. Each rule was checked against groff 1.25.0's `pic -t`: about 250
+  probes, each run through both and their messages compared, all
+  agreeing. Verified: `make test` from clean passes under `-O2` and
+  `-OC`: PicLexerTest 82 of 82 and the earlier unit tests, and 23 of
+  23 case tests, whose expected messages are groff's. `make
+  corpus-syntax`: 3 of 3 inputs (pic.ms and the two pictures in
+  groff's test scripts) give no message groff does not; 14 of
+  pic.ms's 50 pictures are checked only up to their first macro use.
+  A mutation run, dropping the last word of one picture line of
+  pic.ms at a time (447 variants), found no syntax error mppic reports
+  where groff finds none. 8 variants give a different first error: 7
+  because groff reports a semantic error first, and 1 because groff's
+  error is in a macro's expansion. In 69 groff finds an error that
+  mppic does not: 66 after a macro use and 3 in a `for` body, which
+  are checked from Phase 7. Differences, in `docs/grammar.md`: groff's
+  semantic errors come first; macro uses and `for` bodies are not
+  checked yet; after a body with no closing delimiter, groff reports
+  one in every later picture of the file, and mppic does not (decision
+  24, the user's, 2026-11-27).

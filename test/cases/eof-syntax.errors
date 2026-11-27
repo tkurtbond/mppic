@@ -1,0 +1,4 @@
+mppic:eof-syntax.pic:3: error: end of file before .PE, .PF, or .PY
+mppic:eof-syntax.pic:1: error: .PS was here
+mppic:eof-syntax.pic:3: error: syntax error at end of picture
+mppic:eof-syntax.pic:3: error: giving up on this picture

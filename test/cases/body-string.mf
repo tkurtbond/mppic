@@ -1,0 +1,5 @@
+Strings are skipped in a body with any other delimiter.
+% mppic: picture 1 (body-string.pic:2): .PS
+% if 1 then X box "aXb" X else {circle}
+% box wid
+% mppic: end of picture 1 (body-string.pic:5): .PE

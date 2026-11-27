@@ -22,6 +22,13 @@ TYPE
 VAR
   compat*: BOOLEAN;  (* -C: .PS and .PE may be followed by any character *)
 
+(* Reports the end of file in a picture, as Handler.Abandon says. *)
+PROCEDURE ReportEnd*(file: ARRAY OF CHAR; line, start: LONGINT);
+BEGIN
+  PicIO.Error(file, line, "end of file before .PE, .PF, or .PY");
+  PicIO.Error(file, start, ".PS was here")
+END ReportEnd;
+
 (* A picture starts at line line of file; t[start .. start+len-1] is its
    .PS line, or len = 0 for a file that is one picture. *)
 PROCEDURE (h: Handler) Begin*(file: ARRAY OF CHAR; line: LONGINT;
@@ -48,10 +55,14 @@ PROCEDURE (h: Handler) End*(file: ARRAY OF CHAR; line: LONGINT;
 BEGIN
 END End;
 
-(* The file ended in a picture, before its end line; the errors have
-   been reported. *)
-PROCEDURE (h: Handler) Abandon*(file: ARRAY OF CHAR);
+(* The file ended in the picture that started at line start, before its
+   end line; line is the line after its last new line (the last line
+   itself, if the file does not end with one). Reports the end of file
+   as gpic does: line and start are where its two errors are reported.
+   A handler may report them later (PicInput.Reader does). *)
+PROCEDURE (h: Handler) Abandon*(file: ARRAY OF CHAR; line, start: LONGINT);
 BEGIN
+  ReportEnd(file, line, start)
 END Abandon;
 
 (* Whether the line t[s .. e-1] is the marker "." "P" c, for c one of
@@ -135,9 +146,7 @@ BEGIN
   ELSIF inPicture THEN
     (* as gpic: the line after the last new line *)
     IF t[len - 1] = 0AX THEN INC(line) END;
-    PicIO.Error(file, line, "end of file before .PE, .PF, or .PY");
-    PicIO.Error(file, startLine, ".PS was here");
-    h.Abandon(file)
+    h.Abandon(file, line, startLine)
   END
 END Process;
 
