@@ -1,0 +1,17 @@
+.PS
+# Bodies in delimiters other than braces, nested; a body on the line
+# after "then", "do" or "else"; a "by *" that would never end.
+if 1 then X if 1 then Y print "nested" Y X
+for i = 1 to 2 do
+{ print i }
+if 0 then { print "a" } else
+{ print "b" }
+for i = 1 to 10 by *-1 do { print "never" }
+copy thru % print "<$1 $2>" % until "END"
+1 2
+3 4
+END
+copy thru Q print "q $1" Q
+5
+6
+.PE

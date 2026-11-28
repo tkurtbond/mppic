@@ -282,6 +282,11 @@ Made by the user on 2026-11-26, on the questions of §7.
     groff draws `box rad r xslanted x` as a plain rounded box and says
     nothing; mppic draws the same and warns that the slant is ignored
     (the user, 2026-11-28; GPIC-BUGS.md §1).
+52. **A dashed or dotted spline is drawn dashed or dotted**
+    (2026-11-28). groff 1.25 draws it solid in troff mode, saying
+    nothing, and dashes it only in TeX mode (`-t`); mppic dashes it,
+    as `pic.pdf` §6.2 describes (the user, 2026-11-28; GPIC-BUGS.md
+    §3, dialect-notes "Differences from gpic, on purpose").
 
 ## Design
 
@@ -597,14 +602,14 @@ assigned.
   decision 12), `command`, `reset`, `sprintf` in text, `plot`.
 - The whole corpus runs without errors that groff does not give.
 
-## Phase 8: GNU extensions
+## Phase 8: GNU extensions [done]
 
 ### Phase 8.1: Shapes and lines [done]
 
 - `polygon` (groff 1.25), `xslanted`/`yslanted`, `aligned`,
   `thickness`, rounded boxes (`rad` on `box`).
 
-### Phase 8.2: What is left
+### Phase 8.2: What is left [done]
 
 - Go through `pic(1)` and `pic.pdf` section by section and list every
   feature with its test; implement or record what is missing.
@@ -1188,3 +1193,27 @@ assigned.
   pictures match, 2 differ on purpose, 0 pending, 0 failed. `make
   corpus-syntax`: 3 of 3. `make mpost`: 16 of 16. `make context`: 50
   of 50 typeset (32 with no graphic). `make images`: 12 of 12.
+- 2026-11-28: Phase 8.2 done. `pic(1)` and `pic.pdf` were gone
+  through section by section, each doubtful point probed with groff
+  1.25.0 as a black box; the list, each feature with its tests and
+  status, is `docs/features.md`. Implemented: `left A` and `right A`
+  (and before an ordinal, `last` or `` `e'th ``) as a place without
+  `of`, as groff (`IsSidePlace`; `line left A.x` stays a direction);
+  a corner word before `of` after a place is a suffix, so DWB's `A
+  north of A` is a syntax error as in groff; `until` takes only a
+  string, not `sprintf`; `-S` then `-U` gives groff's error; `-x` and
+  `-p` are ignored with groff's warning. Decided: a dashed or dotted
+  spline stays dashed (decision 52). Recorded: thirteen places where
+  the manuals and groff disagree (GPIC-BUGS.md §2, 8 to 20), the
+  spline in §3, and the notes in dialect-notes.md, including an arc
+  centre's rounding noise. New cases: `place-sides`, `body-delimiters`,
+  `mp-fillval`, `stdin-dash`, `help`, `version` and `compat-ends`;
+  more in `expr-errors`, `expr-variables`, `expr-undefined`,
+  `place-ordinals`, `place-text`, `place-labels`, `syntax-errors`,
+  `mf-figname`, `sh`, `copy-thru-errors` and `command`. No new halt
+  code. Verified: `make clean; make test` passes under `-O2` and
+  `-OC`: the unit tests and 134 of 134 case tests. `make oracle`: 28
+  of 28 cases match groff, 2 differ on purpose; 50 of 52 corpus
+  pictures match, 2 differ on purpose, 0 pending, 0 failed. `make
+  corpus-syntax`: 3 of 3. `make mpost`: 17 of 17. `make context`: 52
+  of 52 typeset (35 with no graphic). `make images`: 12 of 12.

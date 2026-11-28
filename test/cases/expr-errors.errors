@@ -15,3 +15,5 @@ mppic:expr-errors.pic:23: error: result of '^' operator out of range
 mppic:expr-errors.pic:23: error: giving up on this picture
 mppic:expr-errors.pic:26: error: division by zero
 mppic:expr-errors.pic:26: error: giving up on this picture
+mppic:expr-errors.pic:29: error: division by zero
+mppic:expr-errors.pic:29: error: giving up on this picture

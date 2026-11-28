@@ -23,3 +23,10 @@ vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, lengt
 draw (fullcircle xscaled 54 yscaled 36 shifted (27,0)) withpen pencircle scaled mppiclinewidth;
 label(textext("C"), (27,0));
 \stopMPcode
+\startuseMPgraphic{Foo_2}
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopuseMPgraphic
+\useMPgraphic{Foo_2}

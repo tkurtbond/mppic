@@ -1,2 +1,3 @@
 mppic:sh.pic:4: error: unsafe to run command ' echo "run" '; ignoring
 mppic:sh.pic:6: error: unsafe to run command ' echo run '; ignoring
+mppic:sh.pic:10: error: unsafe to run command ' echo m '; ignoring

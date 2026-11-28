@@ -40,3 +40,5 @@ mppic:place-ordinals.pic:66: error: there is no 1st spline
 mppic:place-ordinals.pic:66: error: giving up on this picture
 mppic:place-ordinals.pic:69: error: syntax error before 'move'
 mppic:place-ordinals.pic:69: error: giving up on this picture
+mppic:place-ordinals.pic:72: error: there is no 1st last line
+mppic:place-ordinals.pic:72: error: giving up on this picture

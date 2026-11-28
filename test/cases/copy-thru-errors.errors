@@ -9,3 +9,5 @@ mppic:copy-thru-errors.pic:17: error: syntax error before 'print'
 mppic:copy-thru-errors.pic:17: error: giving up on this picture
 mppic:copy-thru-errors.pic:19: error: syntax error before 'box'
 mppic:copy-thru-errors.pic:19: error: giving up on this picture
+mppic:copy-thru-errors.pic:23: error: syntax error before 'sprintf'
+mppic:copy-thru-errors.pic:23: error: giving up on this picture

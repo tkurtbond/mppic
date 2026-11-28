@@ -166,6 +166,54 @@ others, as each entry says.
    and lines**; groff writes the grey 1 - v for troff (`box fill 2` is
    `\D'Fg -1.000'`), which troff takes as 0, black, whatever colour
    the lines are. mppic fills it black too (`mp-closed`).
+8. **`pic(1)` says `print x y` writes `5 3`** in its example of `:=`;
+   groff writes the two values with nothing between them, `53`.
+   mppic copies groff. (`expr-variables`)
+9. **`pic(1)` says `&&` evaluates its right side only if its left is
+   true**, but groff evaluates both sides of `&&` and `||`: `print 0
+   && 1/0` and `print 1 || 1/0` are both `division by zero`. mppic
+   copies groff. (`expr-errors`)
+10. **`pic(1)` says a line is as thick as the type size** (10 points
+    at 10 points); groff draws the default line 0.4 points thick
+    (`.4 LW` in PostScript), and so does mppic (decision 36; every
+    `.mp` case, e.g. `aligned`).
+11. **`pic(1)`'s flowchart diamond does not work**: it draws an
+    `arrow` and then places the polygon `with .v2 at last line.end`,
+    but groff counts an arrow only as an `arrow`, never as a `line`
+    (`line ->` is a line), and reports `there is no 1st last line`.
+    mppic does the same. (`place-ordinals`)
+12. **groff accepts `-x` and `-p`, which `pic(1)` does not list**, and
+    warns that each is obsolete. mppic does the same.
+    (`ignored-options`)
+13. **`pic.pdf` says `.vertex` and `.midpoint` may be written without
+    their dots before `of`**; groff takes only `.v 2 of P`, and `vertex
+    2 of P` is `there is no variable 'vertex'`. mppic copies groff.
+    (`expr-undefined`)
+14. **`pic.pdf` says `copy thru` takes up to 9 arguments**; groff takes
+    `$10` and beyond. mppic copies groff. (`copy-thru`)
+15. **`pic.pdf` says `sh` macro-expands its text**; groff does not:
+    after `define m {box}`, `sh { echo m }` runs ` echo m `. mppic
+    copies groff. (`sh`; also §4.11)
+16. **`pic.pdf`'s grammar says a newline may not come between `then`
+    and an `if` body**; groff takes a body on the next line after
+    `then`, `else` or `do` (but a newline before `else` is an error).
+    mppic copies groff. (`body-delimiters`, `body-errors`)
+17. **`pic.pdf` says a backslash before a newline is ignored**, which
+    reads as joining the lines; groff takes it as a blank, so `pri\`
+    and `nt` on the next line are two names. mppic copies groff.
+    (`PicLexerTest`)
+18. **`pic.pdf` says an empty string is false for `&&` and `||`**, but
+    a string can't be an operand there: `x = "" || 1` is a syntax
+    error before `||` in groff. Only a comparison of strings can,
+    `("" == "") && 1`. mppic copies groff. (`syntax-errors`,
+    `expr-variables`)
+19. **`pic.pdf` says `at` sets an open object's centre, and that `from`
+    alone places an object as `at` does**; groff puts a line's start at
+    the `at` position, and ignores `from` on a box, circle or ellipse.
+    mppic copies groff. (`place-paths`)
+20. **`pic.pdf`'s grammar lists `xscaled` and `yscaled`**; groff knows
+    only `xslanted` and `yslanted`, and `box xscaled 1` is `there is no
+    variable 'xscaled'`. mppic copies groff. (`expr-undefined`)
 
 ## 3. Oddities
 
@@ -472,6 +520,10 @@ nothing on any of these, so none is in §4.
   - The strings of invisible objects are drawn.
 
   (`dump-lines`)
+- **A dashed or dotted spline is drawn solid in troff mode**, with no
+  warning, though `pic.pdf` §6.2 describes dashed splines and the TeX
+  mode (`-t`) dashes them. mppic dashes and dots them (decision 52).
+  (`mp-open`)
 
 ### Attributes
 

@@ -33,3 +33,7 @@ mppic [options] [file ...]
       Ignored, with a warning (gpic's TeX output).
   -z
       Ignored, with a warning (gpic's TeX output).
+  -x
+      Obsolete in gpic; ignored, with a warning.
+  -p
+      Obsolete in gpic; ignored, with a warning.

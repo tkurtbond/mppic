@@ -141,8 +141,13 @@ settled by running groff, is `docs/grammar.md`. In short:
   `-inf`), a position as `x, y`. It is done before the end of the
   statement is checked, so `print (1,2)*3` prints `1, 2` and then
   reports a syntax error. (`expr-arith`, `expr-positions`)
-- **`&&` and `||` evaluate both sides**: `0 && 1/0` is a division by
-  zero. (`expr-errors`)
+- **`&&` and `||` evaluate both sides**: `0 && 1/0` and `1 || 1/0`
+  are each a division by zero (GPIC-BUGS §2.9). (`expr-errors`)
+- **A place mppic computes by other steps than groff's** may differ
+  in its last bits, which `print` shows where the value should be 0:
+  after `arc`, `print last arc.c` is `2.77556e-17, 0.25` in mppic and
+  `1.53081e-17, 0.25` in groff. The drawing is the same within the
+  oracle's tolerance; no test pins the digits.
 - **The maths is libm's** (decision 25): `exp(x)` is `pow(10, x)`,
   `log` is to base 10, `%` is `fmod`. `max(1, NaN)` is NaN and
   `max(NaN, 1)` is 1, as C's `a > b ? a : b`. The log of a negative
@@ -313,9 +318,18 @@ capitalised; `here` is a variable). The cases are `place-*`.
   polygon's `.c` is the mean of its points. `.ht` and `.wid` are a
   closed object's, `.rad` a circle's or ellipse's (half its width) or
   an arc's, and anything else's 0, a box with rounded corners too. `nth box`, `` `expr'th box ``,
+  `left A` and `right A` (before a label, an ordinal, `last` or
+  `` ` ``, not `Here`) are `left of A` and `right of A`, in a position,
+  an expression, `with` and after `A:`; but after an object, `line
+  left A.x` is the direction `left` with the length `A.x`. A corner
+  word before `of` right after a label is that label's corner (DWB's
+  `A north of`), so `print A north of A` prints `A.n` and then is a
+  syntax error before `of`. (`place-sides`, `syntax-errors`)
   `nth last box` and `last box` count, from 1, the objects of that
   type in the picture, outside `[ ]` blocks, the number truncated;
-  `last []` and `nth []` are blocks. `there is no 3rd box` (and
+  `last []` and `nth []` are blocks. An `arrow` is counted only as an
+  `arrow`, and a `line ->` only as a `line`, so `arrow; ... last
+  line` is `there is no 1st last line` (GPIC-BUGS §2.11). `there is no 3rd box` (and
   `there is no 1st last box` for `last box`) and `there is no place
   'X'` give up on the picture.
 - **Labels**: `A: object` names the object, `A: position` the
@@ -447,7 +461,8 @@ cases are `dump-*`.
   `dashed`, in either order: `box dotted dashed` and `box dashed 0.2
   dotted` are dotted, 0.05 apart. `solid` does nothing: `box dashed
   solid` is dashed. groff dashes and dots boxes, lines, polygons, circles,
-  ellipses and arcs, but draws a spline whole. (`dump-attributes`)
+  ellipses and arcs, but draws a spline whole; mppic dashes a spline
+  too (decision 52, below). (`dump-attributes`, `mp-open`)
 - **`dashed` or `dotted` makes an invisible object visible**: `box
   invis dashed` is drawn dashed. (`dump-attributes`)
 - **`fill`** without a value takes `fillval`, and a `fill` without a
@@ -724,7 +739,9 @@ pinned by `macro-args`, `macro-errors` or `macro-draw`.
   empty. (`copy-thru`, `copy-thru-errors`)
 - **`sh`** runs its command, as written, with no macros expanded, only
   under `-U`; otherwise it is `unsafe to run command '...'; ignoring`,
-  not counted (decision 12). (`sh`, `sh-unsafe`)
+  not counted (decision 12). `-S` wins over `-U` in either order;
+  `-U` after `-S` is reported, `ignoring '-U' option; '-S' already
+  specified`, and not counted. (`sh`, `sh-unsafe`, `ignored-options`)
 - **`command`** writes its arguments, as `print` does, as a MetaPost
   comment, `% text`, in place among the objects (decision 45); groff
   passes them to troff. A picture with nothing drawn draws nothing,
@@ -766,8 +783,8 @@ and 23, follow C where glibc does not, and keep a NUL out of a
 message. The next two are decisions 24 and 29, and the rest avoid
 what look like groff's bugs, or follow `pic.pdf` where groff's reading
 is that of C's library, or follow from the colours ConTeXt knows and
-from setting troff's text with TeX, or are decisions 45 to 48,
-except the last, which is decision 10.
+from setting troff's text with TeX, or are decisions 45 to 48 and
+52, except the last, which is decision 10.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -778,9 +795,13 @@ except the last, which is decision 10.
   picture ignored`; gpic passes it to troff, which mppic does not
   write, and in its TeX mode gives a syntax error and abandons the
   picture. Elsewhere both give a syntax error. (`tex-and-dot-lines`)
-- **gpic's options that only change its TeX output** are ignored:
-  `-c` and `-z` with a warning, and `-t`, `-n`, `-D` and `-T dev`
-  silently. (`ignored-options`)
+- **gpic's options for its output formats** are ignored: `-c` and
+  `-z`, which change only its TeX output, with a warning, and
+  silently `-t` (TeX output), `-n` (troff output without groff's
+  extensions: open arrowheads, no fill), and `-D` and `-T dev`, which
+  gpic ignores too. gpic's obsolete `-x` and `-p` are ignored with
+  its warning, `command-line option '-x' is obsolete; ignoring`.
+  (`ignored-options`)
 - **`%#g` when rounding carries into a new digit**: glibc, and so gpic
   on Linux, writes `sprintf("%#g", 999999.5)` as `1.e+06`, dropping the
   zeros `#` keeps; C asks for `1.00000e+06`, which the BSDs' printf
@@ -829,7 +850,8 @@ except the last, which is decision 10.
   32). gpic draws
   none for a line, box, polygon, circle or arc, but a dashed ellipse
   whole and a dotted one as a few strokes that do not follow it.
-  A spline, which gpic never dashes, is drawn whole by both.
+  A spline, which gpic dashes only in its TeX mode, is drawn whole by
+  both.
 - **A slanted box counts in the picture's size by its slanted
   corners** (decision 49); gpic counts the upright box, so a slant
   that reaches past it can be cut off. (`dump-slant-size`)
@@ -885,6 +907,10 @@ except the last, which is decision 10.
 - **`copy thru` data at the end of a file with no new line** ends
   there; gpic runs away, taking memory without bound (`GPIC-BUGS.md`
   §1, 18). (`eof-copy-thru`)
+- **A dashed or dotted spline is dashed or dotted** (decision 52), as
+  `pic.pdf` describes and gpic's TeX mode draws it; in troff mode gpic
+  draws it solid, saying nothing. The geometry dump does not show
+  dashes, so the oracle cannot see this; `mp-open`'s `.mp` pins it.
 - **A picture is drawn where it is, unless it has a `figname`.**
   gpic, writing TeX, stores every picture in a box, `\graph` or its
   `figname`, and never places it: the document places it. mppic's

@@ -9,7 +9,9 @@ point is pinned by a case test, the test is named:
 `test/cases/<name>`.
 
 The tokens are PicLexer's (`pic.pdf` §21.1). `TEXT` is a string or
-`sprintf("format", expr, ...)`; `LABEL` is a name with a capital
+`sprintf("format", expr, ...)`, and `STRING` a string alone (a file
+name, or the word after `until`: `sprintf` there is a syntax error
+before it, as in gpic, `copy-thru-errors`); `LABEL` is a name with a capital
 first letter, and `VARIABLE` any other name. `{ x }` means x any
 number of times, `[ x ]` means x at most once, and `|` separates
 choices.
@@ -41,7 +43,7 @@ command  = primitive attributes
          | "up" | "down" | "left" | "right"
          | ( "print" | "command" ) args
          | "sh" BODY
-         | "copy" ( TEXT [ thru ] | thru )
+         | "copy" ( STRING [ thru ] | thru )
          | TROFFLINE
          | "for" VARIABLE "=" expr "to" expr [ "by" [ "*" ] expr ] "do" BODY
          | "if" any-expr "then" BODY [ "else" BODY ]
@@ -52,22 +54,23 @@ command  = primitive attributes
 primitive = "box" | "circle" | "ellipse" | "polygon" | "arc" | "line"
           | "arrow" | "spline" | "move" .
 args      = ( TEXT | item ) { TEXT | item } .
-thru      = "thru" ( BODY | MACRO ) [ "until" TEXT ] .
+thru      = "thru" ( BODY | MACRO ) [ "until" STRING ] .
 ```
 
 - **After `LABEL :`**, separators may come before the position or
   command. A position is taken when the next token starts an
   expression. The exceptions are a `VARIABLE` before `=` or `:=`, a
-  `LABEL` before `:`, and `left` or `right` not before `of`: each of
-  these starts a command.
+  `LABEL` before `:`, and `left` or `right` not before `of`, a
+  `LABEL`, an `ORDINAL`, `last` or `` ` ``: each of these starts a
+  command. (`place-sides`)
 - **The arguments of `print` and `command`** are `TEXT` or `item`,
   each an `expr`, not an `any-expr`. So `print 1 && "a"=="b"` is a
   syntax error before `"a"`, but `print ("a"=="a")` is not. `left`
-  and `right` always start an argument, as `left of ...`.
+  and `right` always start an argument, as `left of ...` or `left A`.
   (`syntax-errors`)
 - **`copy` with neither a file nor `thru`** is a syntax error before
   the token after it.
-- **`copy TEXT`** puts the file's text in as input after the token that
+- **`copy STRING`** puts the file's text in as input after the token that
   follows the command. **`copy` with `thru`** puts each line of its
   data in its body, which is run as input after that token, and reads
   the next line once that has been read; with no file, the data is the
@@ -179,7 +182,8 @@ path       = "." LABEL { "." LABEL } [ suffix ] | CORNER
   attribute, with an optional expr after it.
 - **`with`**: a corner, `.v`, `.mid`, `upper` or `lower` starts a
   path. When `of` or a label follows the path, the whole is a place.
-  `with left of A` is a position, and `with left` is a path. `(`
+  `with left of A` and `with left A` are positions, and `with left`
+  is a path. `(`
   followed by a corner or `.` is the pair of paths `(path, path)`.
   Anything else is a position.
 - **`.v expr` and `.mid expr`** may give the expr as `` `expr' ``.
@@ -276,13 +280,16 @@ place     = label-ref [ suffix ]
           | CORNER [ "of" ] label-ref
           | ( ".v" | ".mid" ) ref "of" label-ref
           | ( "upper" | "lower" ) ( "left" | "right" ) [ "of" ] label-ref
+          | ( "left" | "right" ) [ "of" ] label-ref
           | ( "north" | "south" | "east" | "west" | "top" | "bottom"
-            | "start" | "end" | "center" | "left" | "right" ) "of" label-ref
+            | "start" | "end" | "center" ) "of" label-ref
           | "Here" .
 label-ref = ( LABEL | [ ORDINAL | "`" any-expr "'th" ] [ "last" ] object-type )
             { "." LABEL } .
 object-type = primitive | TEXT | "[" "]" .
-suffix    = CORNER | ( ".v" | ".mid" ) ref | ( "upper" | "lower" ) ( "left" | "right" ) .
+suffix    = CORNER | ( ".v" | ".mid" ) ref | ( "upper" | "lower" ) ( "left" | "right" )
+          | ( "north" | "south" | "east" | "west" | "top" | "bottom"
+            | "start" | "end" | "center" | "left" | "right" ) (* before "of" *) .
 ref       = expr | "`" expr "'" .
 ```
 
@@ -293,9 +300,15 @@ ref       = expr | "`" expr "'" .
   `` `expr'th `` is an ordinal from an expression. Each may be
   followed by `last`: `2nd last box`.
 - **`left` and `right` in an expression or a position** always start
-  a place, `left of ...`, whatever follows them. So `x = left`,
+  a place, `left of A` or `left A` (before a label, an ordinal, `last`
+  or `` ` ``, but not `Here`), whatever follows them. So `x = left`,
   `print A left` and `box at left` are syntax errors before the token
-  after `left`. (`syntax-errors`)
+  after `left`. (`syntax-errors`, `place-sides`)
+- **A corner word before `of`, after a label-ref** (DWB's `A north
+  of`) is the label's corner, and the `of` is then a syntax error:
+  `print A north of A` prints `A.n`, then fails before `of`, as in
+  gpic. After a dotted corner it is not: `A.n north of A` is two
+  places. (`syntax-errors`)
 - **`.x`, `.y`, `.ht`, `.wid` and `.rad`** after a place make a
   scalar primary. `A.x` is a number, and `A.x, A.y` a position.
 - **`upper left` and the like** are a suffix written without a dot,

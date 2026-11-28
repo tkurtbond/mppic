@@ -333,6 +333,19 @@ BEGIN
     & (Peek() = PicLexer.Of)
 END IsSideOf;
 
+(* Whether tok is "left" or "right" starting a place: before "of", or,
+   as gpic, before a label, an ordinal or "last" ("left A"). *)
+PROCEDURE IsSidePlace(): BOOLEAN;
+  VAR k: INTEGER;
+BEGIN
+  IF (tok.kind = PicLexer.Left) OR (tok.kind = PicLexer.Right) THEN
+    k := Peek()
+  ELSE k := PicLexer.EOF
+  END;
+  RETURN (k = PicLexer.Of) OR (k = PicLexer.Label) OR (k = PicLexer.Ordinal)
+    OR (k = PicLexer.Last) OR (k = PicLexer.Backquote)
+END IsSidePlace;
+
 (* Whether tok starts an expression (not counting "left of"). *)
 PROCEDURE IsExprStart(): BOOLEAN;
   VAR k: INTEGER;
@@ -572,19 +585,6 @@ BEGIN
   v.obj := NIL
 END VertexOf;
 
-(* A corner or reference point after a label, if there is one, taken
-   of v. *)
-PROCEDURE Suffix(VAR v: Value);
-  VAR n: Value; c: INTEGER; mid: BOOLEAN;
-BEGIN
-  IF tok.kind = PicLexer.Corner THEN c := tok.sub; Advance; CornerOf(c, v)
-  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
-    mid := tok.kind = PicLexer.DotMid; RefPoint(n); VertexOf(n.x, mid, v)
-  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN
-    UpperLower(c); CornerOf(c, v)
-  END
-END Suffix;
-
 (* The corner "north" ... "center", "left" or "right" names, before
    "of". *)
 PROCEDURE SideCorner(k: INTEGER): INTEGER;
@@ -602,7 +602,24 @@ BEGIN
   RETURN c
 END SideCorner;
 
-(* A place; tok starts one (IsPlaceStart or IsSideOf); v := its value.
+(* A corner or reference point after a label, if there is one, taken
+   of v. *)
+PROCEDURE Suffix(VAR v: Value);
+  VAR n: Value; c: INTEGER; mid: BOOLEAN;
+BEGIN
+  IF tok.kind = PicLexer.Corner THEN c := tok.sub; Advance; CornerOf(c, v)
+  ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
+    mid := tok.kind = PicLexer.DotMid; RefPoint(n); VertexOf(n.x, mid, v)
+  ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN
+    UpperLower(c); CornerOf(c, v)
+  ELSIF (tok.kind >= PicLexer.North) & (tok.kind <= PicLexer.Center) OR IsSideOf() THEN
+    (* as gpic, DWB's "A north of": the corner is A's, and "of" is then
+       a syntax error *)
+    c := SideCorner(tok.kind); Advance; CornerOf(c, v)
+  END
+END Suffix;
+
+(* A place; tok starts one (IsPlaceStart or IsSidePlace); v := its value.
    Here is the current position; an object named alone is at its
    place, and v.obj is it. A place not known makes the picture
    inexact. *)
@@ -623,7 +640,10 @@ BEGIN
     Advance; v.kind := KPos; v.obj := NIL;
     v.x := PicObjects.here.x; v.y := PicObjects.here.y;
     IF PicObjects.lost THEN unknown := TRUE END
-  ELSE (* north ... center, left, right: before "of" *)
+  ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN  (* "left [of] A" *)
+    c := SideCorner(k); Advance; IF tok.kind = PicLexer.Of THEN Advance END;
+    LabelRef(v); CornerOf(c, v)
+  ELSE (* north ... center: before "of" *)
     c := SideCorner(k); Advance; Expect(PicLexer.Of); LabelRef(v); CornerOf(c, v)
   END;
   v.kind := KPos
@@ -737,7 +757,7 @@ BEGIN
   ELSIF (k >= PicLexer.Sin) & (k <= PicLexer.Srand) THEN Function(v)
   ELSIF IsText() & (A IN ctx) THEN TextCompare(v)
   ELSIF IsPlaceStart() OR (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
-    Place(v);  (* in an expression, "left" can only start "left of" *)
+    Place(v);  (* in an expression, "left" can only start a place *)
     k := tok.kind;
     IF (k >= PicLexer.DotX) & (k <= PicLexer.DotRad) THEN
       IF k = PicLexer.DotY THEN v.x := v.y
@@ -1021,7 +1041,7 @@ BEGIN
   ELSIF k = PicLexer.Dot THEN
     RelativePath(r, FALSE); withX := r; paired := FALSE; PicObjects.WithPath(s)
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
-    IF Peek() = PicLexer.Of THEN Position(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
+    IF IsSidePlace() THEN Position(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
     ELSE RelativePath(r, FALSE); PicObjects.WithCorner(s, r.c, r.c)
     END
   ELSIF (k = PicLexer.LParen) & ((Peek() = PicLexer.Corner) OR (ahead.kind = PicLexer.Dot)) THEN
@@ -1454,7 +1474,9 @@ BEGIN
   ELSE SyntaxError; RETURN
   END;
   Advance; until := NIL;
-  IF tok.kind = PicLexer.Until THEN Advance; Text(until) END;
+  IF tok.kind = PicLexer.Until THEN  (* a string, not sprintf, as gpic *)
+    Advance; until := tok.text; Expect(PicLexer.String)
+  END;
   IF ~quit THEN
     NEW(th); th.body := PicLexer.Checked(body); th.until := until; th.fromFile := file; th.pos := 0;
     IF file THEN
@@ -1668,7 +1690,7 @@ BEGIN
   IF k = PicLexer.Variable THEN
     command := (Peek() = PicLexer.Assign) OR (ahead.kind = PicLexer.ColonAssign)
   ELSIF k = PicLexer.Label THEN command := Peek() = PicLexer.Colon
-  ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN command := ~IsSideOf()
+  ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN command := ~IsSidePlace()
   ELSE command := ~IsExprStart()
   END;
   IF command THEN Command(block)

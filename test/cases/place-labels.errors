@@ -21,3 +21,5 @@ mppic:place-labels.pic:37: error: there is no place 'Z'
 mppic:place-labels.pic:37: error: giving up on this picture
 mppic:place-labels.pic:43: error: syntax error before '}'
 mppic:place-labels.pic:43: error: giving up on this picture
+0.375, 0
+1.125, 0

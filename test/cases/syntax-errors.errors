@@ -10,3 +10,11 @@ mppic:syntax-errors.pic:17: error: syntax error before newline
 mppic:syntax-errors.pic:17: error: giving up on this picture
 mppic:syntax-errors.pic:19: error: syntax error before '&&'
 mppic:syntax-errors.pic:19: error: giving up on this picture
+0.375, 0.25
+mppic:syntax-errors.pic:25: error: syntax error before 'of'
+mppic:syntax-errors.pic:25: error: giving up on this picture
+0, 0
+mppic:syntax-errors.pic:28: error: syntax error before 'of'
+mppic:syntax-errors.pic:28: error: giving up on this picture
+mppic:syntax-errors.pic:31: error: syntax error before 'of'
+mppic:syntax-errors.pic:31: error: giving up on this picture

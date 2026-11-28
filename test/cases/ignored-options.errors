@@ -1,2 +1,5 @@
 mppic: warning: option -c is ignored: it changes only gpic's TeX output
 mppic: warning: option -z is ignored: it changes only gpic's TeX output
+mppic: warning: command-line option '-x' is obsolete; ignoring
+mppic: warning: command-line option '-p' is obsolete; ignoring
+mppic: error: ignoring '-U' option; '-S' already specified

@@ -86,8 +86,13 @@ PROCEDURE SetSafer(): BOOLEAN;
 BEGIN safer := TRUE; saferGiven := TRUE; RETURN TRUE
 END SetSafer;
 
+(* -U: as gpic, an error that does not count after -S, and -S wins *)
 PROCEDURE SetUnsafe(): BOOLEAN;
-BEGIN unsafe := TRUE; RETURN TRUE
+BEGIN
+  IF saferGiven THEN
+    PicIO.ErrorUncounted("", 0, "ignoring '-U' option; '-S' already specified")
+  END;
+  unsafe := TRUE; RETURN TRUE
 END SetUnsafe;
 
 PROCEDURE SetCompat(): BOOLEAN;
@@ -109,6 +114,19 @@ BEGIN
   PicIO.Warning("", 0, "option -c is ignored: it changes only gpic's TeX output");
   RETURN TRUE
 END IgnoreC;
+
+(* -x, -p: gpic's obsolete options, ignored with its warning *)
+PROCEDURE IgnoreX(): BOOLEAN;
+BEGIN
+  PicIO.Warning("", 0, "command-line option '-x' is obsolete; ignoring");
+  RETURN TRUE
+END IgnoreX;
+
+PROCEDURE IgnoreP(): BOOLEAN;
+BEGIN
+  PicIO.Warning("", 0, "command-line option '-p' is obsolete; ignoring");
+  RETURN TRUE
+END IgnoreP;
 
 PROCEDURE IgnoreZ(): BOOLEAN;
 BEGIN
@@ -151,6 +169,8 @@ BEGIN
     "Accepted for gpic's sake; ignored.", IgnoreArg));
   Opt("c", "", "Ignored, with a warning (gpic's TeX output).", IgnoreC);
   Opt("z", "", "Ignored, with a warning (gpic's TeX output).", IgnoreZ);
+  Opt("x", "", "Obsolete in gpic; ignored, with a warning.", IgnoreX);
+  Opt("p", "", "Obsolete in gpic; ignored, with a warning.", IgnoreP);
   parser.ParseArguments(1)
 END ParseCommandLine;
 

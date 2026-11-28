@@ -19,3 +19,9 @@ copy thru { print "d" $1 } ; print "x"
 copy thru { print $1 } box
 1
 .PE
+.PS
+copy thru { print "<$1>" } until sprintf("END")
+a
+END
+b
+.PE

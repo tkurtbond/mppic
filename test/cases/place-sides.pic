@@ -1,0 +1,15 @@
+.PS
+# "left" and "right" before a label, an ordinal, "last" or `e'th are
+# the label's corner, as "left of" is, in gpic.
+A: box wid 2; box
+print left A; print right 2nd box; print right A + (1,0)
+print left last box; print left `1'th box
+print left A.x; print 2 * right A.x + 1
+L: left A; print L
+box at right A
+line from left A to right A
+circle with .n at left A
+box with left A at 0,-2
+# but after "line", "left" is a direction, and A.x its length
+line left A.x; print last line.end
+.PE

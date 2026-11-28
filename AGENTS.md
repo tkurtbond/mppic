@@ -46,8 +46,10 @@ images`), and Phase 6.3, text and colour (`PicColours`, `PicTroff`,
 Phase 7.3, files and commands (`copy`, `copy thru`, `sh`, `command`,
 `plot`, `.PS <`, lines starting with `.` as tokens), and Phase 8.1,
 shapes and lines (rounded boxes, `xslanted`, `yslanted`, `aligned`;
-`PicOutput`'s `RoundedBox`, `PicObjects.SlantCorners`). Phase 8.2 is
-next. See PLAN.md's State.
+`PicOutput`'s `RoundedBox`, `PicObjects.SlantCorners`), and Phase
+8.2, what was left (`left A`, `docs/features.md`: every feature of
+`pic(1)` and `pic.pdf` with its test). Phase 9.1 is next. See
+PLAN.md's State.
 
 ## Reference material
 
