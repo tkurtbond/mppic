@@ -1070,7 +1070,7 @@ BEGIN
     ELSIF k = PicLexer.Thickness THEN
       Advance; Expr({}, v); PicObjects.SetThickness(s, v.x)
     ELSIF (k = PicLexer.XSlanted) OR (k = PicLexer.YSlanted) THEN
-      Advance; Expr({}, v)
+      Advance; Expr({}, v); PicObjects.SetSlant(s, k = PicLexer.YSlanted, v.x)
     ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN
       Advance;
       IF IsExprStart() THEN Expr({}, v); PicObjects.SetDirectionOf(s, Direction(k), TRUE, v.x)
@@ -1112,8 +1112,8 @@ BEGIN
     ELSIF k = PicLexer.Rjust THEN Advance; PicObjects.Justify(s, PicObjects.RJust)
     ELSIF k = PicLexer.Above THEN Advance; PicObjects.Justify(s, PicObjects.Above)
     ELSIF k = PicLexer.Below THEN Advance; PicObjects.Justify(s, PicObjects.Below)
-    ELSIF (k = PicLexer.Solid) OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned) THEN
-      Advance
+    ELSIF k = PicLexer.Aligned THEN Advance; s.aligned := TRUE
+    ELSIF k = PicLexer.Solid THEN Advance
     ELSIF k = PicLexer.Color THEN Advance; Text(r); PicObjects.SetColour(s, r)
     ELSIF k = PicLexer.Outline THEN Advance; Text(r); PicObjects.SetOutline(s, r)
     ELSIF k = PicLexer.Shaded THEN Advance; Text(r); PicObjects.SetShade(s, r)
@@ -1212,13 +1212,23 @@ BEGIN
 END CheckFill;
 
 (* An object of the kind given: its attributes, then the object placed,
-   if the picture is not given up; a label names it. *)
+   if the picture is not given up; a label names it. A box both rounded
+   and slanted is drawn rounded, as groff's, with a warning
+   (decision 51). *)
 PROCEDURE Object(VAR s: PicObjects.Spec);
-  VAR o: PicObjects.Object;
+  VAR o: PicObjects.Object; file: PicInput.Name; line: LONGINT;
 BEGIN
+  line := PicLexer.MessageLine();
   Attributes(s);
   IF ~quit THEN CheckFill(s); ResolveWith(s, NIL) END;
-  IF ~quit THEN PicObjects.Make(s, o); boundObj := o END
+  IF ~quit THEN
+    PicObjects.Make(s, o); boundObj := o;
+    IF (s.kind = PicObjects.Box) & ((s.xslant # 0) OR (s.yslant # 0))
+      & (o(PicObjects.Closed).rad > 0) THEN
+      file := PicInput.File();
+      PicIO.Warning(file^, line, "a box with rounded corners is not slanted")
+    END
+  END
 END Object;
 
 (* A "[ ]" block, after its "[": its statements, laid out in a scope of

@@ -1,0 +1,2 @@
+groff leaves a box's slant out of the picture's size; mppic counts
+it (decision 49, docs/dialect-notes.md).

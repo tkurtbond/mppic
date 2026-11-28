@@ -126,6 +126,52 @@ BEGIN
   IF st.outline THEN Points("polygon", p, n) END
 END Polygon;
 
+(* As groff draws it, primitive by primitive: "fillcircle" four times
+   and "filled" twice, then "arc" four times and "line" four times, the
+   sides drawn even if they have no length. *)
+PROCEDURE (d: Driver) RoundedBox*(c: Point; wid, ht, r: LONGREAL; VAR st: PicOutput.Style);
+  VAR l, b, rt, t: LONGREAL; k: ARRAY 4 OF Point; p: ARRAY 4 OF Point; i: INTEGER;
+
+  PROCEDURE Set(VAR p: Point; x, y: LONGREAL);
+  BEGIN
+    p.x := x; p.y := y
+  END Set;
+
+  PROCEDURE Arc(sx, sy: LONGREAL; c: Point; ex, ey: LONGREAL);
+    VAR s, e: Point;
+  BEGIN
+    Set(s, sx, sy); Set(e, ex, ey);
+    PicIO.WriteString("arc"); WritePoint(s); WritePoint(c); WritePoint(e); PicIO.WriteLn
+  END Arc;
+
+  PROCEDURE Side(x0, y0, x1, y1: LONGREAL);
+    VAR q: ARRAY 2 OF Point;
+  BEGIN
+    Set(q[0], x0, y0); Set(q[1], x1, y1); Points("line", q, 2)
+  END Side;
+
+BEGIN
+  l := c.x - wid / 2; rt := c.x + wid / 2; b := c.y - ht / 2; t := c.y + ht / 2;
+  (* the corners' centers: upper right, upper left, lower left, lower right *)
+  Set(k[0], rt - r, t - r); Set(k[1], l + r, t - r);
+  Set(k[2], l + r, b + r); Set(k[3], rt - r, b + r);
+  IF st.fill THEN
+    FOR i := 0 TO 3 DO
+      PicIO.WriteString("fillcircle"); WritePoint(k[i]); Number(r); PicIO.WriteLn
+    END;
+    Set(p[0], rt, t - r); Set(p[1], l, t - r); Set(p[2], l, b + r); Set(p[3], rt, b + r);
+    Points("filled", p, 4);
+    Set(p[0], rt - r, t); Set(p[1], l + r, t); Set(p[2], l + r, b); Set(p[3], rt - r, b);
+    Points("filled", p, 4)
+  END;
+  IF st.outline THEN
+    Arc(l, b + r, k[2], l + r, b); Arc(l + r, t, k[1], l, t - r);
+    Arc(rt, t - r, k[0], rt - r, t); Arc(rt - r, b, k[3], rt, b + r);
+    Side(l, b + r, l, t - r); Side(l + r, t, rt - r, t);
+    Side(rt, t - r, rt, b + r); Side(rt - r, b, l + r, b)
+  END
+END RoundedBox;
+
 PROCEDURE (d: Driver) Circle*(c: Point; r: LONGREAL; VAR st: PicOutput.Style);
 BEGIN
   IF st.fill THEN PicIO.WriteString("fillcircle"); WritePoint(c); Number(r); PicIO.WriteLn END;
@@ -212,9 +258,9 @@ BEGIN
 END Spline;
 
 (* "text x y k n [ljust|rjust] [above|below] "s"", with each " and \
-   in s after a \. *)
+   in s after a \. The angle is not written (geometry-dump.md). *)
 PROCEDURE (d: Driver) Text*(c: Point; str: PicObjects.String; k, n: INTEGER;
-  colour: Ropes.Rope);
+  colour: Ropes.Rope; angle: LONGREAL);
   VAR i, len: LONGINT; ch: CHAR; s: Ropes.Rope; just: SET;
 BEGIN
   s := str.text; just := str.just;

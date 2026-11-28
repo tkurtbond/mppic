@@ -203,12 +203,31 @@ capitalised; `here` is a variable). The cases are `place-*`.
   `diam / 2` (the last of the two given counts) or `circlerad`. A
   negative size is used as it is: `box wid -1` leaves Here at
   (-1, 0). (`place-closed`)
-- **Attributes an object does not take are ignored**: `rad` and `diam`
-  on a box, `ht` and `wid` on a circle, `rad` on an ellipse, `ht` and
+- **Attributes an object does not take are ignored**: `ht` and `wid`
+  on a circle, `rad` on an ellipse, `ht` and
   `wid` on a move (on a line, spline or arc they size its arrowheads:
   see Arrowheads), and on a box, circle, ellipse or text a direction
   (`box up` goes right, if that is the direction) or a bare expression
   (`box 3`). (`place-closed`, `place-lines`)
+- **A box with rounded corners** takes its radius from `rad`, or
+  `diam / 2` (the last of the two given counts), or `boxrad` (0 at
+  first) where neither is given; a negative radius counts as its
+  size, and one more than half the box's shorter side as that half.
+  A radius of 0 is a plain box. Its corners `.ne`, `.nw`, `.se` and
+  `.sw` are the points halfway round its arcs, at r(1 - 1/sqrt 2) in
+  from the upright box's corners, in `with` and in places; its other
+  corners are the upright box's. (`dump-rounded`)
+- **A slanted box**, `xslanted x` and `yslanted y` (each 0 at first,
+  the last given counts), is a parallelogram: from its corner at minus
+  half its width and height from its centre, the next corner is its
+  width along and y up, the next its width and x along and its height
+  and y up, and the last x along and its height up. The width and
+  height keep their signs, so `box ht -1 xslanted 0.2` has its foot
+  moved, not its top. Its place, its corners and its `with` are the
+  upright box's: the slant moves none of them. A box with rounded
+  corners is not slanted: groff drops the slant silently, mppic warns
+  `a box with rounded corners is not slanted` (decision 51).
+  (`dump-slanted`, `rounded-slanted`)
 - **Changing the direction does not move Here**: after `box ht 2; up`
   the next box starts at (0.75, 0). (`place-closed`)
 - **A line, arrow, spline, move or polygon** is a path of segments,
@@ -293,7 +312,7 @@ capitalised; `here` is a variable). The cases are `place-*`.
   of`, `upper left of`, `bottom of`; not `bot of`, a variable), but a
   polygon's `.c` is the mean of its points. `.ht` and `.wid` are a
   closed object's, `.rad` a circle's or ellipse's (half its width) or
-  an arc's, and anything else's 0. `nth box`, `` `expr'th box ``,
+  an arc's, and anything else's 0, a box with rounded corners too. `nth box`, `` `expr'th box ``,
   `nth last box` and `last box` count, from 1, the objects of that
   type in the picture, outside `[ ]` blocks, the number truncated;
   `last []` and `nth []` are blocks. `there is no 3rd box` (and
@@ -395,6 +414,22 @@ cases are `dump-*`.
   spline through its points, a polygon through its points and back; a
   move and an invisible object not at all, nor an invisible object's
   arrowheads. (`dump-closed`, `dump-lines`, `dump-paths`, `dump-arcs`)
+- **A box with rounded corners** is drawn as its four arcs,
+  counter-clockwise from the lower left one, then its four sides, from
+  the left counter-clockwise, each drawn even where it has no length;
+  filled, it is four discs at the arcs' centres and two rectangles,
+  one the box less r at the top and bottom, the other less r at the
+  left and right, all before the outline. Dashed or dotted, it is
+  dashed or dotted along the whole outline. A slanted box is drawn as
+  a polygon from its lower right corner, counter-clockwise; the slant
+  is left out of the bounding box, which mppic counts (decision 49:
+  see Differences). (`dump-rounded`, `dump-slanted`)
+- **`aligned`** turns an object's strings about their place to the
+  direction from its start to its end: on a line, arrow, spline,
+  polygon or arc, but not a move or a box, circle, ellipse or text,
+  nor an object whose start is its end. Only groff's PostScript and
+  PDF drivers draw it; mppic draws it in both its forms, and the
+  geometry dump leaves it out. (`aligned`)
 - **Strings** are centred at the centre of a box, circle, ellipse, text
   or arc, halfway from the start of a line or spline to its end (not
   at the middle of its path: `line "a" right 1 then up 1` puts it at
@@ -795,6 +830,13 @@ except the last, which is decision 10.
   none for a line, box, polygon, circle or arc, but a dashed ellipse
   whole and a dotted one as a few strokes that do not follow it.
   A spline, which gpic never dashes, is drawn whole by both.
+- **A slanted box counts in the picture's size by its slanted
+  corners** (decision 49); gpic counts the upright box, so a slant
+  that reaches past it can be cut off. (`dump-slant-size`)
+- **A box with rounded corners that is given a slant** is drawn
+  rounded and not slanted, as gpic draws it, but mppic warns `a box
+  with rounded corners is not slanted` at the line of the box
+  (decision 51); gpic says nothing. (`rounded-slanted`)
 - **An empty colour name is black**, like an unknown one; in groff
   it is the colour before the current one (`GPIC-BUGS.md` §1, 16).
   (`colour`)

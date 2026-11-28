@@ -34,7 +34,7 @@ are written with four decimals; one nearer 0 than 0.00005 is written
 | Line | Meaning |
 |---|---|
 | `bbox x0 y0 x1 y1` | the picture's bounding box, lower left and upper right |
-| `polygon n p1 … pn` | a closed polygon: a box, from its lower right corner counter-clockwise, a `polygon`, through its points, or an arrowhead's outline |
+| `polygon n p1 … pn` | a closed polygon: a box, upright or slanted, from its lower right corner counter-clockwise, a `polygon`, through its points, or an arrowhead's outline |
 | `filled n p1 … pn` | a filled polygon: a box, polygon or solid arrowhead |
 | `line n p1 … pn` | an open polyline: a line or arrow, or a stroke of an open arrowhead |
 | `spline n p1 … pn` | a spline from p1 to pn, guided by the points between |
@@ -63,6 +63,15 @@ for `above` or `below`, and where it starts for `ljust` or `rjust`.
   groff draws it, the `filled`, `fillcircle` or `fillellipse` first
   and then its outline (none if it is invisible). The fill's value is
   not in the dump.
+- **A box with rounded corners** is drawn as groff draws it, with no
+  primitive of its own: four `arc`s, counter-clockwise from the lower
+  left corner's, then four `line 2` sides, from the left
+  counter-clockwise, even a side of no length; filled, four
+  `fillcircle`s at the arcs' centres (upper right, upper left, lower
+  left, lower right) and two `filled` rectangles come first.
+  `tools/dashjoin` passes such a run of four quarter arcs of one
+  radius, and the sides after them, through as they are, since the
+  gaps between them are not dashes.
 - **Not drawn**: invisible objects (their strings are, and a box's,
   circle's or ellipse's fill), moves, a line or spline with a head but
   no length (groff reports it), and an empty string `""`, which still
@@ -71,7 +80,12 @@ for `above` or `below`, and where it starts for `ljust` or `rjust`.
   decision 8, where groff draws many short ones, and a dot as a line
   of no length; groffdump joins them, through `tools/dashjoin`, into
   what mppic writes), line thickness, colour, and `aligned`. They do
-  not move what is drawn.
+  not move what is drawn. A dashed or dotted box with rounded corners
+  is not compared: groff dashes or dots its whole outline, arcs and
+  all, and dashjoin cannot join those back into arcs; the corpus
+  pictures with one are listed as differing in `tools/corpus-pending`
+  (pic.ms 48), and the cases leave them to `.mp` and `.mf` files
+  (`rounded-dashed`).
 
 ## Example
 

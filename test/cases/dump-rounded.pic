@@ -1,0 +1,9 @@
+.PS
+# Rounded boxes: rad, diam, boxrad, a radius clamped to half the
+# shorter side, negative sizes, filled and outlined, and the corners.
+box rad 0.1; box diam 0.1; box rad 1; box rad -0.1 wid -1
+boxrad = 0.05; box; box rad 0; boxrad = 0
+box rad 0.1 fill; box rad 0.1 fill 0.3 outline "red"
+B: box rad 0.2 wid 1 ht 1 at 0,-2
+print B.ne " " B.sw " " B.n " " B.e " " B.rad
+.PE

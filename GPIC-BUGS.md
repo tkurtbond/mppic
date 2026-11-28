@@ -132,6 +132,15 @@ others, as each entry says.
     the `copy`: `box` at the end of the file, then `print 1/0` after
     the command, is the word `boxprint`, and a syntax error before
     `1`. mppic ends the token at the end of the file (decision 48).
+22. **A slanted box's slant is left out of the picture's size.** The
+    bounding box holds the upright box, so a slant that reaches past
+    it is cut off at the edge of the picture: `box xslanted 0.5` is
+    0.75 wide, not 1.25. mppic counts the slanted corners (decision
+    49). (`dump-slant-size`)
+23. **A box with rounded corners drops its slant without a word.**
+    `box rad 0.1 xslanted 0.2`, or a slant with `boxrad` set, draws an
+    upright rounded box. mppic draws the same, and warns `a box with
+    rounded corners is not slanted` (decision 51). (`rounded-slanted`)
 
 ## 2. Where the manuals and groff disagree
 
@@ -368,7 +377,7 @@ nothing on any of these, so none is in §4.
 
 - **Attributes an object doesn't take are silently ignored.** This
   covers a direction or a bare number on a box (`box up`, `box 3`),
-  `rad` on a box, and `ht` and `wid` on a move. (On a line, spline or
+  and `ht` and `wid` on a move. (On a line, spline or
   arc, `ht` and `wid` size its arrowheads, as both manuals say.)
   (`place-closed`, `place-lines`)
 - **Negative sizes are used as given**: `box wid -1` leaves Here at
@@ -404,7 +413,21 @@ nothing on any of these, so none is in §4.
 - **Every corner of a position is the position.** After `A: 1,2`,
   `A.ne`, `A.start` and `A.c` are (1, 2), and its `.ht` is 0; a
   label given a corner, `C: A.n`, is a position too. A box's, a
-  line's and text's `.rad` is 0. (`place-labels`, `place-corners`)
+  line's and text's `.rad` is 0, a box with rounded corners too.
+  (`place-labels`, `place-corners`, `dump-rounded`)
+- **A rounded box's diagonal corners are on its arcs.** `.ne`, `.nw`,
+  `.se` and `.sw` are the points halfway round each arc, r(1 - 1/sqrt 2)
+  in from the upright box's corners; `.n`, `.e` and the others are
+  the upright box's. (`dump-rounded`)
+- **A slanted box's corners are the upright box's.** `.ne` of `box
+  xslanted 0.2` is (0.375, 0.25), not the slanted corner (0.575,
+  0.25), and `with` and `at` place the upright box too. mppic copies
+  this (decision 50). (`dump-slanted`)
+- **A box of negative size is slanted from its signed corner.** The
+  slant is added from the corner at minus half the width and height
+  from the centre, with their signs, so `box ht -1 xslanted 0.2` has
+  its foot moved to the right, not its top, and `box wid -1 yslanted
+  0.2` its left side raised. (`dump-slanted`)
 - **`.v` and `.mid` of an object that is not a polygon name its
   start**: a box's is its centre. (`place-vertices`)
 - **A label on `{ }` names the first object of its first command.**
@@ -434,6 +457,11 @@ nothing on any of these, so none is in §4.
 - **Scaling uses the values at the end of the picture.** So
   `scale = 2; box; scale = 1; box` draws a box 1.5 by 1 and then one
   0.75 by 0.5. (`dump-scale`)
+- **A filled rounded box sets the line thickness to 1 point** after
+  the first of the four discs it fills, before the rest; it sets the
+  thickness back before the outline, so nothing drawn changes. A
+  rounded box is drawn as four arcs then four sides, each side drawn
+  even where it has no length. (`dump-rounded`)
 - **Text is 0 by 0 by default.** So `"t"` alone gives a bounding box
   of no size. (`dump-closed`)
 - **Strings on a line or spline are centred halfway from its start to

@@ -1,0 +1,10 @@
+.PS
+# Aligned text is turned to the direction from an object's start to its
+# end: lines, arrows, splines, polygons and arcs, but not moves, closed
+# objects, or an object whose start is its end.
+line "a" "b" aligned up right; arrow "up" aligned up; line "left" aligned left
+spline "s" aligned from 0,0 to 1,1 to 2,0; arc "arc" aligned; arc cw "cw" aligned
+polygon "p" aligned from 0,0 to 1,0 to 1,1
+move "m" aligned up right; box "b" aligned; line "z" aligned from 0,0 to 0,0
+line "l" ljust aligned up right; line "r" rjust aligned down right
+.PE

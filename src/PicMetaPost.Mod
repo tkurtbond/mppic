@@ -333,6 +333,38 @@ BEGIN
   Closed(d, r, st)
 END Polygon;
 
+(* One closed path, its sides and its corners, each a quarter circle as
+   one Bézier curve, from the bottom counter-clockwise; its dashes run
+   along all of it, as groff's do. *)
+PROCEDURE (d: Driver) RoundedBox*(c: Point; wid, ht, rad: LONGREAL; VAR st: PicOutput.Style);
+  CONST kappa = 0.55228474983079339840D0;  (* 4/3 (sqrt 2 - 1) *)
+  VAR r: Rope; l, b, rt, t, k: LONGREAL;
+
+  PROCEDURE P(x, y: LONGREAL);
+    VAR p: Point;
+  BEGIN
+    p.x := x; p.y := y; AddPoint(r, p)
+  END P;
+
+  PROCEDURE Corner(x0, y0, x1, y1, x2, y2, x3, y3: LONGREAL);
+  BEGIN
+    P(x0, y0); Add(r, "..controls "); P(x1, y1); Add(r, " and "); P(x2, y2);
+    Add(r, ".."); P(x3, y3)
+  END Corner;
+
+BEGIN
+  l := c.x - wid / 2; rt := c.x + wid / 2; b := c.y - ht / 2; t := c.y + ht / 2;
+  k := kappa * rad;
+  r := Ropes.FromString("(");
+  P(l + rad, b); Add(r, "--");
+  Corner(rt - rad, b, rt - rad + k, b, rt, b + rad - k, rt, b + rad); Add(r, "--");
+  Corner(rt, t - rad, rt, t - rad + k, rt - rad + k, t, rt - rad, t); Add(r, "--");
+  Corner(l + rad, t, l + rad - k, t, l, t - rad + k, l, t - rad); Add(r, "--");
+  P(l, b + rad); Add(r, "..controls "); P(l, b + rad - k); Add(r, " and ");
+  P(l + rad - k, b); Add(r, "..cycle)");
+  Closed(d, r, st)
+END RoundedBox;
+
 PROCEDURE (d: Driver) Circle*(c: Point; rad: LONGREAL; VAR st: PicOutput.Style);
   VAR r: Rope;
 BEGIN
@@ -429,8 +461,10 @@ BEGIN
   PicIO.WriteLn
 END Comment;
 
+(* A string turned ("aligned") is drawn as its label's picture, turned
+   about c. *)
 PROCEDURE (d: Driver) Text*(c: Point; str: PicObjects.String; k, n: INTEGER;
-  colour: Ropes.Rope);
+  colour: Ropes.Rope; angle: LONGREAL);
   VAR off: LONGREAL; s: Rope; just: SET;
 BEGIN
   s := str.text; just := str.just;
@@ -438,7 +472,7 @@ BEGIN
   IF (just * {PicObjects.LJust, PicObjects.RJust} # {}) & ~d.justified THEN
     PicIO.WriteString("interim labeloffset := 0;"); PicIO.WriteLn; d.justified := TRUE
   END;
-  PicIO.WriteString("label");
+  IF angle # 0 THEN PicIO.WriteString("draw thelabel") ELSE PicIO.WriteString("label") END;
   IF PicObjects.LJust IN just THEN PicIO.WriteString(".rt")
   ELSIF PicObjects.RJust IN just THEN PicIO.WriteString(".lft")
   END;
@@ -459,7 +493,12 @@ BEGIN
     ELSE PicIO.WriteString("mppicbaselineskip")
     END
   END;
-  PicIO.WriteString("))"); Colour(d, colour); PicIO.WriteChar(";"); PicIO.WriteLn
+  PicIO.WriteString("))");
+  IF angle # 0 THEN
+    PicIO.WriteString(" rotatedaround(("); WriteNum(c.x * 72); PicIO.WriteChar(",");
+    WriteNum(c.y * 72); PicIO.WriteString("), "); WriteNum(angle); PicIO.WriteChar(")")
+  END;
+  Colour(d, colour); PicIO.WriteChar(";"); PicIO.WriteLn
 END Text;
 
 PROCEDURE (d: Driver) End*;

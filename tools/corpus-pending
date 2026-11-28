@@ -7,9 +7,7 @@
 # the name of a groff test script), N the picture's number in it, from
 # 1, and PHASE the phase of PLAN.md that should make it match. A picture
 # listed here that matches fails, as does an unlisted one that differs:
-# remove a line when its phase is done.
-pic.ms 20 8.1 rounded boxes
-pic.ms 21 8.1 slanted boxes
-pic.ms 48 8.1 rounded boxes
-pic.ms 49 8.1 slanted boxes
-pic.ms 50 8.1 rounded boxes and outline colours
+# remove a line when its phase is done. A PHASE of "differs" lists a
+# picture that is not to match, and the rest of the line says why.
+pic.ms 21 differs a slanted box's slant counts in the picture's size (decision 49)
+pic.ms 48 differs dotted rounded boxes: groff's dots are not joined (geometry-dump.md)

@@ -24,10 +24,13 @@
 # for each picture that is not yet drawn as groff draws it: the input's
 # name (the corpus file's, or <script>-<n> for the nth input of one of
 # groff's test scripts), the picture's number in it, from 1, and the
-# phase that is to fix it, then anything; "#" starts a comment.
+# phase that is to fix it, then anything; "#" starts a comment. A
+# picture whose phase is "differs" is one that is not to match: mppic
+# draws it otherwise on purpose, or the dumps cannot show that it is
+# drawn alike; the rest of its line says why. It fails if it matches.
 #
-# Prints "ok   - ", "FAIL - ", "skip - " for a case that differs on
-# purpose, or, for a listed picture that differs, "todo - " for each, with the differences for a failure, and exits 1 if
+# Prints "ok   - ", "FAIL - ", "skip - " for a case or a corpus picture
+# that differs on purpose, or, for a listed picture that differs, "todo - " for each, with the differences for a failure, and exits 1 if
 # anything failed. Results go in WORKDIR.
 
 if [ $# -lt 6 ]; then
@@ -136,19 +139,27 @@ if [ $# -gt 0 ]; then
   done > "$work/pictures.list"
   # the pending pictures, "<input> <n> <phase>"
   sed -e 's/#.*//' -e '/^[[:blank:]]*$/d' "$pending" | awk '{ print $1, $2, $3 }' > "$work/pending.list"
-  same=0 todo=0 bad=0 previous=
+  same=0 todo=0 bad=0 differ=0 previous=
   while read -r input n; do
     name=corpus-$input-$n
     phase=$(awk -v i="$input" -v n="$n" '$1 == i && $2 == n { print $3; exit }' "$work/pending.list")
     # the pictures the earlier pictures of this input gave
     [ "$input" = "$previous" ] || { gcount=0 mcount=0 previous=$input; }
     if comparepart "$name" "$work/pictures/$input-$n.pic" "$gcount" "$mcount"; then
-      if [ -n "$phase" ]; then
+      if [ "$phase" = differs ]; then
+        echo "FAIL - $input picture $n matches groff, but is listed as differing"
+        bad=$((bad + 1))
+      elif [ -n "$phase" ]; then
         echo "FAIL - $input picture $n matches groff, but is listed as pending (Phase $phase)"
         bad=$((bad + 1))
       else
         echo "ok   - $input picture $n"; same=$((same + 1))
       fi
+    elif [ "$phase" = differs ]; then
+      why=$(sed 's/#.*//' "$pending" |
+        awk -v i="$input" -v n="$n" '$1 == i && $2 == n { $1 = $2 = $3 = ""; sub(/^ +/, ""); print; exit }')
+      echo "skip - $input picture $n (differs from groff on purpose: $why)"
+      differ=$((differ + 1))
     elif [ -n "$phase" ]; then
       echo "todo - $input picture $n (Phase $phase)"; todo=$((todo + 1))
     else
@@ -163,7 +174,7 @@ if [ $# -gt 0 ]; then
       bad=$((bad + 1))
     fi
   done < "$work/pending.list"
-  echo "$same of $((same + todo + bad)) corpus pictures match groff, $todo pending, $bad failed"
+  echo "$same of $((same + todo + bad + differ)) corpus pictures match groff, $differ differ on purpose, $todo pending, $bad failed"
   fail=$((fail + bad))
 fi
 

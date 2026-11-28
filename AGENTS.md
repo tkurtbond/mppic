@@ -22,7 +22,7 @@ record the decision, dated, there.
 
 ## Status
 
-As of 2026-11-27: Phases 1 to 4 done (the build, a program that finds
+As of 2026-11-28: Phases 1 to 4 done (the build, a program that finds
 pictures, the groundwork, the lexer and a parser that reports syntax
 errors as gpic does, the evaluation of expressions, variables and
 `print`: `PicMath`, `PicExpr`, `PicEnv`, the primitive objects placed
@@ -44,7 +44,9 @@ images`), and Phase 6.3, text and colour (`PicColours`, `PicTroff`,
 `PicInput.PushBody`), and Phase 7.2, macros (expanded in
 `PicParser.Lex`, `PicLexer.ReadArgs`, `PicLexer.Substitute`), and
 Phase 7.3, files and commands (`copy`, `copy thru`, `sh`, `command`,
-`plot`, `.PS <`, lines starting with `.` as tokens). Phase 8.1 is
+`plot`, `.PS <`, lines starting with `.` as tokens), and Phase 8.1,
+shapes and lines (rounded boxes, `xslanted`, `yslanted`, `aligned`;
+`PicOutput`'s `RoundedBox`, `PicObjects.SlantCorners`). Phase 8.2 is
 next. See PLAN.md's State.
 
 ## Reference material

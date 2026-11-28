@@ -1,0 +1,13 @@
+.PS
+# Slanted boxes, inside a box that holds them so that the slant does
+# not change the picture's size: their corners are the upright box's.
+# A box of negative size is slanted from its corner at minus half its
+# width and height, the sizes keeping their signs.
+box wid 6 ht 4 at 2,0
+B: box xslanted 0.2 at 0,0; box yslanted 0.1; box xslanted -0.2 yslanted 0.1
+box xslanted 0.2 wid 1 ht 0.5 fill
+print B.ne " " B.sw " " B.c
+box wid -1 xslanted 0.2 at 0,-1; box wid -1 yslanted 0.2 at 1.5,-1
+box ht -1 xslanted 0.2 at 3,-1; box ht -1 yslanted 0.2 at 4.5,-1
+box wid -1 ht -1 xslanted 0.2 yslanted 0.1 at 0,1
+.PE

@@ -24,14 +24,18 @@ MODULE PicOutput;
    size a driver is given is in inches, so scaled, with y up.
 
    Each object is drawn as groff draws it: a box as a polygon from its
-   lower right corner counter-clockwise, a circle, an ellipse, an arc
+   lower right corner counter-clockwise, a slanted one too, a rounded
+   one as RoundedBox says, a circle, an ellipse, an arc
    (counter-clockwise from its start), a line or a spline; a move, and
    an invisible one, not at all (but see below); a polygon through its vertices,
    without arrowheads; a clockwise arc as the counter-clockwise one from
    its end to its start. Then its strings, each with its place among
    them: at the center of a box, circle, ellipse, text or arc, halfway
    from a line's or spline's start to its end, at the mean of a
-   polygon's vertices, and at the end of a move.
+   polygon's vertices, and at the end of a move. An "aligned" line,
+   arrow, spline, polygon or arc has its strings turned along it, by the
+   angle from its start to its end; a move's, and a closed object's, are
+   not turned.
    As groff's: a dashed or dotted object is drawn even if invisible; a
    box, circle or ellipse that is filled is filled even if invisible,
    and a polygon only if it is drawn. Other kinds are not filled. A
@@ -88,6 +92,17 @@ PROCEDURE (d: Driver) Polygon*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: Style)
 BEGIN
 END Polygon;
 
+(* A box wid by ht centred at c, with its corners rounded, quarter
+   circles of radius r, at most half its smaller side. As groff draws
+   it: filled first, as four circles of radius r centred at the rounded
+   corners' centers, from the upper right counter-clockwise, and two
+   rectangles, one as wide as the box and one as high; then its
+   outline, as the corners, each an arc counter-clockwise from the lower
+   left, and then the sides, counter-clockwise from the left. *)
+PROCEDURE (d: Driver) RoundedBox*(c: Point; wid, ht, r: LONGREAL; VAR st: Style);
+BEGIN
+END RoundedBox;
+
 (* A circle of radius r centred at c. *)
 PROCEDURE (d: Driver) Circle*(c: Point; r: LONGREAL; VAR st: Style);
 BEGIN
@@ -120,9 +135,10 @@ END Spline;
    the end (RJust) of each at its place, or its middle, and moves it up
    (Above) or down (Below) half a line. It is drawn in the colour
    named colour, its object's outline colour, or as text is by default
-   if colour is NIL. *)
+   if colour is NIL. If angle is not 0, the strings, placed so, are
+   then turned about c by angle degrees, counter-clockwise ("aligned"). *)
 PROCEDURE (d: Driver) Text*(c: Point; s: PicObjects.String; k, n: INTEGER;
-  colour: Ropes.Rope);
+  colour: Ropes.Rope; angle: LONGREAL);
 BEGIN
 END Text;
 
@@ -282,6 +298,22 @@ BEGIN
   END
 END StringsAt;
 
+(* The angle, in degrees counter-clockwise, o's strings are turned by:
+   if o is "aligned" and is a line, arrow, spline, polygon or arc, that
+   from its start to its end; else 0. *)
+PROCEDURE Angle(o: PicObjects.Object): LONGREAL;
+  CONST pi = 3.14159265358979323846D0;
+  VAR a: LONGREAL;
+BEGIN
+  a := 0;
+  IF o.aligned & (o.kind IN {PicObjects.Line, PicObjects.Arrow, PicObjects.Spline,
+    PicObjects.Polygon, PicObjects.Arc})
+    & ((o.start.x # o.end.x) OR (o.start.y # o.end.y)) THEN
+    a := PicMath.Atan2(o.end.y - o.start.y, o.end.x - o.start.x) * 180 / pi
+  END;
+  RETURN a
+END Angle;
+
 (* Whether the path p[0 .. n-1] has no length. *)
 PROCEDURE ZeroLength(VAR p: ARRAY OF Point; n: INTEGER): BOOLEAN;
   VAR i: INTEGER;
@@ -310,11 +342,18 @@ BEGIN
     Scaled(o.center, f, c); w := o.wid * f; h := o.ht * f;
     CASE o.kind OF
       PicObjects.Box:
+      IF o.rad > 0 THEN d.RoundedBox(c, ABS(w), ABS(h), o.rad * f, st)
+      ELSIF (o.xslant # 0) OR (o.yslant # 0) THEN
+        PicObjects.SlantCorners(o, p);
+        FOR i := 0 TO 3 DO Scaled(p[i], f, p[i]) END;
+        d.Polygon(p, 4, st)
+      ELSE
         p[0].x := c.x + w / 2; p[0].y := c.y - h / 2;
         p[1].x := c.x + w / 2; p[1].y := c.y + h / 2;
         p[2].x := c.x - w / 2; p[2].y := c.y + h / 2;
         p[3].x := c.x - w / 2; p[3].y := c.y - h / 2;
         d.Polygon(p, 4, st)
+      END
     | PicObjects.Circle: d.Circle(c, w / 2, st)
     | PicObjects.Ellipse: d.Ellipse(c, w, h, st)
     | PicObjects.Text, PicObjects.Block:
@@ -357,7 +396,7 @@ END Commands;
 (* Draws the picture's objects with d, if it has any, and gives it the
    picture's commands, each after the object made before it. *)
 PROCEDURE Draw*(d: Driver);
-  VAR lo, hi, c: Point; f: LONGREAL; o: PicObjects.Object; s: PicObjects.String;
+  VAR lo, hi, c: Point; f, a: LONGREAL; o: PicObjects.Object; s: PicObjects.String;
     k: INTEGER; cmd: PicObjects.Command;
 BEGIN
   IF PicObjects.Bounds(lo, hi) THEN
@@ -368,10 +407,10 @@ BEGIN
     o := PicObjects.first;
     WHILE o # NIL DO
       Shape(d, o, f);
-      StringsAt(o, c); Scaled(c, f, c);
+      StringsAt(o, c); Scaled(c, f, c); a := Angle(o);
       s := o.strings; k := 0;
       WHILE s # NIL DO
-        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s, k, o.count, o.stroke) END;
+        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s, k, o.count, o.stroke, a) END;
         INC(k); s := s.next
       END;
       Commands(d, cmd, o);

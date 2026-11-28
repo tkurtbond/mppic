@@ -36,6 +36,10 @@ MODULE PicObjects;
      placed as a box is, of that size or the wid and ht it is given
      (MakeBlock); its objects, and the positions its labels name, move
      with it. Its corners are its box's; its start and end its center.
+   - A box with "rad", or boxrad if it is given none, has rounded
+     corners, of a radius at most half its smaller side; one with
+     "xslanted" or "yslanted" is a parallelogram, unless it is rounded.
+     "same" copies neither.
 
    What the parser cannot follow (a place it cannot know) it records in
    the Spec as "inexact": the object is placed, but Here is lost, not
@@ -116,17 +120,23 @@ TYPE
     stroke*: Ropes.Rope;   (* the colour of its lines, heads and strings, or NIL *)
     shaded*: BOOLEAN;      (* whether it has a fill colour, shade *)
     shade*: Ropes.Rope;    (* the fill colour; NIL (empty) is black *)
+    aligned*: BOOLEAN;     (* "aligned": its strings turned along it *)
     unknown*: BOOLEAN;     (* whether where it is is not known *)
     inner*: BOOLEAN;       (* in a [ ] block that has ended *)
     next*: Object          (* the next in the picture *)
   END;
 
   (* A box, circle, ellipse or text: its center and size. A circle's
-     wid and ht are its diameter. *)
+     wid and ht are its diameter. A box may have rounded corners, of
+     radius rad, or be slanted, its top xslant to the right of its
+     bottom and its right side yslant above its left; others have
+     neither. *)
   Closed* = POINTER TO ClosedDesc;
   ClosedDesc* = RECORD (ObjectDesc)
     center*: Point;
-    wid*, ht*: LONGREAL
+    wid*, ht*: LONGREAL;
+    rad*: LONGREAL;            (* 0, or at most half its smaller side *)
+    xslant*, yslant*: LONGREAL
   END;
 
   (* An arc: its center and radius (the distance from its start to its
@@ -196,6 +206,9 @@ TYPE
     haveFillVal*: BOOLEAN;  (* whether every "fill" had an e *)
     stroke*, shade*: Ropes.Rope;  (* the last colours given; NIL: none or empty *)
     shaded*: BOOLEAN;       (* whether a fill colour was given *)
+    xslant*, yslant*: LONGREAL;  (* "xslanted e", "yslanted e" *)
+    haveSlant*: BOOLEAN;    (* whether either was given *)
+    aligned*: BOOLEAN;      (* "aligned" *)
     inexact*: BOOLEAN       (* whether an attribute could not be followed *)
   END;
 
@@ -327,6 +340,7 @@ BEGIN
   s.dash := Solid; s.dashLen := 0; s.haveDashLen := FALSE;
   s.fill := FALSE; s.fillVal := 0; s.haveFillVal := FALSE;
   s.stroke := NIL; s.shade := NIL; s.shaded := FALSE;
+  s.xslant := 0; s.yslant := 0; s.haveSlant := FALSE; s.aligned := FALSE;
   s.inexact := FALSE
 END Begin;
 
@@ -398,6 +412,14 @@ PROCEDURE SetWidth*(VAR s: Spec; e: LONGREAL);
 BEGIN
   s.wid := e; s.haveWid := TRUE
 END SetWidth;
+
+(* "xslanted e", or "yslanted e" if y: the last of each counts. Only a
+   box is slanted. *)
+PROCEDURE SetSlant*(VAR s: Spec; y: BOOLEAN; e: LONGREAL);
+BEGIN
+  IF y THEN s.yslant := e ELSE s.xslant := e END;
+  s.haveSlant := TRUE
+END SetSlant;
 
 (* "rad e", and "diam e" as "rad e/2": the last given counts. *)
 PROCEDURE SetRadius*(VAR s: Spec; e: LONGREAL);
@@ -585,9 +607,11 @@ END Justify;
 
 (* p := o's corner k (N ... EndCorner), as groff's are:
 
-   - a box's or text's, the points of its box; a circle's and an
-     ellipse's diagonal corners on their curve, the others where their
-     axes cross it; their start and end their center;
+   - a box's or text's, the points of its box, a slanted box's those
+     of the upright box (decision 50), a rounded box's diagonal corners
+     the middles of its rounded corners; a circle's and an ellipse's
+     diagonal corners on their curve, the others where their axes
+     cross it; their start and end their center;
    - an arc's, those of its whole circle, and its start and end;
    - a line's, arrow's, spline's or polygon's, its start or its end:
      the north the end if it is higher, else the start; the south the
@@ -596,12 +620,16 @@ END Justify;
    - a move's, its end. *)
 PROCEDURE Corner*(o: Object; k: INTEGER; VAR p: Point);
   CONST rt2 = 1.4142135623730950488D0;
-  VAR a, b: Point; w, h: LONGREAL;
+  VAR a, b: Point; w, h, r: LONGREAL;
 BEGIN
   WITH o: Closed DO
     w := o.wid / 2; h := o.ht / 2;
     IF (o.kind = Circle) OR (o.kind = Ellipse) THEN
       a.x := w / rt2; a.y := h / rt2
+    ELSIF o.rad > 0 THEN  (* the middle of a rounded corner *)
+      r := o.rad * (1 - 1 / rt2);
+      IF w < 0 THEN a.x := w + r ELSE a.x := w - r END;
+      IF h < 0 THEN a.y := h + r ELSE a.y := h - r END
     ELSE a.x := w; a.y := h
     END;
     p := o.center;
@@ -736,6 +764,23 @@ BEGIN
     END
   END
 END Vertex;
+
+(* p := the corners of the slanted box c, from its lower right
+   counter-clockwise, as groff draws it: from the corner at minus half
+   its width and height from its centre, the next corner its width
+   along and yslant up, the next its width and xslant along and its
+   height and yslant up, the last xslant along and its height up. The
+   width and height keep their signs, so a box of negative height is
+   slanted at its foot, as groff's is. *)
+PROCEDURE SlantCorners*(c: Closed; VAR p: ARRAY OF Point);
+  VAR ll: Point;
+BEGIN
+  ll.x := c.center.x - c.wid / 2; ll.y := c.center.y - c.ht / 2;
+  p[0].x := ll.x + c.wid; p[0].y := ll.y + c.yslant;
+  p[1].x := ll.x + c.wid + c.xslant; p[1].y := ll.y + c.ht + c.yslant;
+  p[2].x := ll.x + c.xslant; p[2].y := ll.y + c.ht;
+  p[3] := ll
+END SlantCorners;
 
 (* o's ".ht", ".wid" and ".rad", as groff's: a box's, circle's, ellipse's
    or text's height and width (a circle's diameter), 0 for others; a
@@ -918,7 +963,7 @@ END Append;
 PROCEDURE Put(c: Closed; VAR s: Spec; wid, ht: LONGREAL);
   VAR half, k: Point;
 BEGIN
-  c.wid := wid; c.ht := ht;
+  c.wid := wid; c.ht := ht; c.rad := 0; c.xslant := 0; c.yslant := 0;
   IF Vertical(dir) THEN Along(dir, ht / 2, half) ELSE Along(dir, wid / 2, half) END;
   IF s.haveAt THEN
     c.center.x := 0; c.center.y := 0; WithPlace(c, s, k);
@@ -1036,7 +1081,7 @@ END PlaceLinear;
 (* Places the object s describes and adds it to the picture; o is the
    object. *)
 PROCEDURE Make*(VAR s: Spec; VAR o: Object);
-  VAR wid, ht: LONGREAL; wasLost: BOOLEAN;
+  VAR wid, ht, r: LONGREAL; wasLost: BOOLEAN;
 BEGIN
   wasLost := lost;
   CASE s.kind OF
@@ -1048,7 +1093,12 @@ BEGIN
       ELSE ht := PicEnv.Get("boxht")
       END;
       boxWid := wid; boxHt := ht; sameBox := TRUE;
-      PlaceClosed(s, wid, ht, o)
+      PlaceClosed(s, wid, ht, o);
+      IF s.haveRad THEN r := ABS(s.rad) ELSE r := ABS(PicEnv.Get("boxrad")) END;
+      IF r > ABS(wid) / 2 THEN r := ABS(wid) / 2 END;
+      IF r > ABS(ht) / 2 THEN r := ABS(ht) / 2 END;
+      o(Closed).rad := r;
+      IF r = 0 THEN o(Closed).xslant := s.xslant; o(Closed).yslant := s.yslant END
   | Circle:
       IF s.haveRad THEN wid := 2 * s.rad ELSIF s.same & sameCircle THEN wid := 2 * circleRad
       ELSE wid := 2 * PicEnv.Get("circlerad")
@@ -1117,6 +1167,7 @@ BEGIN
   IF s.haveDashLen THEN o.dashLen := s.dashLen ELSE o.dashLen := PicEnv.Get("dashwid") END;
   o.fill := s.fill OR s.shaded;
   o.stroke := s.stroke; o.shade := s.shade; o.shaded := s.shaded;
+  o.aligned := s.aligned;
   IF s.haveFillVal THEN o.fillVal := s.fillVal ELSE o.fillVal := PicEnv.Get("fillval") END;
   IF s.inexact THEN lost := TRUE END;
   o.unknown := wasLost OR s.inexact; o.inner := FALSE;
@@ -1172,7 +1223,7 @@ END SplineBounds;
    not arrowheads or the thickness of lines. Returns FALSE, and lo and
    hi are (0, 0), if there are none. *)
 PROCEDURE Extent(o, stop: Object; VAR lo, hi: Point): BOOLEAN;
-  VAR p: Point; i: INTEGER; any: BOOLEAN;
+  VAR p: Point; q: ARRAY 4 OF Point; i: INTEGER; any: BOOLEAN;
 BEGIN
   lo.x := 0; lo.y := 0; hi := lo; any := FALSE;
   WHILE o # stop DO
@@ -1180,7 +1231,10 @@ BEGIN
       IF ~any THEN lo := o.start; hi := lo; any := TRUE END;
       WITH o: Closed DO
         p.x := o.center.x - o.wid / 2; p.y := o.center.y - o.ht / 2; Include(lo, hi, p);
-        p.x := o.center.x + o.wid / 2; p.y := o.center.y + o.ht / 2; Include(lo, hi, p)
+        p.x := o.center.x + o.wid / 2; p.y := o.center.y + o.ht / 2; Include(lo, hi, p);
+        IF (o.xslant # 0) OR (o.yslant # 0) THEN  (* decision 49 *)
+          SlantCorners(o, q); FOR i := 0 TO 3 DO Include(lo, hi, q[i]) END
+        END
       | o: ArcObject DO ArcBounds(o, lo, hi)
       | o: Linear DO
         IF o.kind = Spline THEN SplineBounds(o, lo, hi)

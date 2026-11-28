@@ -22,7 +22,7 @@ draw ((-162,-72)--(-162,72)--(-216,72)--(-216,-72)--cycle) withpen pencircle sca
 draw ((-135,0)--(-135,36)--(-189,36)--(-189,0)--cycle) withpen pencircle scaled mppiclinewidth;
 draw ((-135,36)--(-135,72)--(-189,72)--(-189,36)--cycle) withpen pencircle scaled mppiclinewidth;
 draw ((-135,72)--(-135,108)--(-189,108)--(-189,72)--cycle) withpen pencircle scaled mppiclinewidth;
-draw ((-135,108)--(-135,144)--(-189,144)--(-189,108)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((-171,108)--(-153,108)..controls (-143.0589,108) and (-135,116.0589)..(-135,126)--(-135,126)..controls (-135,135.9411) and (-143.0589,144)..(-153,144)--(-171,144)..controls (-180.9411,144) and (-189,135.9411)..(-189,126)--(-189,126)..controls (-189,116.0589) and (-180.9411,108)..cycle) withpen pencircle scaled mppiclinewidth;
 draw (fullcircle scaled 36 shifted (-162,162)) withpen pencircle scaled mppiclinewidth;
 draw (fullcircle xscaled 54 yscaled 36 shifted (-162,198)) withpen pencircle scaled mppiclinewidth;
 \stopMPcode

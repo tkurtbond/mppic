@@ -1,0 +1,11 @@
+.PS
+# Rounded, slanted and filled boxes, and aligned text.
+box rad 0.1 "rad"; box diam 0.4 "diam"; box rad 0.1 dashed "dashed"
+box rad 0.1 dotted "dotted"
+move to 0,-0.75
+box xslanted 0.2 "xslanted"; box yslanted 0.1 "yslanted"
+box rad 0.1 fill 0.3 "fill"
+move to 0,-1.5
+line "aligned" aligned up right; arrow "text" aligned down right
+arc "arc" aligned; spline "spline" aligned from Here to Here + 1,0.3 to Here + 1.5,0
+.PE

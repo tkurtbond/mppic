@@ -12,7 +12,7 @@ MODULE PicEnv;
 IMPORT Ropes, PicExpr;
 
 CONST
-  Count = 20;  (* the built-in variables, scale apart *)
+  Count = 21;  (* the built-in variables, scale apart *)
 
 TYPE
   Builtin = RECORD
@@ -124,7 +124,7 @@ BEGIN
   Add("moveht", 0.5D0, TRUE); Add("movewid", 0.5D0, TRUE);
   Add("textht", 0, TRUE); Add("textwid", 0, TRUE);
   Add("arrowht", 0.1D0, TRUE); Add("arrowwid", 0.05D0, TRUE);
-  Add("dashwid", 0.05D0, TRUE);
+  Add("dashwid", 0.05D0, TRUE); Add("boxrad", 0, TRUE);
   (* the rest *)
   Add("linethick", -1, FALSE); Add("arrowhead", 1, FALSE);
   Add("maxpswid", 8.5D0, FALSE); Add("maxpsht", 11, FALSE);

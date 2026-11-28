@@ -24,6 +24,9 @@
 #   A dashed ellipse as arcs about varying centres whose ends are on the
 #   ellipse; joined into it. Arcs one after another with no gap between
 #   any two are solid arcs, and are left as they are.
+# - a rounded box, solid, as four quarter circles of one radius and then
+#   its four sides, each a "line 2", which may have no length: left as
+#   they are.
 #
 # Everything else is written as it is, and so is what cannot be joined,
 # so that it shows as a difference. Splines are drawn whole by groff.
@@ -161,6 +164,19 @@ awk -v tol="$tol" '
     }
   }
 
+  # Whether lines i0 .. i0 + 3 are four quarter circles of one radius,
+  # the corners of a solid rounded box.
+  function quarters(i0,   k, i, r, r0) {
+    for (k = 0; k < 4; k++) {
+      i = i0 + k; if (K[i] != "arc") return 0;
+      r = dist(F[i, 2], F[i, 3], F[i, 4], F[i, 5]);
+      if (k == 0) r0 = r;
+      if (r0 <= tol || abs(r - r0) > tol || abs(dist(F[i, 6], F[i, 7], F[i, 4], F[i, 5]) - r0) > tol ||
+          abs(dist(F[i, 2], F[i, 3], F[i, 6], F[i, 7]) - r0 * sqrt(2)) > tol) return 0
+    }
+    return 1
+  }
+
   # Writes the arcs A[1..n] (lines i0 .. i0 + n - 1).
   function arcs(i0, n,   k, i, same, m) {
     if (n == 1) { print L[i0]; return }
@@ -215,8 +231,15 @@ awk -v tol="$tol" '
         for (j = i + 1; j <= N && K[j] == "arc"; j++) {
           n++; if (dist(F[j - 1, 6], F[j - 1, 7], F[j, 2], F[j, 3]) > tol) gap = 1
         }
-        if (gap) arcs(i, n); else for (j = i; j < i + n; j++) print L[j];
-        i = i + n
+        if (n == 4 && quarters(i)) {
+          # a rounded box: its corners, and its sides, which may be dots
+          for (j = i; j < i + 4; j++) print L[j];
+          i += 4;
+          for (j = 0; j < 4 && i <= N && K[i] == "line" && F[i, 2] == 2; j++) print L[i++]
+        } else {
+          if (gap) arcs(i, n); else for (j = i; j < i + n; j++) print L[j];
+          i = i + n
+        }
       } else { print L[i]; i++ }
     }
     N = 0

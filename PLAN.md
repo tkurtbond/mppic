@@ -269,6 +269,19 @@ Made by the user on 2026-11-26, on the questions of §7.
     follows the `copy`, so `box` at its end and `print` after the
     command make the word `boxprint`; mppic ends the token at the end
     of the file (the user, 2026-11-27).
+49. **A slanted box's slant counts in the picture's size**
+    (2026-11-28). groff's bounding box is the upright box's, so a
+    slant that sticks out past the other objects is drawn outside the
+    picture; mppic counts the parallelogram's drawn corners (the
+    user, 2026-11-28; GPIC-BUGS.md §1).
+50. **A slanted box's corners are the upright box's** (2026-11-28).
+    As groff's, `.ne`, `.n`, `.c` and the rest, and what `with` and
+    `at` place, ignore the slant, so that a picture shared with troff
+    is laid out alike (the user, 2026-11-28; GPIC-BUGS.md §3).
+51. **A rounded box drops its slant, with a warning** (2026-11-28).
+    groff draws `box rad r xslanted x` as a plain rounded box and says
+    nothing; mppic draws the same and warns that the slant is ignored
+    (the user, 2026-11-28; GPIC-BUGS.md §1).
 
 ## Design
 
@@ -366,7 +379,9 @@ assigned.
   made this way and checked by eye before it is committed; where mppic
   must differ, the case is recorded in `docs/dialect-notes.md` and
   has a `<name>.differs` saying why; `make oracle` then requires it
-  to differ (decision 31).
+  to differ (decision 31). A corpus picture that must differ is listed
+  in `tools/corpus-pending` with the phase `differs` and the reason,
+  and `make oracle` requires it to differ.
 - **The corpus** (§5.1): the examples in `pic.ms` and the inputs in
   groff's `src/preproc/pic/tests/`, read in place (they are GPLv3, so
   are not copied), and mppic's own cases. `tools/extractpic` pulls the
@@ -584,7 +599,7 @@ assigned.
 
 ## Phase 8: GNU extensions
 
-### Phase 8.1: Shapes and lines
+### Phase 8.1: Shapes and lines [done]
 
 - `polygon` (groff 1.25), `xslanted`/`yslanted`, `aligned`,
   `thickness`, rounded boxes (`rad` on `box`).
@@ -1140,3 +1155,36 @@ assigned.
   so the corpus gives no message groff does not. `make mpost`: 10 of
   10. `make context`: 44 of 44 typeset (32 with no graphic). `make
   images`: 10 of 10.
+- 2026-11-28: Phase 8.1 done. `polygon` and `thickness` were done
+  before. A box with rounded corners (`rad`, `diam / 2` or the new
+  `boxrad`, its size, clamped to half the shorter side) has its own
+  driver method, `RoundedBox`: the dump writes it as groff draws it
+  (four arcs, then four sides; filled, four discs and two rectangles
+  first), plain MetaPost and MetaFun as one closed path, so it is
+  dashed and dotted as groff dashes it, along the whole outline. Its
+  diagonal corners are on its arcs. `xslanted` and `yslanted` make a
+  parallelogram (`PicObjects.SlantCorners`), from the corner at minus
+  half the signed width and height, as groff; the corners stay the
+  upright box's (decision 50), the slant counts in the picture's size
+  (decision 49), and a rounded box drops its slant with a warning, at
+  the line of the box (decision 51). `aligned` turns the strings of a
+  line, arrow, spline, polygon or arc to the direction from its start
+  to its end, checked against the rotations in groff's `-Z` output;
+  `PicOutput`'s `Text` has the angle, which plain MetaPost and MetaFun
+  write as `rotatedaround` and the dump leaves out. `tools/dashjoin`
+  passes a solid rounded box's quarter arcs through instead of
+  joining them as dashes. `tools/corpus-pending` can list a picture
+  as `differs`, with its reason, which `make oracle` then requires to
+  differ: pic.ms 21 (decision 49) and 48 (dotted rounded boxes, which
+  the dump cannot compare). Recorded in GPIC-BUGS.md §1 (22, 23) and
+  §3 (Placement, Drawing), dialect-notes.md and geometry-dump.md.
+  `place-closed.mf` and `place-corners.mf` now draw their `box rad`
+  rounded, as groff does. New cases: `dump-rounded`, `dump-slanted`,
+  `dump-slant-size` (with a `.differs`), `rounded-slanted`, `aligned`
+  and `rounded-dashed`; a new image, `boxes`, checked by eye. No new
+  halt code. Verified: `make clean; make test` passes under `-O2` and
+  `-OC`: the unit tests and 127 of 127 case tests. `make oracle`: 27
+  of 27 cases match groff, 2 differ on purpose; 50 of 52 corpus
+  pictures match, 2 differ on purpose, 0 pending, 0 failed. `make
+  corpus-syntax`: 3 of 3. `make mpost`: 16 of 16. `make context`: 50
+  of 50 typeset (32 with no graphic). `make images`: 12 of 12.
