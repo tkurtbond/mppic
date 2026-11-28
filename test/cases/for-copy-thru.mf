@@ -1,0 +1,5 @@
+"copy thru" in a "for" body reads the rest of the body as its data,
+on each pass, the new line added after the body giving an empty line
+last. groff 1.25 runs the first pass so, then runs the "thru" body
+in place of the "for" body, and gives up with a syntax error
+(GPIC-BUGS.md); mppic runs every pass alike.

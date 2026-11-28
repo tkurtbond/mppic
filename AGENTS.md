@@ -42,8 +42,10 @@ mpost`), and Phase 6.2, MetaFun, the default (`\startMPcode`,
 images`), and Phase 6.3, text and colour (`PicColours`, `PicTroff`,
 `--troff-text`), and Phase 7.1, `for` and `if` (bodies run as input,
 `PicInput.PushBody`), and Phase 7.2, macros (expanded in
-`PicParser.Lex`, `PicLexer.ReadArgs`, `PicLexer.Substitute`). Phase
-7.3 is next. See PLAN.md's State.
+`PicParser.Lex`, `PicLexer.ReadArgs`, `PicLexer.Substitute`), and
+Phase 7.3, files and commands (`copy`, `copy thru`, `sh`, `command`,
+`plot`, `.PS <`, lines starting with `.` as tokens). Phase 8.1 is
+next. See PLAN.md's State.
 
 ## Reference material
 

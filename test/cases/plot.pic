@@ -1,0 +1,8 @@
+"plot": text, sprintf of the format given, "%g" if there is none (which
+gpic warns of), and the number.
+.PS
+plot 3
+plot 4 "<%g>" ljust
+plot 5 sprintf("v%g", 2) at (1, 1)
+plot 6 "\%d"
+.PE

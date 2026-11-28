@@ -39,13 +39,21 @@ shift 6
 [ -r "$pending" ] || { echo "oracle: cannot read $pending" >&2; exit 3; }
 tools=$(dirname "$0")
 mkdir -p "$work" || exit 3
+# absolute paths, since each case runs in its own directory
+abs() { case $1 in /*) echo "$1" ;; */*) echo "$(pwd)/$1" ;; *) echo "$1" ;; esac; }
+mppic=$(abs "$mppic") pic=$(abs "$pic") groff=$(abs "$groff")
+work=$(cd "$work" && pwd) tools=$(cd "$tools" && pwd)
 
-# compare NAME FILE ARGS: 0 if groff's and mppic's dumps of FILE match
+# compare NAME FILE ARGS: 0 if groff's and mppic's dumps of FILE match;
+# both are run in FILE's directory, as tools/runcases runs mppic, so
+# that the files a case copies are found
 compare() {
-  "$tools/groffdump" "$pic" "$groff" "$work/groff" "$2" > "$work/$1.groff" || return 1
-  # shellcheck disable=SC2086
-  "$mppic" --dump $3 "$2" > "$work/$1.mppic" 2> /dev/null
-  "$tools/dumpcmp" "$work/$1.groff" "$work/$1.mppic" > "$work/$1.diff"
+  ( cd "$(dirname "$2")" || exit 3
+    f=$(basename "$2")
+    "$tools/groffdump" "$pic" "$groff" "$work/groff" "$f" > "$work/$1.groff" || exit 1
+    # shellcheck disable=SC2086
+    "$mppic" --dump $3 "$f" > "$work/$1.mppic" 2> /dev/null < /dev/null
+    "$tools/dumpcmp" "$work/$1.groff" "$work/$1.mppic" > "$work/$1.diff" )
 }
 
 # slice FROM DUMP: the pictures in DUMP after the first FROM, renumbered

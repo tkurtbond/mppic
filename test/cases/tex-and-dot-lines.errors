@@ -1,5 +1,5 @@
+mppic:tex-and-dot-lines.pic:3: warning: line starting with '.' in a picture ignored
 mppic:tex-and-dot-lines.pic:4: warning: line starting with '.' in a picture ignored
 mppic:tex-and-dot-lines.pic:5: warning: line starting with '.' in a picture ignored
-mppic:tex-and-dot-lines.pic:6: warning: line starting with '.' in a picture ignored
-mppic:tex-and-dot-lines.pic:3: error: syntax error before '\'
-mppic:tex-and-dot-lines.pic:3: error: giving up on this picture
+mppic:tex-and-dot-lines.pic:6: error: syntax error before '\'
+mppic:tex-and-dot-lines.pic:6: error: giving up on this picture

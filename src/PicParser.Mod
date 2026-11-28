@@ -20,14 +20,13 @@ MODULE PicParser;
    its right operand is followed by the next token.
 
    Objects are placed as they are parsed (PicObjects), so Here and
-   places are known, unless something not followed yet ("plot", a
-   body passed by) has lost them. A "[ ]" block is laid out by itself,
-   then placed (Block), and a "with" that names a place in it is found
-   once its attributes are read (ResolveWith). Labels are bound as gpic binds them, after the command
-   they label (Labelled). Once a value not known is used, no semantic
-   error is reported for the rest of the picture (the picture is
-   "inexact"). So for the rest of the run after a body that gpic would
-   run and this parser passes by ("copy"'s): it may assign variables.
+   places are known, unless a value that is not known (a place that
+   does not exist, after its error) has lost them. A "[ ]" block is
+   laid out by itself, then placed (Block), and a "with" that names a
+   place in it is found once its attributes are read (ResolveWith).
+   Labels are bound as gpic binds them, after the command they label
+   (Labelled). Once a value not known is used, no semantic error is
+   reported for the rest of the picture (the picture is "inexact").
 
    Bodies (after "then", "else", "do", "sh", "thru" and a macro's name)
    are read whole and not parsed: groff parses them only when it runs
@@ -39,11 +38,20 @@ MODULE PicParser;
    For, Loop). A macro's use is expanded wherever a token is read
    (Lex), as gpic expands it: its text, with its arguments put in
    (PicLexer.ReadArgs, PicLexer.Substitute), is pushed as input in its
-   place, with no new line after it. The rest of a picture after "copy
-   thru" with no file, whose data lines follow it, is not checked yet
-   (Phase 7.3). *)
+   place, with no new line after it.
 
-IMPORT Ropes, PicIO, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
+   "copy" is run as gpic runs it. A file's text, less its ".PS", ".PE"
+   and the like, is pushed as input (Insert, PicInput.PushCopied).
+   "copy thru" reads its data line by line, from the file or from the
+   picture's own lines after the command, and pushes the body, with
+   the line's fields put in as arguments and a new line after it, as
+   input; when that is read the next line is read (Thru), until the
+   data ends or a line's first field is the "until" word. "sh" runs its
+   command only under -U (unsafe); "command" keeps its arguments for
+   the driver to write as a comment (decision 45); "plot" is text,
+   sprintf of its format. *)
+
+IMPORT Ropes, PicIO, PicFile, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
   PicFormat, PicSprintf, PicObjects;
 
 CONST
@@ -93,6 +101,18 @@ TYPE
   Open = POINTER TO OpenDesc;
   OpenDesc = RECORD next: Open END;
 
+  (* A "copy thru" that is running: its body, with a data line's fields
+     put in, is on PicInput's stack *)
+  Thru = POINTER TO ThruDesc;
+  ThruDesc = RECORD (PicInput.BodyDesc)
+    body: Ropes.Rope;   (* the body, its $1, $2, ... not yet replaced *)
+    until: Ropes.Rope;  (* the word that ends the data, or NIL *)
+    fromFile: BOOLEAN;  (* whether the data is a file's, data, or else
+                           the input's lines *)
+    data: Ropes.Rope;   (* its lines are data[0 .. len-1], the next at pos *)
+    pos, len: LONGINT
+  END;
+
   (* A "for" loop that is running: its body is on PicInput's stack *)
   Loop = POINTER TO LoopDesc;
   LoopDesc = RECORD (PicInput.BodyDesc)
@@ -109,7 +129,7 @@ VAR
   figname-: Ropes.Rope;        (* the picture's last "figname = NAME", or NIL *)
   macros: PicTables.Table;     (* the macros defined, by name *)
   unknown: BOOLEAN;            (* whether a value in this picture is not known *)
-  passed: BOOLEAN;             (* whether a body gpic would run was passed by *)
+  unsafe*: BOOLEAN;            (* whether "sh" runs its command: -U *)
   blocks: Open;                (* the "[ ]" blocks open, innermost first *)
   empty: Ropes.Rope;
 
@@ -140,10 +160,12 @@ END Stop;
 (* Reports a syntax error before tok, unless the picture is given up
    already, and gives up on it. *)
 PROCEDURE SyntaxError;
-  VAR name: PicInput.Name; msg: Ropes.Rope;
+  VAR name: PicInput.Name; msg: Ropes.Rope; line: LONGINT;
 BEGIN
   IF ~quit THEN
-    name := PicInput.File();
+    name := PicInput.File(); line := tok.line;
+    (* a token read before a "copy"'s file was pushed: *)
+    IF PicInput.Copied() THEN line := PicLexer.MessageLine() END;
     IF tok.kind = PicLexer.EOF THEN
       msg := Ropes.FromString("syntax error at end of picture")
     ELSIF tok.kind = PicLexer.Newline THEN
@@ -154,8 +176,8 @@ BEGIN
       msg := Ropes.Cat(Ropes.FromString("syntax error before '"),
         Ropes.AppendChar(PicLexer.Shown(tok), "'"))
     END;
-    PicIO.ErrorRope(name^, tok.line, msg);
-    PicIO.Error(name^, tok.line, "giving up on this picture")
+    PicIO.ErrorRope(name^, line, msg);
+    PicIO.Error(name^, line, "giving up on this picture")
   END;
   Stop
 END SyntaxError;
@@ -164,7 +186,7 @@ END SyntaxError;
    reported. *)
 PROCEDURE Exact(): BOOLEAN;
 BEGIN
-  RETURN ~unknown & ~passed
+  RETURN ~unknown
 END Exact;
 
 (* Reports a semantic error at the line PicInput has reached, unless the
@@ -1313,20 +1335,127 @@ BEGIN
   END
 END Undef;
 
-(* "copy" [FILENAME] ["thru" macro-or-body ["until" TEXT]]. *)
+(* Reads the file a "copy" names, name, into t[0 .. len-1]. One that
+   cannot be opened is reported, as gpic reports it, at the line the
+   input has reached, and not counted; one that cannot be read (a
+   directory) is empty, with no message. *)
+PROCEDURE ReadCopied(name: Ropes.Rope; VAR t: PicIO.Text; VAR len: LONGINT;
+  VAR file: PicInput.Name): BOOLEAN;
+  VAR n: ARRAY 4096 OF CHAR; why: ARRAY 64 OF CHAR;
+BEGIN
+  Ropes.ToString(name, n); file := PicInput.NewName(n);
+  IF PicIO.TryReadFile(n, t, len, why) = PicIO.Unopened THEN
+    Uncounted(Ropes.Cat(Quoted("can't open ", name), Ropes.FromString(why)));
+    RETURN FALSE
+  END;
+  RETURN TRUE
+END ReadCopied;
+
+(* "copy FILENAME": the file's text is pushed as input, after the token
+   that follows the command, with the file's name and its lines, as
+   gpic reads it: with no new line after it but the one in it. Its
+   ".PS", ".PE" and ".PF" lines are dropped, and its other lines that
+   start with "." ignored, with a warning, as in a picture
+   (PicFile.Copied). *)
+PROCEDURE Insert(name: Ropes.Rope);
+  VAR t: PicIO.Text; len, s, e, line: LONGINT; text: Ropes.Rope; file: PicInput.Name;
+BEGIN
+  IF ReadCopied(name, t, len, file) THEN
+    text := NIL; s := 0; line := 1;
+    WHILE s < len DO
+      e := s; WHILE (e < len) & (t[e] # 0AX) DO INC(e) END;
+      IF ~PicFile.Dropped(t^, s, e) & (e > s) THEN
+        text := Ropes.Cat(text, Ropes.FromSubchars(t^, s, e - s))
+      END;
+      IF e < len THEN text := Ropes.AppendChar(text, 0AX) END;
+      s := e + 1; INC(line)
+    END;
+    IF text # NIL THEN PicInput.PushCopied(text, file) END
+  END
+END Insert;
+
+(* line's fields, split at spaces, into args[1 .. n]: those after the
+   32nd are dropped. *)
+PROCEDURE Fields(line: Ropes.Rope; VAR args: PicLexer.Args; VAR n: INTEGER);
+  VAR i, j, len: LONGINT;
+BEGIN
+  n := 0; i := 0; len := Ropes.Length(line);
+  LOOP
+    WHILE (i < len) & (Ropes.Fetch(line, i) = " ") DO INC(i) END;
+    IF i >= len THEN EXIT END;
+    j := i; WHILE (j < len) & (Ropes.Fetch(line, j) # " ") DO INC(j) END;
+    IF n < PicLexer.MaxArgs THEN INC(n); args[n] := Ropes.Substring(line, i, j - i) END;
+    i := j
+  END
+END Fields;
+
+(* Reads the next data line, and unless there is none, or its first
+   field is the "until" word, pushes the body with the line's fields put
+   in for $1, $2, ..., and a new line, to be run. *)
+PROCEDURE (t: Thru) Next;
+  VAR line: Ropes.Rope; have: BOOLEAN; args: PicLexer.Args; n: INTEGER; e: LONGINT;
+BEGIN
+  IF ~t.fromFile THEN have := PicInput.ReadLine(line)
+  ELSE
+    have := t.pos < t.len;
+    IF have THEN
+      e := Ropes.IndexChar(t.data, 0AX, t.pos);
+      IF (e < 0) OR (e > t.len) THEN e := t.len END;
+      line := Ropes.Substring(t.data, t.pos, e - t.pos); t.pos := e + 1
+    END
+  END;
+  IF have THEN
+    Fields(line, args, n);
+    IF (t.until # NIL) & (n > 0) & Ropes.Equal(args[1], t.until) THEN have := FALSE END
+  END;
+  IF have THEN
+    PicInput.PushBody(Ropes.AppendChar(PicLexer.Substitute(t.body, args, n), 0AX), t)
+  END
+END Next;
+
+(* After a pass, the next, unless the picture is given up. *)
+PROCEDURE (t: Thru) Ended*;
+BEGIN
+  IF ~quit THEN t.Next END
+END Ended;
+
+(* "copy" [FILENAME] ["thru" macro-or-body ["until" TEXT]]. As in gpic,
+   what the command does is done once the token after it is read: the
+   file is pushed as input (Insert), or the body run for each data
+   line (Thru), the file's lines, or those that follow that token, to
+   the end of the source it is in (the picture, a body or a macro's
+   text), until a line whose first field is the "until" word, which is
+   passed. *)
 PROCEDURE Copy;
-  VAR file: BOOLEAN; r: Ropes.Rope;
+  VAR name, body, until: Ropes.Rope; file: BOOLEAN; e: PicTables.Entry; th: Thru;
+    t: PicIO.Text; len: LONGINT; fileName: PicInput.Name;
 BEGIN
   Advance;
   file := tok.kind = PicLexer.String;
-  IF file THEN Advance; IF tok.kind # PicLexer.Thru THEN RETURN END END;
-  IF tok.kind # PicLexer.Thru THEN SyntaxError; RETURN END;
+  IF file THEN name := tok.text; Advance END;
+  IF tok.kind # PicLexer.Thru THEN
+    IF ~file THEN SyntaxError ELSIF ~quit THEN Insert(name) END;
+    RETURN
+  END;
   ASSERT(~haveAhead, peekedBody);
   PicLexer.ReadThru(tok, macros);
-  IF (tok.kind = PicLexer.Body) OR IsName(tok.kind) THEN Advance ELSE SyntaxError END;
-  IF tok.kind = PicLexer.Until THEN Advance; Text(r) END;
-  passed := TRUE;
-  IF ~file THEN Stop END  (* the data lines follow: Phase 7.3 *)
+  IF tok.kind = PicLexer.Body THEN body := tok.text
+  ELSIF IsName(tok.kind) THEN e := PicTables.Find(macros, tok.text); body := e(Macro).body
+  ELSE SyntaxError; RETURN
+  END;
+  Advance; until := NIL;
+  IF tok.kind = PicLexer.Until THEN Advance; Text(until) END;
+  IF ~quit THEN
+    NEW(th); th.body := PicLexer.Checked(body); th.until := until; th.fromFile := file; th.pos := 0;
+    IF file THEN
+      IF ~ReadCopied(name, t, len, fileName) THEN RETURN END;
+      th.data := NIL; th.len := 0;
+      IF len > 0 THEN th.data := Ropes.FromSubchars(t^, 0, len) END;
+      th.len := Ropes.IndexChar(th.data, 0X, 0);
+      IF th.len < 0 THEN th.len := Ropes.Length(th.data) END
+    END;
+    th.Next
+  END
 END Copy;
 
 (* Whether a "for" loop goes round again, its variable now v. As
@@ -1349,11 +1478,9 @@ PROCEDURE (l: Loop) Ended*;
 BEGIN
   b := blocks; WHILE (b # NIL) & (b # l.block) DO b := b.next END;
   IF b # l.block THEN
-    IF ~passed THEN
-      file := PicInput.File();
-      PicIO.ErrorUncounted(file^, PicLexer.MessageLine(),
-        "body of 'for' terminated enclosing block")
-    END
+    file := PicInput.File();
+    PicIO.ErrorUncounted(file^, PicLexer.MessageLine(),
+      "body of 'for' terminated enclosing block")
   ELSIF ~quit THEN
     var := PicExpr.Find(l.name); ASSERT(var # NIL, loopVariable);
     IF l.times THEN v := var.value * l.by ELSE v := var.value + l.by END;
@@ -1463,6 +1590,49 @@ BEGIN
   END
 END Assignment;
 
+(* "sh body": under -U (unsafe) the body is run by the shell, as it
+   is written, once it is read; otherwise that is reported, as gpic
+   reports it, and not counted. *)
+PROCEDURE Sh;
+BEGIN
+  AdvanceBody;
+  IF (tok.kind = PicLexer.Body) & ~quit THEN
+    IF unsafe THEN PicIO.Shell(tok.text)
+    ELSE
+      Uncounted(Ropes.Cat(Quoted("unsafe to run command ", tok.text),
+        Ropes.FromString("; ignoring")))
+    END
+  END;
+  ExpectBody
+END Sh;
+
+(* "plot expr [TEXT] attributes": text, sprintf(TEXT, expr), with TEXT
+   "%g" if it is not given, which gpic warns of, once the token after
+   the command is read. *)
+PROCEDURE Plot;
+  VAR v: Value; line: LONGINT; fmt, r: Ropes.Rope; given: BOOLEAN;
+    args: ARRAY 1 OF LONGREAL; result: INTEGER; bad: CHAR; msg: ARRAY 64 OF CHAR;
+    s: PicObjects.Spec; file: PicInput.Name;
+BEGIN
+  Advance; Expr({}, v); line := PicLexer.MessageLine();
+  given := IsText();
+  IF given THEN Text(fmt) ELSE fmt := Ropes.FromString("%g") END;
+  r := empty;
+  IF ~quit THEN
+    args[0] := v.x; result := PicSprintf.Sprintf(r, fmt, args, 1, bad);
+    IF result # PicSprintf.Done THEN
+      PicSprintf.Message(result, bad, msg); file := PicInput.File();
+      PicIO.ErrorUncounted(file^, line, msg)
+    END
+  END;
+  PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r, PicInput.File(), line);
+  Object(s);
+  IF ~given & ~quit THEN
+    file := PicInput.File();
+    PicIO.Warning(file^, PicLexer.MessageLine(), "'plot' is deprecated; use 'sprintf' instead")
+  END
+END Plot;
+
 PROCEDURE ^Command(VAR block: BOOLEAN);
 
 (* A label on the command names Here, as it is after it, known unless
@@ -1503,14 +1673,11 @@ END Labelled;
    closing bracket need follow it ("{...}", define, undef). *)
 PROCEDURE Command(VAR block: BOOLEAN);
   VAR k: INTEGER; v: Value; r, name: Ropes.Rope; s: PicObjects.Spec;
-    state: PicObjects.State; line: LONGINT;
+    state: PicObjects.State; line: LONGINT; name0: PicInput.Name;
 BEGIN
   k := tok.kind; BindHere;
   IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Primitive(k, s); Object(s)
-  ELSIF k = PicLexer.Plot THEN  (* not followed yet *)
-    Advance; Expr({}, v); line := PicLexer.MessageLine(); Text(r);
-    PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r, PicInput.File(), line);
-    s.inexact := TRUE; Object(s)
+  ELSIF k = PicLexer.Plot THEN Plot
   ELSIF IsText() THEN
     line := PicLexer.MessageLine(); Text(r);
     PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r, PicInput.File(), line);
@@ -1528,14 +1695,17 @@ BEGIN
   ELSIF (k >= PicLexer.Up) & (k <= PicLexer.Right) THEN
     Advance; PicObjects.SetDirection(Direction(k))
   ELSIF k = PicLexer.Print THEN Advance; PrintArgs(r); IF ~quit THEN PicIO.Print(r) END
-  ELSIF k = PicLexer.Command THEN Advance; PrintArgs(r)  (* written out: Phase 7.3 *)
-  ELSIF k = PicLexer.Sh THEN AdvanceBody; ExpectBody
+  ELSIF k = PicLexer.Command THEN
+    Advance; PrintArgs(r); IF ~quit THEN PicObjects.AddCommand(r) END
+  ELSIF k = PicLexer.Sh THEN Sh
   ELSIF k = PicLexer.Copy THEN Copy; BindUnknown
   ELSIF k = PicLexer.For THEN For  (* a label names Here, before the body *)
   ELSIF k = PicLexer.If THEN If
   ELSIF k = PicLexer.Reset THEN Reset
   ELSIF k = PicLexer.Define THEN Define; block := TRUE
   ELSIF k = PicLexer.Undef THEN Undef; block := TRUE
+  ELSIF k = PicLexer.TroffLine THEN
+    name0 := PicInput.File(); PicIO.Warning(name0^, tok.line, PicFile.DotWarning); Advance
   ELSIF k = PicLexer.Figname THEN
     Advance; Expect(PicLexer.Assign);
     IF IsName(tok.kind) THEN figname := tok.text; Advance ELSE SyntaxError END
@@ -1575,5 +1745,5 @@ END Parse;
 
 BEGIN
   macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE; figname := NIL;
-  unknown := FALSE; passed := FALSE; blocks := NIL; empty := Ropes.FromString("")
+  unknown := FALSE; unsafe := FALSE; blocks := NIL; empty := Ropes.FromString("")
 END PicParser.

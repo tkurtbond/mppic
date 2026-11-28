@@ -1,0 +1,12 @@
+"plot": text, sprintf of the format given, "%g" if there is none (which
+gpic warns of), and the number.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+label(textext("3"), (0,0));
+interim labeloffset := 0;
+label.rt(textext("<4>"), (0,0));
+label(textext("v2"), (72,72));
+label(textext("\%d"), (72,72));
+\stopMPcode

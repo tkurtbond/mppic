@@ -1,0 +1,7 @@
+"sh" runs its command only under -U; otherwise that is reported, and
+not counted.
+.PS
+sh { echo "run" }
+box
+sh % echo run %
+.PE

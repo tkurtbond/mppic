@@ -1,0 +1,9 @@
+"sh" under -U: the command is run, once it is read, and what it writes
+comes before the picture. A macro's name in it is not expanded.
+.PS
+sh { echo "run" }
+box
+sh % echo run %
+define m {box}
+sh { echo m }
+.PE

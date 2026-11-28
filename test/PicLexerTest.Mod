@@ -79,7 +79,8 @@ END Show;
 PROCEDURE Lex(text: Ropes.Rope; VAR r: Ropes.Rope; VAR line: LONGINT);
   VAR t: PicLexer.Token; body: BOOLEAN;
 BEGIN
-  PicInput.Clear; PicInput.Push(text, name, 1);
+  (* after a blank, so that a "." first is not a troff line *)
+  PicInput.Clear; PicInput.Push(Ropes.Cat(Text(" "), text), name, 1);
   r := Ropes.FromString(""); body := FALSE;
   LOOP
     IF body THEN PicLexer.ReadBody(t); body := FALSE ELSE PicLexer.Next(t) END;
@@ -137,7 +138,7 @@ END Nul;
 PROCEDURE Digits(text, want: ARRAY OF CHAR);
   VAR t: PicLexer.Token; v: Ropes.Rope; s: ARRAY 128 OF CHAR;
 BEGIN
-  PicInput.Clear; PicInput.Push(Text(text), name, 1);
+  PicInput.Clear; PicInput.Push(Ropes.Cat(Text(" "), Text(text)), name, 1);
   PicLexer.Next(t); PicFormat.General(v, t.value, 17, FALSE);
   s := "["; Strings.Append(text, s); Strings.Append("] reads as ", s); Strings.Append(want, s);
   Report((t.kind = PicLexer.Number) & Ropes.EqualString(v, want), s);
@@ -217,6 +218,10 @@ BEGIN
   Case(".m .mi .mix .mB", ". . . variable(x) . label(B)");
   Case("A.B A.5 A . n", "label(A) . label(B) label(A) number(.5)=0.5 label(A) . variable(n)");
   Case("x.x", "variable(x) .x");
+  (* a "." after a new line, even a "\" one, starts a troff line *)
+  Case("box@.ft B@box", "box nl troff line(.ft B) nl box");
+  Case("box \@.5", "box troff line(.5)");
+  Case("box@ .5", "box nl number(.5)=0.5");
   (* strings *)
   Case('"abc" "a\"b" "a\b"', 'string("abc")[abc] string("a\"b")[a"b] string("a\b")[a\b]');
   Case('"a\\" b"', 'string("a\\" b")[a\" b]');

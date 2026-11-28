@@ -414,6 +414,21 @@ BEGIN
   Open(d, r, st)
 END Spline;
 
+(* A "command"'s text, as a MetaPost comment on a line of its own
+   (decision 45); a new line or carriage return in it is a space. *)
+PROCEDURE (d: Driver) Comment*(text: Rope);
+  VAR i, n: LONGINT; ch: CHAR;
+BEGIN
+  PicIO.WriteString("% ");
+  n := Ropes.Length(text);
+  FOR i := 0 TO n - 1 DO
+    ch := Ropes.Fetch(text, i);
+    IF (ch = 0AX) OR (ch = 0DX) THEN ch := " " END;
+    PicIO.WriteChar(ch)
+  END;
+  PicIO.WriteLn
+END Comment;
+
 PROCEDURE (d: Driver) Text*(c: Point; str: PicObjects.String; k, n: INTEGER;
   colour: Ropes.Rope);
   VAR off: LONGREAL; s: Rope; just: SET;

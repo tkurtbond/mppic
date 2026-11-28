@@ -1,0 +1,9 @@
+Inserting a file with "copy": its text follows the token after the
+command, here the new line; ".PS" and ".PE" lines in it are dropped,
+and its other lines that start with "." ignored, with a warning.
+.PS
+box "A"
+copy "copy-file.inc"
+circle "C"
+copy "copy-file.inc"; ellipse "E"
+.PE

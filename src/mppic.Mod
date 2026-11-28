@@ -209,5 +209,6 @@ BEGIN
   ParseCommandLine;
   IF done THEN PicIO.Exit(PicIO.Success) END;
   IF unsafe & ~saferGiven THEN safer := FALSE END;
+  PicParser.unsafe := ~safer;
   Run
 END mppic.

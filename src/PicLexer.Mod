@@ -42,6 +42,7 @@ CONST
   String* = 4;     (* text, with \" made " *)
   Variable* = 5;   (* text *)
   Label* = 6;      (* text *)
+  TroffLine* = 7;  (* a line starting with ".": text, without its new line *)
   Body* = 8;       (* text, inside its delimiters *)
   Char* = 9;       (* any other character *)
   Bad* = 10;       (* a body with no closing delimiter, or none at all *)
@@ -207,10 +208,12 @@ END LineEnds;
    keyword only before another ("north" before "of", "upper" before
    "left" or "right") and ends its line has counted that line's new
    line already, until the new line is read; but not in a body, whose
-   lines are not counted (PicInput.Counted). *)
+   lines are not counted (PicInput.Counted). In a file read by "copy",
+   it is the line of the last character read (PicInput.LastLine). *)
 PROCEDURE MessageLine*(): LONGINT;
 BEGIN
-  IF ahead & PicInput.Counted() THEN RETURN PicInput.Line() + 1
+  IF PicInput.Copied() THEN RETURN PicInput.LastLine()
+  ELSIF ahead & PicInput.Counted() THEN RETURN PicInput.Line() + 1
   ELSE RETURN PicInput.Line()
   END
 END MessageLine;
@@ -236,11 +239,19 @@ END Error;
 
 (* Tokens *)
 
+(* The line a token just read is in, as gpic gives it in messages:
+   in a file read by "copy", the line of its last character. *)
+PROCEDURE TokenLine(): LONGINT;
+BEGIN
+  IF PicInput.Copied() THEN RETURN PicInput.LastLine() END;
+  RETURN PicInput.Line()
+END TokenLine;
+
 PROCEDURE Finish(VAR t: Token; kind: INTEGER; start: LONGINT);
 BEGIN
   t.kind := kind;
   t.src := PicInput.Text(start, PicInput.Pos() - start);
-  t.line := PicInput.Line()
+  t.line := TokenLine()
 END Finish;
 
 PROCEDURE ScanNumber(VAR t: Token; start: LONGINT);
@@ -300,7 +311,7 @@ BEGIN
     IF (t.kind >= North) & (t.kind <= Center) & ~Followed(0, "of")
       OR (t.kind >= Upper) & ~Followed(0, "left") & ~Followed(0, "right") THEN
       t.kind := Variable;
-      IF LineEnds(0) THEN ahead := TRUE; t.line := t.line + 1 END
+      IF LineEnds(0) & ~PicInput.Copied() THEN ahead := TRUE; t.line := t.line + 1 END
     END
   ELSIF ~IsLower(first) THEN
     t.kind := Label
@@ -432,6 +443,9 @@ BEGIN
   start := PicInput.Pos(); t.first := PicInput.Line();
   IF ch = 0AX THEN
     PicInput.Advance; Finish(t, Newline, start)
+  ELSIF (ch = ".") & PicInput.AfterNewline() THEN
+    WHILE ~PicInput.AtEnd() & (PicInput.Peek(0) # 0AX) DO PicInput.Advance END;
+    Finish(t, TroffLine, start)
   ELSIF IsDigit(ch) OR (ch = ".") & IsDigit(PicInput.Peek(1)) THEN
     ScanNumber(t, start)
   ELSIF IsLetter(ch) THEN
@@ -464,7 +478,7 @@ BEGIN
   t.first := PicInput.Line();
   IF PicInput.AtEnd() THEN
     Error("missing delimiter", TRUE);
-    t.kind := Bad; t.src := last; t.text := empty; t.line := PicInput.Line();
+    t.kind := Bad; t.src := last; t.text := empty; t.line := TokenLine();
     RETURN
   END;
   start := PicInput.Pos(); delim := PicInput.Peek(0); PicInput.Advance;
@@ -568,10 +582,11 @@ BEGIN
   END
 END ReadArgs;
 
-(* body, a macro's text, with each "$" and the digits after it replaced
-   by the argument they number, args[1 .. n], or by nothing if there is
-   no such argument; a number above 32 is reported. *)
-PROCEDURE Substitute*(body: Ropes.Rope; VAR args: Args; n: INTEGER): Ropes.Rope;
+(* body with each "$" and the digits after it replaced by the argument
+   they number, args[1 .. n], or by nothing if there is no such
+   argument, or else, if keep, left as they are; a number above 32 is
+   reported, and replaced by nothing. *)
+PROCEDURE Replace(body: Ropes.Rope; VAR args: Args; n: INTEGER; keep: BOOLEAN): Ropes.Rope;
   VAR r, digits: Ropes.Rope; i, j, len, k: LONGINT; ch: CHAR;
     file: PicInput.Name;
 BEGIN
@@ -589,6 +604,7 @@ BEGIN
           Ropes.Substring(body, i, j - i));
         file := PicInput.File();
         PicIO.ErrorRopeUncounted(file^, MessageLine(), digits)
+      ELSIF keep THEN r := Ropes.Cat(r, Ropes.Substring(body, i, j - i))
       ELSIF (k >= 1) & (k <= n) THEN r := Ropes.Cat(r, args[k])
       END;
       i := j
@@ -597,7 +613,24 @@ BEGIN
     END
   END;
   RETURN r
+END Replace;
+
+(* body, a macro's text, with each "$" and the digits after it replaced
+   by the argument they number, args[1 .. n], or by nothing if there is
+   no such argument; a number above 32 is reported. *)
+PROCEDURE Substitute*(body: Ropes.Rope; VAR args: Args; n: INTEGER): Ropes.Rope;
+BEGIN
+  RETURN Replace(body, args, n, FALSE)
 END Substitute;
+
+(* body, the body of a "copy thru", with each "$" number above 32
+   reported and dropped, as gpic does once, before the body is run:
+   then Substitute finds none. *)
+PROCEDURE Checked*(body: Ropes.Rope): Ropes.Rope;
+  VAR args: Args;
+BEGIN
+  RETURN Replace(body, args, 0, TRUE)
+END Checked;
 
 (* How a message shows t: its text as written, up to a new line. *)
 PROCEDURE Shown*(VAR t: Token): Ropes.Rope;
@@ -640,6 +673,7 @@ BEGIN
   names[EOF] := "end"; names[Newline] := "newline"; names[Number] := "number";
   names[Ordinal] := "ordinal"; names[String] := "string";
   names[Variable] := "variable"; names[Label] := "label";
+  names[TroffLine] := "troff line";
   names[Body] := "body"; names[Char] := "char";
   names[Bad] := "bad"; names[Corner] := "corner"; names[DotX] := ".x";
   names[DotY] := ".y"; names[DotHt] := ".ht"; names[DotWid] := ".wid";

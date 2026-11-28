@@ -1,0 +1,13 @@
+% "command" writes its arguments, which are text, numbers and
+% sprintf, as a MetaPost comment, in place (decision 45); in a picture
+% with nothing drawn, it is dropped.
+.PS
+x = 2
+command ".ds s x is " x "."
+box
+command sprintf("%g%%", 50) " done"
+circle
+.PE
+.PS
+command "dropped"
+.PE

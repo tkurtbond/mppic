@@ -250,6 +250,25 @@ Made by the user on 2026-11-26, on the questions of §7.
     own part of each dump is compared (the pictures after those the
     file before it gave). Seven pictures of `pic.ms` use macros from
     earlier ones and could not be compared alone.
+45. **`command` writes a MetaPost comment** (2026-11-27). gpic passes
+    `command`'s text to troff; mppic, which writes no troff, writes
+    it as a comment, `% text`, in place among the objects, so that it
+    can be seen in the output. A picture with nothing drawn is
+    dropped, and its commands with it (the user, 2026-11-27).
+46. **A message about a `.PS <` line gives its true line**
+    (2026-11-27). groff gives the line after it, for `missing
+    filename after '<'` and for a file it cannot open; mppic gives the
+    line of the `.PS <` itself, and records groff's as a bug (the
+    user, 2026-11-27).
+47. **`copy thru` in a `for` body runs on every pass** (2026-11-27).
+    groff runs the first pass, then runs the `thru` body in place of
+    the `for` body and gives up with a syntax error (GPIC-BUGS.md §1,
+    20); mppic runs every pass alike (the user, 2026-11-27).
+48. **A token ends at the end of a copied file** (2026-11-27). Where
+    the file's last line has no new line, groff reads on into what
+    follows the `copy`, so `box` at its end and `print` after the
+    command make the word `boxprint`; mppic ends the token at the end
+    of the file (the user, 2026-11-27).
 
 ## Design
 
@@ -557,7 +576,7 @@ assigned.
   nested parentheses and strings; every case recorded where `pic.pdf`
   is silent.
 
-### Phase 7.3: Files, commands and the rest
+### Phase 7.3: Files, commands and the rest [done]
 
 - `copy "file"`, `copy … thru … until`, `sh` (only under `-U`,
   decision 12), `command`, `reset`, `sprintf` in text, `plot`.
@@ -1076,3 +1095,48 @@ assigned.
   0 failed. `make corpus-syntax`: 3 of 3. `make mpost`: 8 of 8. `make
   context`: 36 of 36 typeset (28 with no graphic). `make images`: 10
   of 10.
+- 2026-11-27: Phase 7.3 done. `copy "file"` puts the file's text,
+  less its `.PS` and `.PE` lines, in as input after the token that
+  follows the command (`PicInput.PushCopied`); messages about it give
+  the file's name and gpic's lagging line (`PicInput.LastLine`), and
+  none before anything of it is read. `copy ... thru ... until` runs
+  its body for each data line, from the file or from the picture's
+  lines after the command, the next line read once the body has been
+  (`PicParser.Thru`, `PicInput.ReadLine`); a `$` number above 32 is
+  reported once (`PicLexer.Checked`). `sh` runs its command under
+  `-U` only (`PicIO.Shell`); `command` is a MetaPost comment in place
+  (decision 45); `plot` is text, sprintf of its format, placed as
+  text is, so nothing is left inexact after `plot` or `copy`. A line
+  starting with `.` is now a token of the lexer's, as in groff:
+  dropped with a warning where a statement can start, data in `copy
+  thru`, a syntax error elsewhere. `.PS <file` messages give their
+  true line (decision 46, `PicIO.FatalAt`). `reset` (Phase 4.1) and
+  `sprintf` in text were done earlier, and checked again (`plot`). Each rule was found by running groff
+  1.25.0 as a black box, under a memory cap since one probe made it
+  run away (22 GB, which ended the earlier session); then both
+  programs were run on the probes and the new cases, message for
+  message and status for status: all agree except where mppic
+  differs on purpose. Found in groff and recorded in GPIC-BUGS.md §1
+  (18 to 20): the runaway on `copy thru` data at the end of a file
+  with no new line, the late `.PS <` lines, and `copy thru` in a `for`
+  body; §3 has a new section, "Files and commands", and §4 item 11
+  (`sh` expands no macros, though CSTR 116 says it does). Decisions
+  47 and 48 (the user's): `copy thru` in a `for` body runs on every
+  pass, and a token ends at the end of a copied file, both where
+  groff differs (GPIC-BUGS.md §1, 20 and 21). New cases:
+  `copy-file`, `copy-errors`, `copy-thru`, `copy-thru-errors`,
+  `eof-copy-thru`, `for-copy-thru`, `ps-include`,
+  `ps-include-missing`, `sh`, `sh-unsafe`, `command` and `plot`;
+  `tex-and-dot-lines` and `test/PicLexerTest` updated for the troff
+  line token. `tools/oracle` now runs each case in its directory, as
+  `tools/runcases` does, so that the files a case copies are found.
+  dialect-notes.md has a "Files and commands" section, and the list
+  of what mppic did not yet do is gone; `docs/grammar.md` has `copy`,
+  `plot`'s optional format and the troff line. No new halt code.
+  Verified: `make clean; make test` passes under `-O2` and `-OC`: the
+  unit tests and 112 of 112 case tests. `make oracle`: 25 of 25 cases
+  match groff, 1 differs on purpose; 47 of 52 corpus pictures match,
+  5 pending (all Phase 8.1), 0 failed. `make corpus-syntax`: 3 of 3,
+  so the corpus gives no message groff does not. `make mpost`: 10 of
+  10. `make context`: 44 of 44 typeset (32 with no graphic). `make
+  images`: 10 of 10.

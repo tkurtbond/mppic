@@ -126,6 +126,12 @@ PROCEDURE (d: Driver) Text*(c: Point; s: PicObjects.String; k, n: INTEGER;
 BEGIN
 END Text;
 
+(* The text of a "command", to be written where it is among the
+   drawing's primitives, if the driver can: a MetaPost comment, say. *)
+PROCEDURE (d: Driver) Comment*(text: Ropes.Rope);
+BEGIN
+END Comment;
+
 (* The picture ends. *)
 PROCEDURE (d: Driver) End*;
 BEGIN
@@ -341,15 +347,24 @@ BEGIN
   END
 END Shape;
 
-(* Draws the picture's objects with d, if it has any. *)
+(* Gives d the commands, from cmd on, that come after the object o (NIL:
+   before the first); cmd becomes the first after them. *)
+PROCEDURE Commands(d: Driver; VAR cmd: PicObjects.Command; o: PicObjects.Object);
+BEGIN
+  WHILE (cmd # NIL) & (cmd.after = o) DO d.Comment(cmd.text); cmd := cmd.next END
+END Commands;
+
+(* Draws the picture's objects with d, if it has any, and gives it the
+   picture's commands, each after the object made before it. *)
 PROCEDURE Draw*(d: Driver);
   VAR lo, hi, c: Point; f: LONGREAL; o: PicObjects.Object; s: PicObjects.String;
-    k: INTEGER;
+    k: INTEGER; cmd: PicObjects.Command;
 BEGIN
   IF PicObjects.Bounds(lo, hi) THEN
     f := Factor(lo, hi);
     Scaled(lo, f, lo); Scaled(hi, f, hi);
     d.Begin(lo, hi);
+    cmd := PicObjects.commands; Commands(d, cmd, NIL);
     o := PicObjects.first;
     WHILE o # NIL DO
       Shape(d, o, f);
@@ -359,6 +374,7 @@ BEGIN
         IF Ropes.Length(s.text) > 0 THEN d.Text(c, s, k, o.count, o.stroke) END;
         INC(k); s := s.next
       END;
+      Commands(d, cmd, o);
       o := o.next
     END;
     d.End

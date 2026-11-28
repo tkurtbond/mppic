@@ -1,0 +1,2 @@
+mppic:plot.pic:5: warning: 'plot' is deprecated; use 'sprintf' instead
+mppic:plot.pic:7: error: invalid sprintf conversion specifier 'd'

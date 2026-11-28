@@ -1,0 +1,2 @@
+Data for "copy thru" running to the end of a file with no ".PE" and
+no new line at its end: groff 1.25 runs away there (GPIC-BUGS.md).

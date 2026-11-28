@@ -199,6 +199,15 @@ TYPE
     inexact*: BOOLEAN       (* whether an attribute could not be followed *)
   END;
 
+  (* What a "command" gives, to be written in the picture after the
+     object after (before the first if it is NIL). *)
+  Command* = POINTER TO CommandDesc;
+  CommandDesc* = RECORD
+    text*: Ropes.Rope;
+    after*: Object;
+    next*: Command
+  END;
+
   (* A label: the object it names, or, if obj is NIL, the position p;
      known is whether that is known. *)
   Label* = POINTER TO LabelDesc;
@@ -227,6 +236,8 @@ VAR
   dir-: INTEGER;    (* the current direction *)
   lost-: BOOLEAN;   (* whether here and dir are not known *)
   first-, last-: Object;  (* the picture's objects *)
+  commands-: Command;     (* the picture's commands, first to last *)
+  lastCommand: Command;
 
   (* What "same" copies: the last box's, circle's, ellipse's, line's
      (a line, arrow, spline or polygon) and move's, if there has been
@@ -667,6 +678,7 @@ PROCEDURE Start*;
   VAR e: PicTables.Entry;
 BEGIN
   here.x := 0; here.y := 0; dir := Right; lost := FALSE; first := NIL; last := NIL;
+  commands := NIL; lastCommand := NIL;
   IF globalLabels = NIL THEN globalLabels := PicTables.New(NIL) END;
   labels := globalLabels;
   e := PicTables.First(labels);
@@ -677,6 +689,16 @@ BEGIN
     e := PicTables.Next(e)
   END
 END Start;
+
+(* Adds the text of a "command" to the picture, after the last object
+   made so far. *)
+PROCEDURE AddCommand*(text: Ropes.Rope);
+  VAR c: Command;
+BEGIN
+  NEW(c); c.text := text; c.after := last; c.next := NIL;
+  IF lastCommand = NIL THEN commands := c ELSE lastCommand.next := c END;
+  lastCommand := c
+END AddCommand;
 
 (* p := o's corner k, as an expression names it: as Corner, but a
    polygon's center is the mean of its vertices. ("with .c" takes

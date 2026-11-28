@@ -21,6 +21,9 @@ CONST
   Program* = "mppic";
   StdInName* = "<standard input>";  (* standard input's name in messages *)
 
+  (* what TryReadFile did *)
+  Opened* = 0; Unopened* = 1; Unread* = 2;
+
   BufSize = 8192;
   ReadChunk = 65536;
 
@@ -51,13 +54,15 @@ BEGIN
 END Exit;
 
 (* Writes "mppic:file:line: kind: msg" and a new line to standard error;
-   "mppic: kind: msg" when file is empty. *)
+   "mppic: kind: msg" when file is empty, and "mppic:file: kind: msg"
+   when line is negative. *)
 PROCEDURE Report(file: ARRAY OF CHAR; line: LONGINT; kind, msg: ARRAY OF CHAR);
 BEGIN
   Out.Flush;
   Err.String(Program); Err.Char(":");
   IF file # "" THEN
-    Err.String(file); Err.Char(":"); Err.Int(line, 0); Err.Char(":")
+    Err.String(file); Err.Char(":");
+    IF line >= 0 THEN Err.Int(line, 0); Err.Char(":") END
   END;
   Err.Char(" "); Err.String(kind); Err.String(": "); Err.String(msg); Err.Ln;
   Err.Flush
@@ -140,6 +145,17 @@ BEGIN
   Exit(FatalError)
 END Fatal;
 
+(* Ends the program, as Fatal does, with the message given at line
+   line of file. *)
+PROCEDURE FatalAt*(file: ARRAY OF CHAR; line: LONGINT; a, b, c, d: ARRAY OF CHAR);
+BEGIN
+  Out.Flush;
+  Err.String(Program); Err.Char(":"); Err.String(file); Err.Char(":");
+  Err.Int(line, 0); Err.String(": fatal error: ");
+  Err.String(a); Err.String(b); Err.String(c); Err.String(d); Err.Ln;
+  Exit(FatalError)
+END FatalAt;
+
 (* Input *)
 
 (* Makes t hold at least need bytes, keeping its first len; t may be
@@ -204,6 +220,24 @@ BEGIN
     IF e # 0 THEN Reason(e, why); Fatal("cannot read '", name, "'", why) END
   END
 END ReadFile;
+
+(* Reads the file name whole into t, as ReadFile does but with no
+   fatal error, for pic's "copy": Opened, Unopened, with why what went
+   wrong (": No such file or directory", or "" if Platform does not
+   tell), or Unread (a directory, say), with t empty. *)
+PROCEDURE TryReadFile*(name: ARRAY OF CHAR; VAR t: Text; VAR len: LONGINT;
+  VAR why: ARRAY OF CHAR): INTEGER;
+  VAR h: Platform.FileHandle; e, e2: Platform.ErrorCode; n: ARRAY 4096 OF CHAR;
+BEGIN
+  why[0] := 0X; t := NIL; len := 0;
+  COPY(name, n);
+  e := Platform.OldRO(n, h);
+  IF e # 0 THEN Reason(e, why); RETURN Unopened END;
+  e := ReadHandle(h, t, len);
+  e2 := Platform.Close(h);
+  IF e # 0 THEN t := NIL; len := 0; RETURN Unread END;
+  RETURN Opened
+END TryReadFile;
 
 (* Output *)
 
@@ -296,6 +330,15 @@ PROCEDURE WriteRope*(r: Ropes.Rope);
 BEGIN
   Ropes.IterateChunks(r, VisitChunk)
 END WriteRope;
+
+(* Runs cmd, pic's "sh" under -U, with the shell, once what is written
+   so far is out; its status is not used, as in gpic. *)
+PROCEDURE Shell*(cmd: Ropes.Rope);
+  VAR t: Text; status: INTEGER;
+BEGIN
+  FlushBuf; Out.Flush; Err.Flush;
+  t := Chars(cmd); status := Platform.System(t^)
+END Shell;
 
 (* Writes what is buffered and closes the output if it is a file. *)
 PROCEDURE CloseOutput*;

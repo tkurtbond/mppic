@@ -1,0 +1,4 @@
+mppic:eof-copy-thru.pic:6: error: there is no variable 'a'
+mppic:eof-copy-thru.pic:6: error: giving up on this picture
+mppic:eof-copy-thru.pic:6: error: end of file before .PE, .PF, or .PY
+mppic:eof-copy-thru.pic:3: error: .PS was here

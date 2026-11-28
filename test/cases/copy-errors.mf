@@ -1,0 +1,10 @@
+Errors with "copy": a file that cannot be opened is reported, but not
+counted; a message about a copied file gives its name and, as gpic
+does, the line of the last character read; and before any of it is
+read, no line.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

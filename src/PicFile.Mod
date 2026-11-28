@@ -6,15 +6,24 @@ MODULE PicFile;
    (compat) any character may follow. Lines outside pictures are copied
    to the output unchanged, unless copy is FALSE (the geometry dump).
    A file with no ".PS" line, and something other than blanks in it, is
-   one picture (mppic's choice: dialect notes). In a picture a line that
-   starts with "." is dropped with a warning (gpic would take it as a
-   troff request); one that starts with "\" is pic, as gpic reads it
-   when it writes troff (decision 37). Each picture's lines are given
-   to a Handler. *)
+   one picture (mppic's choice: dialect notes). Outside a picture, a
+   line ".PS <file", with a blank before the "<", is replaced by the
+   file, which is read for pictures in its turn (Include). In a picture
+   every line but the end is given to the Handler: one that starts with
+   "." is a troff line, which the lexer drops with a warning, as gpic
+   passes it to troff, unless it is data for "copy thru"; one that
+   starts with "\" is pic, as gpic reads it when it writes troff
+   (decision 37). *)
 
 IMPORT PicIO;
 
+CONST
+  (* what the lexer warns of, at a line starting with "." in a picture *)
+  DotWarning* = "line starting with '.' in a picture ignored";
+
 TYPE
+  Name = POINTER TO ARRAY OF CHAR;
+
   (* What is done with each picture. Each line is t[start .. start+len-1],
      without its new line. *)
   Handler* = POINTER TO HandlerDesc;
@@ -103,12 +112,52 @@ BEGIN
   RETURN i < len
 END HasText;
 
-(* Finds the pictures in t[0 .. len-1], the text of file, gives them to
-   h, and writes the lines outside them to the output. *)
-PROCEDURE Process*(file: ARRAY OF CHAR; VAR t: ARRAY OF CHAR; len: LONGINT; h: Handler);
-  VAR s, e, line, startLine: LONGINT; inPicture, whole: BOOLEAN;
+(* Whether the line t[s .. e-1] is ".PS <file", and if it is, name :=
+   file: after ".PS", blanks (at least one), "<", blanks, and the file's
+   name up to a blank or the end of the line. *)
+PROCEDURE IsInclude(VAR t: ARRAY OF CHAR; s, e: LONGINT; VAR name: Name): BOOLEAN;
+  VAR i, j, k: LONGINT;
 BEGIN
-  whole := ~HasStart(t, len) & HasText(t, len);
+  IF (e - s < 5) OR (t[s] # ".") OR (t[s + 1] # "P") OR (t[s + 2] # "S")
+    OR (t[s + 3] # " ") & (t[s + 3] # 09X) THEN
+    RETURN FALSE
+  END;
+  i := s + 3; WHILE (i < e) & ((t[i] = " ") OR (t[i] = 09X)) DO INC(i) END;
+  IF (i = e) OR (t[i] # "<") THEN RETURN FALSE END;
+  INC(i); WHILE (i < e) & ((t[i] = " ") OR (t[i] = 09X)) DO INC(i) END;
+  j := i; WHILE (j < e) & (t[j] # " ") & (t[j] # 09X) DO INC(j) END;
+  NEW(name, j - i + 1);
+  FOR k := i TO j - 1 DO name[k - i] := t[k] END;
+  name[j - i] := 0X;
+  RETURN TRUE
+END IsInclude;
+
+PROCEDURE ^Run(file: ARRAY OF CHAR; VAR t: ARRAY OF CHAR; len: LONGINT; h: Handler;
+  top: BOOLEAN);
+
+(* Processes the file name, from a ".PS <name" line, line line of file,
+   in its place. As in gpic, a file that cannot be opened is a fatal
+   error, one that cannot be read (a directory) is passed by, and a
+   missing name is reported, and not counted; but at the line of the
+   ".PS <", where gpic gives the line after it (decision 46). *)
+PROCEDURE Include(name: Name; file: ARRAY OF CHAR; line: LONGINT; h: Handler);
+  VAR text: PicIO.Text; len: LONGINT; why: ARRAY 64 OF CHAR;
+BEGIN
+  IF name^ = "" THEN
+    PicIO.ErrorUncounted(file, line, "missing filename after '<'")
+  ELSIF PicIO.TryReadFile(name^, text, len, why) = PicIO.Unopened THEN
+    PicIO.FatalAt(file, line, "cannot open '", name^, "'", why)
+  ELSIF len > 0 THEN
+    Run(name^, text^, len, h, FALSE)
+  END
+END Include;
+
+(* Process, for the file given (top) or one a ".PS <" line names. *)
+PROCEDURE Run(file: ARRAY OF CHAR; VAR t: ARRAY OF CHAR; len: LONGINT; h: Handler;
+  top: BOOLEAN);
+  VAR s, e, line, startLine: LONGINT; inPicture, whole: BOOLEAN; name: Name;
+BEGIN
+  whole := top & ~HasStart(t, len) & HasText(t, len);
   inPicture := whole;
   IF whole THEN h.Begin(file, 1, t, 0, 0) END;
   startLine := 1;
@@ -116,7 +165,9 @@ BEGIN
   WHILE s < len DO
     e := LineEnd(t, s, len); INC(line);
     IF ~inPicture THEN
-      IF IsMarker(t, s, e, "S") THEN
+      IF IsInclude(t, s, e, name) THEN
+        Include(name, file, line, h)
+      ELSIF IsMarker(t, s, e, "S") THEN
         inPicture := TRUE; startLine := line;
         h.Begin(file, line, t, s, e - s)
       ELSIF copy THEN
@@ -128,8 +179,6 @@ BEGIN
     ELSIF ~whole & IsMarker(t, s, e, "EFY") THEN
       inPicture := FALSE;
       h.End(file, line, t, s, e - s)
-    ELSIF t[s] = "." THEN
-      PicIO.Warning(file, line, "line starting with '.' in a picture ignored")
     ELSE
       h.Line(file, line, t, s, e - s)
     END;
@@ -142,7 +191,25 @@ BEGIN
     IF t[len - 1] = 0AX THEN INC(line) END;
     h.Abandon(file, line, startLine)
   END
+END Run;
+
+(* Finds the pictures in t[0 .. len-1], the text of file, gives them to
+   h, and writes the lines outside them to the output. A line ".PS
+   <name" outside a picture is replaced by the file name, processed in
+   the same way, except that it is never one picture for want of a
+   ".PS"; one that cannot be read is a fatal error, as in gpic. *)
+PROCEDURE Process*(file: ARRAY OF CHAR; VAR t: ARRAY OF CHAR; len: LONGINT; h: Handler);
+BEGIN
+  Run(file, t, len, h, TRUE)
 END Process;
+
+(* Whether "copy", as gpic does, drops the line t[s .. e-1] of a file
+   it copies: ".PS", ".PE" and ".PF", as IsMarker finds them. Its other
+   lines that start with "." are left to the lexer, as in a picture. *)
+PROCEDURE Dropped*(VAR t: ARRAY OF CHAR; s, e: LONGINT): BOOLEAN;
+BEGIN
+  RETURN IsMarker(t, s, e, "SEF")
+END Dropped;
 
 BEGIN
   compat := FALSE; copy := TRUE

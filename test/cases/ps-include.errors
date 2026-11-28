@@ -1,0 +1,3 @@
+mppic:ps-include.inc:5: error: division by zero
+mppic:ps-include.inc:5: error: giving up on this picture
+mppic:ps-include.pic:6: error: missing filename after '<'

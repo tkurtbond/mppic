@@ -1,0 +1,16 @@
+Errors with "copy": a file that cannot be opened is reported, but not
+counted; a message about a copied file gives its name and, as gpic
+does, the line of the last character read; and before any of it is
+read, no line.
+.PS
+copy "copy-nonesuch"
+box
+copy "copy-nonesuch" thru { box }
+copy ""
+.PE
+.PS
+copy "copy-errors.inc"
+.PE
+.PS
+copy "copy-errors.inc" box
+.PE

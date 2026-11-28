@@ -1,0 +1,11 @@
+mppic:copy-thru-errors.pic:7: error: invalid macro argument number $33
+mppic:copy-thru-errors.pic:8: error: there is no variable 'a'
+mppic:copy-thru-errors.pic:8: error: giving up on this picture
+1
+mppic:copy-thru-errors.pic:14: error: division by zero
+mppic:copy-thru-errors.pic:14: error: giving up on this picture
+d
+mppic:copy-thru-errors.pic:17: error: syntax error before 'print'
+mppic:copy-thru-errors.pic:17: error: giving up on this picture
+mppic:copy-thru-errors.pic:19: error: syntax error before 'box'
+mppic:copy-thru-errors.pic:19: error: giving up on this picture

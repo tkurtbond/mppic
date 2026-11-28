@@ -1,0 +1,17 @@
+% A ".PS <file" line is replaced by the file, which is read for pictures
+% in its place; a message about it gives its true line, one before
+% gpic's (decision 46).
+% Text in it.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw (fullcircle xscaled 54 yscaled 36 shifted (27,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+% Text after it.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw (fullcircle scaled 36 shifted (18,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

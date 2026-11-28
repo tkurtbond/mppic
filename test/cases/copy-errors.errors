@@ -1,0 +1,7 @@
+mppic:copy-errors.pic:7: error: can't open 'copy-nonesuch': No such file or directory
+mppic:copy-errors.pic:9: error: can't open 'copy-nonesuch': No such file or directory
+mppic:copy-errors.pic:10: error: can't open '': No such file or directory
+mppic:copy-errors.inc:2: error: syntax error before newline
+mppic:copy-errors.inc:2: error: giving up on this picture
+mppic:copy-errors.inc: error: syntax error before 'box'
+mppic:copy-errors.inc: error: giving up on this picture

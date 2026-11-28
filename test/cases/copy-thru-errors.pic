@@ -1,0 +1,21 @@
+Errors in "copy thru": a "$" number above 32 is reported once, before
+the body runs; a data line is read with its new line before its body
+runs; and after the command, its data starts after the next token, so
+that what follows a ";" is data, and anything else is an error.
+.PS
+copy thru { print $33 $1 }
+a
+b
+.PE
+.PS
+copy thru { print 1/$1 }
+1
+0
+.PE
+.PS
+copy thru { print "d" $1 } ; print "x"
+.PE
+.PS
+copy thru { print $1 } box
+1
+.PE

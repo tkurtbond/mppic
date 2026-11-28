@@ -18,9 +18,9 @@ MODULE PicInput;
 
    A Reader is a PicFile.Handler that collects each picture's lines
    into one text, a new line after each, and pushes it as a source
-   when the picture ends. Lines that PicFile drops (those starting
-   with ".") are given as empty lines, so that the line numbers stay
-   right. A picture cut short
+   when the picture ends. Lines that PicFile drops (a nested ".PS")
+   are given as empty lines, so that the line numbers stay right. A
+   picture cut short
    by the end of its file is pushed too, as far as it goes, and the end
    of file is reported when the lexer first reads past it (Peek or
    AtEnd), or after the picture if it never does: gpic parses as it
@@ -46,6 +46,7 @@ TYPE
     name: Name;
     line: LONGINT;    (* the line its next character is in *)
     lineStart: BOOLEAN;  (* whether the next character starts a line *)
+    copied: BOOLEAN;  (* a file's, read by "copy": see LastLine *)
     body: Body;       (* a body's, or NIL *)
     base: Source;     (* a body's: the source whose line it has; or NIL *)
     next: Source      (* the source under it *)
@@ -96,7 +97,8 @@ BEGIN
   NEW(s); s.it := Ropes.NewIterator(text, 0);
   s.len := Ropes.IndexChar(text, 0X, 0);
   IF s.len < 0 THEN s.len := Ropes.Length(text) END;
-  s.name := name; s.line := line; s.lineStart := TRUE; s.body := NIL; s.base := NIL;
+  s.name := name; s.line := line; s.lineStart := TRUE; s.copied := FALSE;
+  s.body := NIL; s.base := NIL;
   s.next := top; top := s; INC(depth);
   RETURN s
 END New;
@@ -107,6 +109,14 @@ PROCEDURE Push*(text: Ropes.Rope; name: Name; line: LONGINT);
 BEGIN
   s := New(text, name, line)
 END Push;
+
+(* Pushes text, the text of the file name read by "copy", as a new
+   source, its first line 1; see LastLine. *)
+PROCEDURE PushCopied*(text: Ropes.Rope; name: Name);
+  VAR s: Source;
+BEGIN
+  s := New(text, name, 1); s.copied := TRUE
+END PushCopied;
 
 (* Pushes text, a body, as a new source on the one on top, which there
    must be, with its name and its line; b's Ended is called when it is
@@ -200,6 +210,18 @@ BEGIN
   RETURN (top # NIL) & top.lineStart
 END AtLineStart;
 
+(* Whether the next character of the source on top follows a new line,
+   even one after a "\", or starts it, if it is not a body: where gpic
+   takes a "." to start a line for troff. *)
+PROCEDURE AfterNewline*(): BOOLEAN;
+  VAR pos: LONGINT;
+BEGIN
+  IF top = NIL THEN RETURN FALSE END;
+  pos := top.it.Pos();
+  IF pos = 0 THEN RETURN top.body = NIL END;
+  RETURN top.it.Peek(pos - 1) = 0AX
+END AfterNewline;
+
 (* The line the next character of the source on top is in; in a
    body, the line the source it was pushed on has reached. *)
 PROCEDURE Line*(): LONGINT;
@@ -209,6 +231,27 @@ BEGIN
   END;
   RETURN top.line
 END Line;
+
+(* Whether the line messages are given is LastLine's: the source on
+   top is a file read by "copy", or a body pushed on one. *)
+PROCEDURE Copied*(): BOOLEAN;
+BEGIN
+  RETURN (top # NIL) & (top.copied OR (top.base # NIL) & top.base.copied)
+END Copied;
+
+(* In a file read by "copy", or a body pushed on one, the line of the
+   last character read: gpic counts a new line there only once it reads
+   the character after it, where it counts it at once in a picture. If
+   none of it is read yet, -1: gpic then gives no line. *)
+PROCEDURE LastLine*(): LONGINT;
+  VAR s: Source;
+BEGIN
+  s := top; IF s.base # NIL THEN s := s.base END;
+  IF s.it.Pos() = 0 THEN RETURN -1
+  ELSIF s.lineStart THEN RETURN s.line - 1
+  END;
+  RETURN s.line
+END LastLine;
 
 (* Whether the lines of the source on top are counted: it is not a
    body. *)
@@ -236,6 +279,21 @@ PROCEDURE Text*(start, len: LONGINT): Ropes.Rope;
 BEGIN
   RETURN Ropes.Substring(top.it.Source(), start, len)
 END Text;
+
+(* Reads the rest of the current line of the source on top, without
+   its new line, into line, and moves past it and its new line: a data
+   line of "copy thru". FALSE, and nothing is read, if the source is
+   used up. *)
+PROCEDURE ReadLine*(VAR line: Ropes.Rope): BOOLEAN;
+  VAR start: LONGINT;
+BEGIN
+  IF AtEnd() THEN RETURN FALSE END;
+  start := top.it.Pos();
+  WHILE ~AtEnd() & (Peek(0) # 0AX) DO Advance END;
+  line := Text(start, top.it.Pos() - start);
+  IF ~AtEnd() THEN Advance END;
+  RETURN TRUE
+END ReadLine;
 
 (* The Reader *)
 

@@ -666,6 +666,51 @@ pinned by `macro-args`, `macro-errors` or `macro-draw`.
   "a"}`, a use of `m` on the same line is expanded before the body
   runs, and its first token is the syntax error.
 
+### Files and commands
+
+- **`copy "file"`** puts the file's text in place of the command,
+  after the token that follows it, with its `.PS`, `.PE`, `.PF` and
+  `.PY` lines dropped. A file that cannot be opened is `can't open
+  'name': No such file or directory`, not counted. (`copy-file`,
+  `copy-errors`)
+- **Messages about a copied file** give its name, and the line of the
+  last character read, a new line counting only once the character
+  after it is read; before anything of it is read, no line:
+  `mppic:f: error: syntax error before 'box'`. (`copy-errors`)
+- **`copy thru`** runs its body for each data line, with the line's
+  fields, split at spaces (not tabs), for `$1` to `$32`; a macro's
+  name for the body takes the macro. Its data is the file's lines, or
+  with no file the picture's lines after the command, starting after
+  the token that follows it, and running to the `.PE`, or to a line
+  whose first field is the `until` word. The body is run as input
+  with a new line after it, and the next line read only once it has
+  been read. Lines starting with `.` are data. A `$` number above 32
+  in the body is reported once, as the command runs, and is then
+  empty. (`copy-thru`, `copy-thru-errors`)
+- **`sh`** runs its command, as written, with no macros expanded, only
+  under `-U`; otherwise it is `unsafe to run command '...'; ignoring`,
+  not counted (decision 12). (`sh`, `sh-unsafe`)
+- **`command`** writes its arguments, as `print` does, as a MetaPost
+  comment, `% text`, in place among the objects (decision 45); groff
+  passes them to troff. A picture with nothing drawn draws nothing,
+  and its commands are dropped with it. (`command`)
+- **`plot expr ["format"]`** is text: sprintf of the format, `%g`
+  when there is none, which is warned of, `'plot' is deprecated; use
+  'sprintf' instead`, at the line after it. A bad format is reported
+  at the `plot`'s line, not counted, and the text is then the format
+  as written. It is placed as any text is. (`plot`)
+- **`.PS <file`** reads the file for pictures in place of the line;
+  `.PS <` with no name is `missing filename after '<'`, not counted;
+  a file that cannot be opened is fatal, status 3. (`ps-include`,
+  `ps-include-missing`)
+- **A line starting with `.`** is, as in groff, a token of its own:
+  where a statement can start it is dropped with a warning, `line
+  starting with '.' in a picture ignored`, once for each time it is
+  read, so once for each pass of a `for` body or each use of a macro
+  that holds it; anywhere else it is a syntax error, `syntax error
+  before '.ft B'`. It is a token even after a `\` that continues the
+  line before. (`tex-and-dot-lines`, `copy-file`, `test/PicLexerTest`)
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -686,17 +731,18 @@ and 23, follow C where glibc does not, and keep a NUL out of a
 message. The next two are decisions 24 and 29, and the rest avoid
 what look like groff's bugs, or follow `pic.pdf` where groff's reading
 is that of C's library, or follow from the colours ConTeXt knows and
-from setting troff's text with TeX, except the last, which is
-decision 10.
+from setting troff's text with TeX, or are decisions 45 to 48,
+except the last, which is decision 10.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
   blank lines is copied through. (`whole-file`, `blank-file`,
   `multi-file`)
 - **In a picture, a line starting with `.` is dropped with a
-  warning**, `line starting with '.' in a picture ignored`; gpic, in
-  its TeX mode, gives a syntax error and abandons the picture.
-  (`tex-and-dot-lines`)
+  warning** where a statement can start, `line starting with '.' in a
+  picture ignored`; gpic passes it to troff, which mppic does not
+  write, and in its TeX mode gives a syntax error and abandons the
+  picture. Elsewhere both give a syntax error. (`tex-and-dot-lines`)
 - **gpic's options that only change its TeX output** are ignored:
   `-c` and `-z` with a warning, and `-t`, `-n`, `-D` and `-T dev`
   silently. (`ignored-options`)
@@ -776,6 +822,27 @@ decision 10.
   character 'zz' not defined`. TeX's special characters are printed
   (decision 43); in plain TeX, `<`, `>` and `|`, which its text fonts
   lack, are set in maths. (`troff-text`, `troff-text-warnings`)
+- **`command`'s text is a MetaPost comment** (decision 45), where
+  gpic passes it to troff. (`command`)
+- **A message about a `.PS <` line gives its own line** (decision
+  46); gpic gives the line after it. (`ps-include`,
+  `ps-include-missing`)
+- **What `sh` writes comes where it runs**: mppic writes out what it
+  has made before it runs the command. gpic buffers its output, so
+  the command's output comes before all of it, even text before the
+  picture. (`sh-unsafe`)
+- **A token ends at the end of a copied file** (decision 48). gpic
+  reads on from a copied file's last line, when it has no new line,
+  into what follows the command: `box` at the end of the file, then
+  `print` after the `copy`, is the word `boxprint` (`GPIC-BUGS.md`
+  §1, 21).
+- **`copy thru` in a `for` body runs on every pass** (decision 47). gpic runs the
+  first pass, then, on the later ones, runs the `thru` body in place
+  of the `for` body and gives up with a syntax error
+  (`GPIC-BUGS.md` §1, 20). (`for-copy-thru`)
+- **`copy thru` data at the end of a file with no new line** ends
+  there; gpic runs away, taking memory without bound (`GPIC-BUGS.md`
+  §1, 18). (`eof-copy-thru`)
 - **A picture is drawn where it is, unless it has a `figname`.**
   gpic, writing TeX, stores every picture in a box, `\graph` or its
   `figname`, and never places it: the document places it. mppic's
@@ -783,18 +850,3 @@ decision 10.
   `\stopMPcode`, which draws it where it was, and defines one with a
   `figname` as `\startuseMPgraphic{NAME}`, which the document places
   with `\useMPgraphic{NAME}`. (`mf-figname`)
-
-Where mppic does not yet do what gpic does, until later phases (each is
-in `docs/grammar.md`, "Where mppic differs from groff"):
-
-- **`plot`** is not followed: it is placed as text, and Here is lost
-  until the picture ends, or a `{ }` begun before restores it. Here
-  is not known while it is lost, nor is an object placed then, nor a
-  block that holds one: after one is used in a picture, mppic reports
-  no error that evaluation finds (division by zero, `there is no ...`
-  and the like) for the rest of it, and `print` writes 0 for it.
-  (`place-inexact`)
-- **`copy`** is passed by, not run, until Phase 7.3; after the
-  first, mppic reports no error that evaluation finds for the rest of
-  the run, since the variables may not have the values gpic would
-  give them.

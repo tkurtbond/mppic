@@ -111,6 +111,27 @@ others, as each entry says.
     "b"` sets both in bold, and the text after `.PE` too. mppic, under
     `--troff-text`, starts each string in the document's font and
     size. (`troff-text`)
+18. **`copy thru` data that runs to the end of a file runs away when
+    the last line has no new line** and no `.PE` follows. groff's
+    pic loops there, taking memory without bound (22 GB, when the
+    OOM killer stopped it, 2026-11-27). mppic ends the data at the
+    end of the file, and reports the end of file before `.PE` as
+    usual. (`eof-copy-thru`)
+19. **Messages about a `.PS <` line come one line late.** `missing
+    filename after '<'` (which is not counted) and `fatal error:
+    cannot open 'x'` carry the number of the line after the `.PS <`
+    line. mppic gives the line itself (decision 46). (`ps-include`,
+    `ps-include-missing`)
+20. **`copy thru` in a `for` body breaks the loop.** The first pass
+    runs as it should: the rest of the body is the data. On the later
+    passes groff runs the `thru` body in place of the `for` body,
+    once, with no data, and then gives up with a syntax error. mppic
+    runs every pass as the first (decision 47). (`for-copy-thru`)
+21. **A token runs on past the end of a copied file.** Where the
+    file's last line has no new line, groff reads on into what follows
+    the `copy`: `box` at the end of the file, then `print 1/0` after
+    the command, is the word `boxprint`, and a syntax error before
+    `1`. mppic ends the token at the end of the file (decision 48).
 
 ## 2. Where the manuals and groff disagree
 
@@ -188,6 +209,14 @@ others, as each entry says.
   other delimiter, strings inside the body are skipped whole.
   (`body-quote`, `body-string`)
 - **`Here` is the place and `here` is an ordinary variable.**
+- **A line that starts with `.` is a token of its own**, troff's,
+  wherever it comes, even after a `\` that continues the line before.
+  Where a statement can start, groff passes it to troff, and does so
+  again on each pass of a `for` body or macro that holds it; anywhere
+  else it is a syntax error, `syntax error before '.ft B'`. In the
+  data of `copy thru`, it is data. mppic drops it with a warning
+  where groff passes it, and copies the rest. (`tex-and-dot-lines`,
+  `copy-file`, `test/PicLexerTest`)
 
 ### The grammar
 
@@ -305,6 +334,35 @@ nothing on any of these, so none is in §4.
 - **`define m {m}` runs for ever**, in constant memory; there is no
   limit on recursion. mppic copies it. (`docs/dialect-notes.md`,
   "Macros", which no test pins, as it does not end)
+
+### Files and commands
+
+- **A message about a copied file gives the line of the last
+  character read**, and a new line counts only once the character
+  after it is read: so a syntax error before the new line at the end
+  of line 2 is at line 2. In the picture's own file it counts at
+  once, and the same error is at line 3. mppic copies it.
+  (`copy-errors`)
+- **A message before anything of a copied file is read has no line**:
+  in `copy "f" box`, the `box` is read before the file is put in its
+  place, so its syntax error is `pic:f: error: syntax error before
+  'box'`. mppic copies it. (`copy-errors`)
+- **A file `copy` cannot open is an error, but not counted**: the
+  exit status stays 0. So is `sh` without `-U`, `unsafe to run
+  command`. (`copy-errors`, `sh`)
+- **`copy thru` data starts after the token that follows the
+  command**, as a body runs (§3, "`for` and `if`"). So in `copy thru
+  {...} ; print "x"` the first data line is ` print "x"`, and in
+  `copy thru {...} box` the `box` is a syntax error.
+  (`copy-thru-errors`)
+- **Fields of `copy thru` data are split at spaces only**; a tab is
+  part of a field. (`copy-thru`)
+- **A `$` number above 32 in a `thru` body is reported once**, `invalid
+  macro argument number $33`, when the command runs, at the line after
+  it, not for each data line; it is then empty. (`copy-thru-errors`)
+- **`plot` with no format is reported as deprecated**, a warning at
+  the line after it; a bad format is reported at the `plot`'s own
+  line, and the text is the format as written. (`plot`)
 
 ### Placement
 
@@ -540,6 +598,11 @@ on each of its claims. mppic follows groff in each case (decision 5).
     116's examples change them back themselves (`"\s-4tiny\s+4"`,
     `"\s+2\f(HBSmile!\fP\s-2"`), and it says nothing of pic restoring
     them, which groff does not do (§1, 17). (`troff-text`)
+11. **`sh` does not expand macros.** CSTR 116 says "Macros within
+    anything are expanded first"; groff runs `sh { echo m }` as
+    written, even where `m` is a macro. groff also runs `sh` only
+    under `-U`, and has `copy thru ... until`, which CSTR 116 lacks.
+    (`sh`, `copy-thru`)
 
 What CSTR 116 documents, groff does, so these are troff pic's
 behaviour, not groff's oddities: `exp` and `log` are both to base 10
@@ -548,5 +611,7 @@ silently ignored; `ht` and `wid` on a line, spline or arc size its
 arrowheads; place names start with a capital and variables with a
 small letter; both last from one picture to the next; variables set
 inside `[ ]` revert when it ends; `int` truncates; `for ... by *x`
-multiplies; `.PS <file` and `.PF` work.
+multiplies; `.PS <file` and `.PF` work; `copy "file"` drops the
+file's `.PS` and `.PE` lines; `copy thru` with no file reads to the
+`.PE`; a line starting with `.` is passed to troff.
 

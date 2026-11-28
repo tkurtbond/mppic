@@ -32,7 +32,7 @@ closing bracket. (`syntax-empty-blocks`)
 
 ```
 command  = primitive attributes
-         | "plot" expr TEXT attributes
+         | "plot" expr [ TEXT ] attributes
          | TEXT attributes
          | "[" statements "]" attributes
          | "{" statements "}"
@@ -41,7 +41,8 @@ command  = primitive attributes
          | "up" | "down" | "left" | "right"
          | ( "print" | "command" ) args
          | "sh" BODY
-         | "copy" [ TEXT ] [ "thru" ( BODY | MACRO ) [ "until" TEXT ] ]
+         | "copy" ( TEXT [ thru ] | thru )
+         | TROFFLINE
          | "for" VARIABLE "=" expr "to" expr [ "by" [ "*" ] expr ] "do" BODY
          | "if" any-expr "then" BODY [ "else" BODY ]
          | "reset" [ VARIABLE { [ "," ] VARIABLE } ]
@@ -51,6 +52,7 @@ command  = primitive attributes
 primitive = "box" | "circle" | "ellipse" | "polygon" | "arc" | "line"
           | "arrow" | "spline" | "move" .
 args      = ( TEXT | item ) { TEXT | item } .
+thru      = "thru" ( BODY | MACRO ) [ "until" TEXT ] .
 ```
 
 - **After `LABEL :`**, separators may come before the position or
@@ -63,8 +65,18 @@ args      = ( TEXT | item ) { TEXT | item } .
   syntax error before `"a"`, but `print ("a"=="a")` is not. `left`
   and `right` always start an argument, as `left of ...`.
   (`syntax-errors`)
-- **`copy` with no file** is followed by its data lines (Phase 7.3).
-  mppic does not check the rest of the picture after it yet.
+- **`copy` with neither a file nor `thru`** is a syntax error before
+  the token after it.
+- **`copy TEXT`** puts the file's text in as input after the token that
+  follows the command. **`copy` with `thru`** puts each line of its
+  data in its body, which is run as input after that token, and reads
+  the next line once that has been read; with no file, the data is the
+  picture's lines after that token. (dialect-notes.md, "Files and
+  commands")
+- **`TROFFLINE`** is a line that starts with `.`: the lexer makes it a
+  token wherever such a line comes, even after a `\` that continues
+  the line before. As a command it is dropped with a warning; anywhere
+  else it is a syntax error.
 
 ## Bodies
 
@@ -315,6 +327,9 @@ mppic:file:line: error: giving up on this picture
   gpic, which has read the new line to decide, reports them. So is
   any message given while they are the current token.
   (`lex-lookahead`)
+- **In a copied file, the line is that of the last character read**,
+  a new line counting only once the character after it is read, and
+  there is none before anything of the file is read. (`copy-errors`)
 - **A picture cut short by the end of the file is parsed as it is.**
   The messages for the end of the file (`end of file before .PE,
   .PF, or .PY` and `.PS was here`) come when the lexer first reads
@@ -332,8 +347,7 @@ mppic:file:line: error: giving up on this picture
   and variables as it parses, as groff does (Phase 4.1), so these come
   in groff's order; `Here` is (Phase 4.2), and other places (Phases
   5.2 and 5.3), in the bodies of `if` and `for` (Phase 7.1) and in
-  macros (Phase 7.2), but not yet after `copy`, until Phase 7.3 (see
-  dialect-notes.md, the end).
+  macros (Phase 7.2), and in what `copy` puts in (Phase 7.3).
 - **Error recovery across pictures** (decision 24, on purpose).
   After a then, else, do or sh body that has no delimiter or no
   closing one, groff seems to carry the body's state into the next

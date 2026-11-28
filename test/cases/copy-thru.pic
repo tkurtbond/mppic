@@ -1,0 +1,20 @@
+"copy thru": the body is run for each line that follows, its fields,
+split at spaces (not tabs), put in for $1, $2, ...; "until" stops at a
+line whose first field is the word given. A macro can be the body,
+and the data can be a file's.
+.PS
+copy thru { print "<$1|$2|$3>" } until "END"
+a b c
+   d    e
+f	g h
+a b c d e f g h i j k l
+END this is passed
+print "after"
+define show { print "[$1 $10 $11]" }
+copy thru show until "."
+1 2 3 4 5 6 7 8 9 10 11 12
+.
+copy "copy-thru.dat" thru { circle rad 0.1 at ($1, $2) }
+copy "copy-thru.dat" thru { print "$3" } until "3"
+copy thru { print "until nothing" } until ""
+.PE

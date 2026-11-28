@@ -50,6 +50,9 @@ ok   - [.mid .midp .midpoint .midpointx] .mid .mid .mid(.midpoint) .mid(.midpoin
 ok   - [.m .mi .mix .mB] . . . variable(x) . label(B)
 ok   - [A.B A.5 A . n] label(A) . label(B) label(A) number(.5)=0.5 label(A) . variable(n)
 ok   - [x.x] variable(x) .x
+ok   - [box@.ft B@box] box nl troff line(.ft B) nl box
+ok   - [box \@.5] box troff line(.5)
+ok   - [box@ .5] box nl number(.5)=0.5
 ok   - ["abc" "a\"b" "a\b"] string("abc")[abc] string("a\"b")[a"b] string("a\b")[a\b]
 ok   - ["a\\" b"] string("a\\" b")[a\" b]
 ok   - ["a # b"] string("a # b")[a # b]

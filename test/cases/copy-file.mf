@@ -1,0 +1,18 @@
+Inserting a file with "copy": its text follows the token after the
+command, here the new line; ".PS" and ".PE" lines in it are dropped,
+and its other lines that start with "." ignored, with a warning.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("A"), (27,0));
+draw ((126,-18)--(126,18)--(90,18)--(90,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("B"), (108,0));
+draw (fullcircle scaled 36 shifted (144,0)) withpen pencircle scaled mppiclinewidth;
+label(textext("C"), (144,0));
+draw ((234,-18)--(234,18)--(198,18)--(198,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("B"), (216,0));
+draw (fullcircle xscaled 54 yscaled 36 shifted (261,0)) withpen pencircle scaled mppiclinewidth;
+label(textext("E"), (261,0));
+\stopMPcode
