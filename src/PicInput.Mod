@@ -15,7 +15,7 @@ MODULE PicInput;
    into one text, a new line after each, and pushes it as a source
    when the picture ends. Lines that PicFile drops (those starting
    with ".") are given as empty lines, so that the line numbers stay
-   right; TeX lines (starting with "\") are kept. A picture cut short
+   right. A picture cut short
    by the end of its file is pushed too, as far as it goes, and the end
    of file is reported when the lexer first reads past it (Peek or
    AtEnd), or after the picture if it never does: gpic parses as it
@@ -209,12 +209,6 @@ PROCEDURE (r: Reader) Line*(file: ARRAY OF CHAR; line: LONGINT;
 BEGIN
   r.Add(line, t, start, len)
 END Line;
-
-PROCEDURE (r: Reader) TexLine*(file: ARRAY OF CHAR; line: LONGINT;
-  VAR t: ARRAY OF CHAR; start, len: LONGINT);
-BEGIN
-  r.Add(line, t, start, len)
-END TexLine;
 
 (* What is done with a picture once it is the only source. *)
 PROCEDURE (r: Reader) Picture*;

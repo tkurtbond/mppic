@@ -20,6 +20,10 @@
 # picture of the corpus, which must match unless it is listed in
 # tools/corpus-pending (decision 30). It is skipped where groff is missing.
 #
+# `make mpost` runs MetaPost on each case's plain MetaPost, test/cases/
+# *.mp (tools/mpostcheck), and checks that it runs without error. It is
+# skipped where there is no mpost.
+#
 # The libraries mppic uses (Ropes, ArgParser) are found in $(POCLIBDIR),
 # ~/.local/lib/poc by default, where their own makefiles install them;
 # tools/checklibs checks that they are there, for both models, and were
@@ -50,7 +54,7 @@ SRCS := $(wildcard src/*.Mod)
 TESTS := $(patsubst test/%.Mod,%,$(wildcard test/*Test.Mod))
 CASES := $(wildcard test/cases/*)
 
-.PHONY: all test test-o2 test-oc corpus-syntax oracle clean FORCE
+.PHONY: all test test-o2 test-oc corpus-syntax oracle mpost clean FORCE
 .SECONDEXPANSION:
 
 all: $(MODELS:%=$(BUILD)/%/mppic)
@@ -112,6 +116,16 @@ ifeq ($(and $(wildcard $(GPIC)),$(wildcard $(GROFF))),)
 	@echo "oracle: skipped: no groff 1.25.0"
 else
 	tools/oracle $(BUILD)/O2/mppic $(GPIC) $(GROFF) $(BUILD)/oracle test/cases tools/corpus-pending $(CORPUS)
+endif
+
+MPOST ?= mpost
+MPFILES := $(wildcard test/cases/*.mp)
+
+mpost:
+ifeq ($(shell command -v $(MPOST)),)
+	@echo "mpost: skipped: no $(MPOST)"
+else
+	tools/mpostcheck $(MPOST) $(BUILD)/mpost $(MPFILES)
 endif
 
 clean:

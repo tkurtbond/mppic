@@ -211,12 +211,19 @@ BEGIN
   Heads(p, n, st, TRUE); IF st.outline THEN Points("spline", p, n) END
 END Spline;
 
-(* "text x y k n "s"", with each " and \ in s after a \. *)
-PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; k, n: INTEGER);
+(* "text x y k n [ljust|rjust] [above|below] "s"", with each " and \
+   in s after a \. *)
+PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; just: SET; k, n: INTEGER);
   VAR i, len: LONGINT; ch: CHAR;
 BEGIN
   PicIO.WriteString("text"); WritePoint(c);
   PicIO.WriteChar(" "); PicIO.WriteInt(k); PicIO.WriteChar(" "); PicIO.WriteInt(n);
+  IF PicObjects.LJust IN just THEN PicIO.WriteString(" ljust")
+  ELSIF PicObjects.RJust IN just THEN PicIO.WriteString(" rjust")
+  END;
+  IF PicObjects.Above IN just THEN PicIO.WriteString(" above")
+  ELSIF PicObjects.Below IN just THEN PicIO.WriteString(" below")
+  END;
   PicIO.WriteString(' "');
   len := Ropes.Length(s);
   FOR i := 0 TO len - 1 DO

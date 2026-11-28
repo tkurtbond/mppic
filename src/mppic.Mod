@@ -7,11 +7,14 @@ MODULE mppic;
 
    Each file, or standard input if there is none or for "-", is read in
    turn; the pictures in it are translated and the other lines copied
-   through. So far (Phase 4) each picture is parsed, its objects placed,
-   and written as MetaPost comments, its lines unchanged; or, under
-   --dump, written as a geometry dump (PicDump), with nothing else. *)
+   through. Under --mpost each picture is a figure of plain MetaPost
+   (PicMetaPost), and "end" follows the last; under --dump it is
+   written as a geometry dump (PicDump), with nothing else. So far
+   (Phase 6.1) MetaFun, the default, is each picture parsed and its
+   lines written as MetaPost comments. *)
 
-IMPORT Out, ArgParser, PicIO, PicFile, PicInput, PicParser, PicOutput, PicDump;
+IMPORT Out, ArgParser, PicIO, PicFile, PicInput, PicParser, PicOutput, PicDump,
+  PicMetaPost;
 
 CONST
   Version = "0.1.0";
@@ -34,7 +37,8 @@ TYPE
     count: LONGINT  (* the pictures so far, in all files *)
   END;
 
-  (* A Reader that parses each picture and dumps it. *)
+  (* A Reader that parses each picture and draws it with its driver:
+     the geometry dump or plain MetaPost. *)
   Dumper = POINTER TO DumperDesc;
   DumperDesc = RECORD (PicInput.ReaderDesc)
     driver: PicOutput.Driver
@@ -185,13 +189,6 @@ BEGIN
   h.Line^(file, line, t, start, len)
 END Line;
 
-PROCEDURE (h: Echo) TexLine*(file: ARRAY OF CHAR; line: LONGINT;
-  VAR t: ARRAY OF CHAR; start, len: LONGINT);
-BEGIN
-  PicIO.WriteChars(t, start, len); PicIO.WriteLn;
-  h.TexLine^(file, line, t, start, len)
-END TexLine;
-
 PROCEDURE (h: Echo) End*(file: ARRAY OF CHAR; line: LONGINT;
   VAR t: ARRAY OF CHAR; start, len: LONGINT);
 BEGIN
@@ -234,17 +231,21 @@ BEGIN
 END Translate;
 
 PROCEDURE Run;
-  VAR e: Echo; d: Dumper; h: PicFile.Handler; f: File; dash: ARRAY 2 OF CHAR;
+  VAR e: Echo; d: Dumper; mp: PicMetaPost.Driver; h: PicFile.Handler; f: File;
+    dash: ARRAY 2 OF CHAR;
 BEGIN
   IF files = NIL THEN dash := "-"; IF AddInput(0, dash) THEN END END;
   PicIO.OpenOutput(output);
   IF form = Dump THEN
     NEW(d); d.driver := PicDump.New(); h := d; PicFile.copy := FALSE
+  ELSIF form = MPost THEN
+    NEW(d); mp := PicMetaPost.New(); d.driver := mp; h := d
   ELSE
     NEW(e); e.count := 0; h := e
   END;
   f := files;
   WHILE f # NIL DO Translate(f, h); f := f.next END;
+  IF form = MPost THEN PicMetaPost.Finish(mp) END;
   PicIO.CloseOutput;
   IF PicIO.errors > 0 THEN PicIO.Exit(PicIO.PictureError) END
 END Run;

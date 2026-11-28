@@ -1,0 +1,323 @@
+MODULE PicMetaPost;
+(* PicMetaPost: plain MetaPost, a PicOutput driver (--mpost).
+
+   Each picture is a figure, numbered from 1 over all the files
+   (decision 33):
+
+     beginfig(N);
+     ... one statement for each primitive drawn ...
+     endfig;
+
+   with absolute coordinates in bp (points in inches times 72), y up,
+   and its bounding box MetaPost's own (decision 35). Before the first
+   figure come the variables the figures use, each set only if it is not
+   known, so that lines copied from before the first picture may set
+   them (decisions 34, 36):
+
+     mppicbaselineskip  how far apart stacked strings are; 12bp
+     mppiclinewidth     the default line width; 0.4pt
+     mppicopenhead      an open arrowhead: plain's arrowhead, not closed
+
+   and Finish writes "end" after the last.
+
+   MetaPost draws the details (decision 8):
+   - a line is drawn with withpen pencircle scaled mppiclinewidth, or
+     its thickness, in points;
+   - a dashed line with dashpattern(on L off L), and a dotted one with
+     dashpattern(off L/2 on 0 off L/2), L its dashes' length or dots'
+     spacing; a spline whose dashes have no length is drawn whole;
+   - a filled shape is filled first, with (1 - v)white for a fill value
+     v (decision 9: 0 white, 1 black, above 1 black), then outlined;
+   - arrowheads with plain's drawarrow and drawdblarrow, ahlength and
+     ahangle set (interim) from arrowht and arrowwid (decision 21); a
+     dashed line's heads, and open ones (arrowhead = 0), as plain's
+     drawarrow draws them, with filldraw arrowhead, or mppicopenhead;
+   - circles and ellipses from fullcircle; an arc and a spline as the
+     Bezier curves groff draws (an arc in pieces of at most a quarter
+     circle; a spline a line to its first segment's midpoint, a
+     quadratic curve from each midpoint to the next, and a line to its
+     end);
+   - each string as a label of its own, btex s etex, at its place
+     among its object's strings, mppicbaselineskip apart; ljust and
+     rjust with label.rt and label.lft, labeloffset 0 (interim), above
+     and below moving it half a line, as groff does. The string is TeX,
+     as it is written. *)
+
+IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput;
+
+CONST
+  Pi = 3.14159265358979323846D0;
+  MaxArc = 4;  (* the most pieces an arc is drawn in *)
+
+TYPE
+  Point = PicOutput.Point;
+  Rope = Ropes.Rope;
+
+  Driver* = POINTER TO DriverDesc;
+  DriverDesc* = RECORD (PicOutput.DriverDesc)
+    count: LONGINT;     (* the figures so far *)
+    justified: BOOLEAN  (* labeloffset is 0 in this figure *)
+  END;
+
+(* A new plain MetaPost driver. *)
+PROCEDURE New*(): Driver;
+  VAR d: Driver;
+BEGIN
+  NEW(d); d.count := 0; d.justified := FALSE;
+  RETURN d
+END New;
+
+(* Writing *)
+
+(* r := x with four decimals, its trailing zeros dropped. *)
+PROCEDURE Num(VAR r: Rope; x: LONGREAL);
+  VAR n: LONGINT;
+BEGIN
+  IF ABS(x) < 0.00005D0 THEN x := 0 END;  (* no "-0" *)
+  PicFormat.Fixed(r, x, 4);
+  n := Ropes.Length(r);
+  WHILE Ropes.Fetch(r, n - 1) = "0" DO DEC(n) END;
+  IF Ropes.Fetch(r, n - 1) = "." THEN DEC(n) END;
+  r := Ropes.Substring(r, 0, n)
+END Num;
+
+PROCEDURE Add(VAR r: Rope; s: ARRAY OF CHAR);
+BEGIN
+  r := Ropes.Cat(r, Ropes.FromString(s))
+END Add;
+
+PROCEDURE AddNum(VAR r: Rope; x: LONGREAL);
+  VAR n: Rope;
+BEGIN
+  Num(n, x); r := Ropes.Cat(r, n)
+END AddNum;
+
+(* "(x,y)", p in bp *)
+PROCEDURE AddPoint(VAR r: Rope; p: Point);
+BEGIN
+  Add(r, "("); AddNum(r, p.x * 72); Add(r, ","); AddNum(r, p.y * 72); Add(r, ")")
+END AddPoint;
+
+PROCEDURE WriteNum(x: LONGREAL);
+  VAR r: Rope;
+BEGIN
+  Num(r, x); PicIO.WriteRope(r)
+END WriteNum;
+
+(* " withpen ...", and the dashes, for an outline drawn as st says *)
+PROCEDURE Pen(VAR st: PicOutput.Style; dashes: BOOLEAN);
+  VAR l: LONGREAL;
+BEGIN
+  PicIO.WriteString(" withpen pencircle scaled ");
+  IF st.thick < 0 THEN PicIO.WriteString("mppiclinewidth")
+  ELSE WriteNum(st.thick); PicIO.WriteString("pt")
+  END;
+  IF dashes & (st.dash # PicObjects.Solid) & (st.dashLen > 0) THEN
+    l := st.dashLen * 72;
+    IF st.dash = PicObjects.Dashed THEN
+      PicIO.WriteString(" dashed dashpattern(on "); WriteNum(l);
+      PicIO.WriteString(" off "); WriteNum(l); PicIO.WriteChar(")")
+    ELSE
+      PicIO.WriteString(" dashed dashpattern(off "); WriteNum(l / 2);
+      PicIO.WriteString(" on 0 off "); WriteNum(l / 2); PicIO.WriteChar(")")
+    END
+  END
+END Pen;
+
+(* Statements *)
+
+(* Fills the closed path p, then outlines it, as st says. *)
+PROCEDURE Closed(p: Rope; VAR st: PicOutput.Style);
+  VAR g: LONGREAL;
+BEGIN
+  IF st.fill THEN
+    g := 1 - st.fillVal; IF g < 0 THEN g := 0 END;
+    PicIO.WriteString("fill "); PicIO.WriteRope(p);
+    PicIO.WriteString(" withcolor "); WriteNum(g); PicIO.WriteString("white;"); PicIO.WriteLn
+  END;
+  IF st.outline THEN
+    PicIO.WriteString("draw "); PicIO.WriteRope(p); Pen(st, TRUE);
+    PicIO.WriteChar(";"); PicIO.WriteLn
+  END
+END Closed;
+
+(* The head at the end of p, or (reverse) at its start. *)
+PROCEDURE Head(p: Rope; reverse: BOOLEAN; VAR st: PicOutput.Style);
+BEGIN
+  IF st.solid THEN PicIO.WriteString("filldraw arrowhead ")
+  ELSE PicIO.WriteString("draw mppicopenhead ")
+  END;
+  IF reverse THEN PicIO.WriteString("reverse ") END;
+  PicIO.WriteRope(p); Pen(st, FALSE); PicIO.WriteChar(";"); PicIO.WriteLn
+END Head;
+
+(* Draws the open path p, with the heads st has. *)
+PROCEDURE Open(p: Rope; VAR st: PicOutput.Style);
+  VAR start, end: BOOLEAN;
+BEGIN
+  start := PicObjects.StartHead IN st.heads; end := PicObjects.EndHead IN st.heads;
+  IF start OR end THEN
+    PicIO.WriteString("interim ahlength := "); WriteNum(st.headHt * 72);
+    PicIO.WriteString("; interim ahangle := ");
+    WriteNum(2 * PicMath.Atan2(st.headWid / 2, st.headHt) * 180 / Pi);
+    PicIO.WriteChar(";"); PicIO.WriteLn
+  END;
+  IF st.outline & (start OR end) & st.solid
+    & ((st.dash = PicObjects.Solid) OR (st.dashLen <= 0)) THEN
+    IF start & end THEN PicIO.WriteString("drawdblarrow ")
+    ELSIF start THEN PicIO.WriteString("drawarrow reverse ")
+    ELSE PicIO.WriteString("drawarrow ")
+    END;
+    PicIO.WriteRope(p); Pen(st, FALSE); PicIO.WriteChar(";"); PicIO.WriteLn
+  ELSE
+    IF st.outline THEN
+      PicIO.WriteString("draw "); PicIO.WriteRope(p); Pen(st, TRUE);
+      PicIO.WriteChar(";"); PicIO.WriteLn
+    END;
+    IF start THEN Head(p, TRUE, st) END;
+    IF end THEN Head(p, FALSE, st) END
+  END
+END Open;
+
+(* The driver's procedures *)
+
+PROCEDURE (d: Driver) Begin*(VAR lo, hi: Point);
+BEGIN
+  INC(d.count); d.justified := FALSE;
+  IF d.count = 1 THEN
+    PicIO.WriteString("if unknown mppicbaselineskip: mppicbaselineskip := 12bp; fi");
+    PicIO.WriteLn;
+    PicIO.WriteString("if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi");
+    PicIO.WriteLn;
+    PicIO.WriteString("vardef mppicopenhead expr p = save q; path q; q = arrowhead p;");
+    PicIO.WriteString(" subpath (0, length q - 1) of q enddef;"); PicIO.WriteLn
+  END;
+  PicIO.WriteString("beginfig("); PicIO.WriteInt(d.count); PicIO.WriteString(");");
+  PicIO.WriteLn
+END Begin;
+
+PROCEDURE (d: Driver) Polygon*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
+  VAR r: Rope; i: INTEGER;
+BEGIN
+  r := Ropes.FromString("(");
+  FOR i := 0 TO n - 1 DO AddPoint(r, p[i]); Add(r, "--") END;
+  Add(r, "cycle)");
+  Closed(r, st)
+END Polygon;
+
+PROCEDURE (d: Driver) Circle*(c: Point; rad: LONGREAL; VAR st: PicOutput.Style);
+  VAR r: Rope;
+BEGIN
+  r := Ropes.FromString("(fullcircle scaled "); AddNum(r, 2 * rad * 72);
+  Add(r, " shifted "); AddPoint(r, c); Add(r, ")");
+  Closed(r, st)
+END Circle;
+
+PROCEDURE (d: Driver) Ellipse*(c: Point; wid, ht: LONGREAL; VAR st: PicOutput.Style);
+  VAR r: Rope;
+BEGIN
+  r := Ropes.FromString("(fullcircle xscaled "); AddNum(r, wid * 72);
+  Add(r, " yscaled "); AddNum(r, ht * 72);
+  Add(r, " shifted "); AddPoint(r, c); Add(r, ")");
+  Closed(r, st)
+END Ellipse;
+
+(* An arc counter-clockwise from s to e, in pieces of at most a quarter
+   circle, each the usual cubic: its control points on the tangents,
+   4/3 tan(a/4) of the radius from its ends, for a piece of angle a. A
+   start and end that are the same are a whole circle. *)
+PROCEDURE (d: Driver) Arc*(s, c, e: Point; VAR st: PicOutput.Style);
+  VAR r: Rope; rad, a0, a1, sweep, t0, t1, k: LONGREAL; m, i: INTEGER;
+    p0, p1, c0, c1: Point;
+BEGIN
+  rad := PicMath.Sqrt((s.x - c.x) * (s.x - c.x) + (s.y - c.y) * (s.y - c.y));
+  a0 := PicMath.Atan2(s.y - c.y, s.x - c.x); a1 := PicMath.Atan2(e.y - c.y, e.x - c.x);
+  sweep := a1 - a0;
+  IF sweep <= 0 THEN sweep := sweep + 2 * Pi END;
+  m := 1; WHILE (m < MaxArc) & (sweep > m * Pi / 2 + 1.0D-9) DO INC(m) END;
+  k := 4 / 3 * PicMath.Sin(sweep / m / 4) / PicMath.Cos(sweep / m / 4) * rad;
+  r := Ropes.FromString("("); AddPoint(r, s);
+  p0 := s; t0 := a0;
+  FOR i := 1 TO m DO
+    t1 := a0 + sweep * i / m;
+    IF i = m THEN p1 := e
+    ELSE p1.x := c.x + rad * PicMath.Cos(t1); p1.y := c.y + rad * PicMath.Sin(t1)
+    END;
+    c0.x := p0.x - k * PicMath.Sin(t0); c0.y := p0.y + k * PicMath.Cos(t0);
+    c1.x := p1.x + k * PicMath.Sin(t1); c1.y := p1.y - k * PicMath.Cos(t1);
+    Add(r, "..controls "); AddPoint(r, c0); Add(r, " and "); AddPoint(r, c1);
+    Add(r, ".."); AddPoint(r, p1);
+    p0 := p1; t0 := t1
+  END;
+  Add(r, ")");
+  Open(r, st)
+END Arc;
+
+PROCEDURE (d: Driver) Line*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
+  VAR r: Rope; i: INTEGER;
+BEGIN
+  r := Ropes.FromString("("); AddPoint(r, p[0]);
+  FOR i := 1 TO n - 1 DO Add(r, "--"); AddPoint(r, p[i]) END;
+  Add(r, ")");
+  Open(r, st)
+END Line;
+
+(* As groff draws it: a line from p[0] to the middle of the first
+   segment, from each middle to the next the quadratic curve guided by
+   the point between them (as a cubic, its control points two thirds of
+   the way from its ends to that point), and a line to p[n-1]. *)
+PROCEDURE (d: Driver) Spline*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
+  VAR r: Rope; i: INTEGER; m0, m1, c: Point;
+BEGIN
+  r := Ropes.FromString("("); AddPoint(r, p[0]);
+  IF n > 2 THEN
+    m0.x := (p[0].x + p[1].x) / 2; m0.y := (p[0].y + p[1].y) / 2;
+    Add(r, "--"); AddPoint(r, m0);
+    FOR i := 1 TO n - 2 DO
+      m1.x := (p[i].x + p[i + 1].x) / 2; m1.y := (p[i].y + p[i + 1].y) / 2;
+      c.x := (m0.x + 2 * p[i].x) / 3; c.y := (m0.y + 2 * p[i].y) / 3;
+      Add(r, "..controls "); AddPoint(r, c);
+      c.x := (m1.x + 2 * p[i].x) / 3; c.y := (m1.y + 2 * p[i].y) / 3;
+      Add(r, " and "); AddPoint(r, c); Add(r, ".."); AddPoint(r, m1);
+      m0 := m1
+    END
+  END;
+  Add(r, "--"); AddPoint(r, p[n - 1]); Add(r, ")");
+  Open(r, st)
+END Spline;
+
+PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; just: SET; k, n: INTEGER);
+  VAR off: LONGREAL;
+BEGIN
+  IF (just * {PicObjects.LJust, PicObjects.RJust} # {}) & ~d.justified THEN
+    PicIO.WriteString("interim labeloffset := 0;"); PicIO.WriteLn; d.justified := TRUE
+  END;
+  PicIO.WriteString("label");
+  IF PicObjects.LJust IN just THEN PicIO.WriteString(".rt")
+  ELSIF PicObjects.RJust IN just THEN PicIO.WriteString(".lft")
+  END;
+  PicIO.WriteString("(btex "); PicIO.WriteRope(s); PicIO.WriteString(" etex, (");
+  WriteNum(c.x * 72); PicIO.WriteChar(","); WriteNum(c.y * 72);
+  off := (n - 1) / 2 - k;
+  IF PicObjects.Above IN just THEN off := off + 0.5D0
+  ELSIF PicObjects.Below IN just THEN off := off - 0.5D0
+  END;
+  IF off # 0 THEN
+    IF off > 0 THEN PicIO.WriteChar("+") END;
+    WriteNum(off); PicIO.WriteString("mppicbaselineskip")
+  END;
+  PicIO.WriteString("));"); PicIO.WriteLn
+END Text;
+
+PROCEDURE (d: Driver) End*;
+BEGIN
+  PicIO.WriteString("endfig;"); PicIO.WriteLn
+END End;
+
+(* Ends the output: "end". *)
+PROCEDURE Finish*(d: Driver);
+BEGIN
+  PicIO.WriteString("end"); PicIO.WriteLn
+END Finish;
+
+END PicMetaPost.

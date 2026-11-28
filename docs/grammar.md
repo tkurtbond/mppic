@@ -47,8 +47,7 @@ command  = primitive attributes
          | "reset" [ VARIABLE { [ "," ] VARIABLE } ]
          | "define" NAME BODY
          | "undef" NAME
-         | "figname" "=" NAME
-         | TEXLINE .
+         | "figname" "=" NAME .
 primitive = "box" | "circle" | "ellipse" | "polygon" | "arc" | "line"
           | "arrow" | "spline" | "move" .
 args      = ( TEXT | item ) { TEXT | item } .

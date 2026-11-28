@@ -35,8 +35,9 @@ and Phase 5.2, positions and labels (corners, vertices, `nth` and
 `last`, labels, `.ht .wid .rad`), and Phase 5.3, blocks (`[ ]`,
 labels reached through them, `with .A` paths), and Phase 5.4,
 attributes and scaling (dashes, dots, fill, `.PS wid ht`, and the
-corpus compared picture by picture, with `tools/corpus-pending`).
-Phase 6.1, plain MetaPost, is next. See PLAN.md's State.
+corpus compared picture by picture, with `tools/corpus-pending`),
+and Phase 6.1, plain MetaPost (`PicMetaPost`, `--mpost`, `make
+mpost`). Phase 6.2, MetaFun, is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -139,6 +140,9 @@ and names the one that is missing or out of date.
   where mppic must differ, the case goes in `docs/dialect-notes.md`
   and has a `<name>.differs` beside it saying why, and `make oracle`
   then requires it to differ (decision 31).
+- `make mpost` (where `mpost` is installed) runs MetaPost on each
+  case's `.mp` (`tools/mpostcheck`) and checks that it runs without
+  error. It is skipped, with a message, where there is no `mpost`.
 - `make images` (where ConTeXt is installed) typesets the image tests
   and compares them with committed PNGs.
 

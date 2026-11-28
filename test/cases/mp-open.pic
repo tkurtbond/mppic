@@ -1,0 +1,13 @@
+% Lines, arcs and splines in plain MetaPost, and their arrowheads:
+% drawarrow and drawdblarrow, ahlength and ahangle from arrowht and
+% arrowwid; a dashed line with filldraw arrowhead; open heads.
+.PS
+line; arrow; line <-; line <->; line right 1 then up 0.5 then right 0.5 ->
+arrow dashed; arrow dotted <->; arrow dashed 0; line dashed 0.1 right 1 then down 0.5
+arrowwid = 0.2; arrowht = 0.3; arrow thick 3; reset arrowwid, arrowht
+arrowhead = 0; arrow; line <->; arrow dashed <-; arrowhead = 1
+arc; arc cw; arc ->; arc cw <->; arc rad 0.5 to (1,0); arc from (4,0) to (3,1) rad 2
+arc cw rad 1.5 dashed; up; arc cw rad 1.5 ->
+spline right 1 then up 0.5 then right 1 then down 1 ->
+spline dashed right 1 then up 1; spline dashed 0 right 1 then up 1; spline 1 <-
+.PE

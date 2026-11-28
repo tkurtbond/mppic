@@ -12,7 +12,8 @@
 #    picture's bounding box (the comment ".\" x0 y0 x1 y1" pic writes, in
 #    its units), its size in inches (".PS ht wid"), and so the factor that
 #    takes its units to inches; and its strings: pic writes each at its
-#    centre, as \h'Xi...'\v'Yi-(Mv/2u)+Kv...', the Kth of M+1. (groff -Z
+#    centre, as \h'Xi...'\v'Yi-(Mv/2u)+Kv...', the Kth of M+1, and how it
+#    is placed (ljust, rjust, above, below). (groff -Z
 #    gives only where a string starts, which depends on its font.)
 #
 # 2. The pictures, each alone on a page of its own, with a mark at its
@@ -64,7 +65,15 @@ awk -v ztr="$work/pic.z.tr" -v txt="$work/pic.text" '
     s = substr($0, RSTART + RLENGTH);
     y = num(v); sub(/^[-0-9.]+i-\(/, "", v); m = num(v);
     sub(/^[0-9]+v\/2u\)\+/, "", v); k = num(v);
-    printf "%d %.10g %.10g %d %d %s\n", n, x0 * f + x, y1 * f - y, k, m + 1, s > txt;
+    # how it is placed: an \h to X alone starts it at X, X-\w... ends
+    # it there, X-(\w... centres it; +.5v moves it down, -.5v up
+    j = substr($0, 4); sub(/^[-0-9.]+i/, "", j);
+    if (substr(j, 1, 1) == "\047") j = "ljust";
+    else if (substr(j, 1, 3) == "-\\w") j = "rjust"; else j = "";
+    if (v ~ /\+\.5v/) j = j (j == "" ? "" : ",") "below";
+    else if (v ~ /-\.5v/) j = j (j == "" ? "" : ",") "above";
+    if (j == "") j = "-";
+    printf "%d %.10g %.10g %d %d %s %s\n", n, x0 * f + x, y1 * f - y, k, m + 1, j, s > txt;
     print > ztr; next
   }
   { print > ztr }
@@ -102,9 +111,9 @@ awk -v txt="$work/pic.text" '
   BEGIN {
     while ((getline l < txt) > 0) {
       split(l, a, " "); p = a[1]; i = ++ntext[p];
-      sub(/^[^ ]+ [^ ]+ [^ ]+ [^ ]+ [^ ]+ /, "", l); s = l;
-      s = esc(s);
-      text[p, i] = "text" fmt(a[2]) fmt(a[3]) " " a[4] " " a[5] " \"" s "\""
+      sub(/^[^ ]+ [^ ]+ [^ ]+ [^ ]+ [^ ]+ [^ ]+ /, "", l); s = l;
+      s = esc(s); j = a[6]; gsub(/,/, " ", j); j = (j == "-") ? "" : " " j;
+      text[p, i] = "text" fmt(a[2]) fmt(a[3]) " " a[4] " " a[5] j " \"" s "\""
     }
     cur = 0; H = 0; V = 0
   }

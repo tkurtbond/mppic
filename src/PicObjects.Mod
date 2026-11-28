@@ -67,6 +67,10 @@ CONST
   StartHead* = 0;  (* "<-" *)
   EndHead* = 1;    (* "->" *)
 
+  (* how a string is placed, a SET of at most one of LJust and RJust
+     and one of Above and Below; none is centred *)
+  LJust* = 0; RJust* = 1; Above* = 2; Below* = 3;
+
   (* how an object's outline is drawn *)
   Solid* = 0; Dashed* = 1; Dotted* = 2;
 
@@ -88,6 +92,7 @@ TYPE
   String* = POINTER TO StringDesc;
   StringDesc* = RECORD
     text*: Ropes.Rope;
+    just*: SET;  (* LJust, RJust, Above, Below *)
     next*: String
   END;
 
@@ -516,10 +521,23 @@ END IsPathWith;
 PROCEDURE AddString*(VAR s: Spec; text: Ropes.Rope);
   VAR t: String;
 BEGIN
-  NEW(t); t.text := text; t.next := NIL;
+  NEW(t); t.text := text; t.just := {}; t.next := NIL;
   IF s.lastString = NIL THEN s.strings := t ELSE s.lastString.next := t END;
   s.lastString := t; INC(s.count)
 END AddString;
+
+(* "ljust", "rjust", "above" or "below" (j: LJust, RJust, Above or
+   Below), for the last string; as groff, it replaces the other of its
+   pair, and is ignored before the first string. *)
+PROCEDURE Justify*(VAR s: Spec; j: INTEGER);
+BEGIN
+  IF s.lastString # NIL THEN
+    IF j IN {LJust, RJust} THEN s.lastString.just := s.lastString.just - {LJust, RJust}
+    ELSE s.lastString.just := s.lastString.just - {Above, Below}
+    END;
+    INCL(s.lastString.just, j)
+  END
+END Justify;
 
 (* Corners *)
 

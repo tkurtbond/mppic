@@ -1,0 +1,37 @@
+#!/bin/sh
+# mpostcheck MPOST OUTDIR FILE...
+#
+# Runs MetaPost (MPOST, mpost) on each FILE, plain MetaPost that mppic
+# wrote (the case tests' .mp files), each in a directory of its own
+# under OUTDIR, and checks that it runs without error: its exit status is
+# 0 and its log has no error ("! ..." lines). Prints an "ok   - " or
+# "FAIL - " line for each, and the errors of each that failed, and exits
+# 1 if any failed.
+
+if [ $# -lt 2 ]; then
+  echo "usage: mpostcheck mpost outdir file..." >&2
+  exit 2
+fi
+mpost=$1 outdir=$2
+shift 2
+mkdir -p "$outdir" || exit 2
+
+failed=0 total=0
+for f in "$@"; do
+  name=$(basename "$f" .mp)
+  dir=$outdir/$name
+  rm -rf "$dir" && mkdir -p "$dir" || exit 2
+  cp "$f" "$dir/$name.mp" || exit 2
+  total=$((total + 1))
+  (cd "$dir" && "$mpost" -interaction=nonstopmode "$name.mp") > "$dir/mpost.out" 2>&1
+  status=$?
+  if [ "$status" -eq 0 ] && ! grep -q '^!' "$dir/$name.log"; then
+    echo "ok   - $name"
+  else
+    echo "FAIL - $name (status $status)"
+    grep -A 3 '^!' "$dir/$name.log" 2>/dev/null | sed 's/^/  /'
+    failed=$((failed + 1))
+  fi
+done
+echo "$((total - failed)) of $total MetaPost files ran without error"
+[ "$failed" -eq 0 ]

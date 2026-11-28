@@ -1,0 +1,10 @@
+% Closed shapes in plain MetaPost: boxes and polygons as paths, circles
+% and ellipses from fullcircle, fill as grey (1 - v)white, filled before
+% the outline, dashes and dots as dash patterns, thickness in points.
+.PS
+box; circle; ellipse; box fill; circle fill 0.3; ellipse fill 1; box fill 2
+box dashed; box dotted; circle dashed 0.1 fill; ellipse dotted 0.05
+box invis; box invis fill; box invis dashed; box dashed 0 fill
+box thick 2; circle thick 0; linethick = 1.5; ellipse; linethick = -1; box
+polygon fill 0.5 at (0, -1); polygon dashed
+.PE

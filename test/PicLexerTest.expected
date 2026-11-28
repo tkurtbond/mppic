@@ -60,7 +60,7 @@ ok   - [a # b c@d] variable(a) nl variable(d)
 ok   - [a # b \@d] variable(a) nl variable(d)
 ok   - [pri\@nt] variable(pri) variable(nt)
 ok   - [a \ b] variable(a) char(\) variable(b)
-ok   - [a@\tex line@b] variable(a) nl tex(\tex line) nl variable(b)
+ok   - [a@\tex line@b] variable(a) nl char(\) variable(tex) line nl variable(b)
 ok   - [a\@\b] variable(a) char(\) variable(b)
 ok   - [+ - * / % ^ < > <= >= == != && || ! = :=] + - * / % ^ < > <= >= == != && || ! = :=
 ok   - [-> <- <-> 1<-2] -> <- <-> number(1)=1 <- number(2)=2

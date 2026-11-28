@@ -1,0 +1,13 @@
+% Strings in plain MetaPost: each a label of its own, btex s etex,
+% mppicbaselineskip apart; ljust and rjust as label.rt and label.lft with
+% labeloffset 0; above and below half a line up and down.
+.PS
+box "one"; box "one" "two"; box "a" "b" "c"
+"left" ljust; "right" rjust; "up" above; "down" below
+"lu" ljust above; "rd" rjust below; "x" above below; "y" ljust rjust
+line "on" "line" above; arrow "under" below "over" above
+"$x^2$" "{\it it}"; circle "" "second"
+.PE
+.PS
+box "$a+b$" ljust
+.PE

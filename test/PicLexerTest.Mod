@@ -229,7 +229,7 @@ BEGIN
   Case("a # b \@d", "variable(a) nl variable(d)");
   Case("pri\@nt", "variable(pri) variable(nt)");
   Case("a \ b", "variable(a) char(\) variable(b)");
-  Case("a@\tex line@b", "variable(a) nl tex(\tex line) nl variable(b)");
+  Case("a@\tex line@b", "variable(a) nl char(\) variable(tex) line nl variable(b)");
   Case("a\@\b", "variable(a) char(\) variable(b)");
   (* operators *)
   Case("+ - * / % ^ < > <= >= == != && || ! = :=", "+ - * / % ^ < > <= >= == != && || ! = :=");

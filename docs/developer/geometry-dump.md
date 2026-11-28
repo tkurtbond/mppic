@@ -41,13 +41,14 @@ are written with four decimals; one nearer 0 than 0.00005 is written
 | `circle c r` | a circle, its centre and radius |
 | `ellipse c w h` | an ellipse, its centre, width and height |
 | `arc s c e` | an arc about c, counter-clockwise from s to e (a `cw` arc from its end to its start) |
-| `text c k n "s"` | the kth string (from 0) of the n an object has, centred at c |
+| `text c k n [j] "s"` | the kth string (from 0) of the n an object has, about c; j is how it is placed, `ljust` or `rjust`, then `above` or `below`, or nothing for centred |
 | `fillcircle c r`, `fillellipse c w h` | a filled circle or ellipse |
 
 In a `text` line, each `"` and `\` in the string has a `\` before it.
 The string is as written in the picture; its stacking (the kth of n
 is placed a line below the (k-1)th, around c) is left to the reader,
-since it depends on troff's line spacing.
+since it depends on troff's line spacing; so is moving it half a line
+for `above` or `below`, and where it starts for `ljust` or `rjust`.
 
 ## What is in it, and what is not
 
@@ -69,9 +70,8 @@ since it depends on troff's line spacing.
 - **Not in the dump**: dashes and dots (a dashed line is one `line`,
   decision 8, where groff draws many short ones, and a dot as a line
   of no length; groffdump joins them, through `tools/dashjoin`, into
-  what mppic writes), line thickness, colour, and the attributes of
-  text (`ljust`, `above` and the rest). They do not move what is
-  drawn.
+  what mppic writes), line thickness, colour, and `aligned`. They do
+  not move what is drawn.
 
 ## Example
 

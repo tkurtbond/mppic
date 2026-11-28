@@ -41,7 +41,6 @@ CONST
   String* = 4;     (* text, with \" made " *)
   Variable* = 5;   (* text *)
   Label* = 6;      (* text *)
-  TexLine* = 7;    (* text, the whole line *)
   Body* = 8;       (* text, inside its delimiters *)
   Char* = 9;       (* any other character *)
   Bad* = 10;       (* a body with no closing delimiter, or none at all *)
@@ -414,8 +413,7 @@ BEGIN
       END
     ELSE
       ch := PicInput.Peek(0);
-      IF (ch = "\") & PicInput.AtLineStart() THEN EXIT
-      ELSIF (ch = " ") OR (ch = 09X) THEN PicInput.Advance
+      IF (ch = " ") OR (ch = 09X) THEN PicInput.Advance
       ELSIF (ch = "\") & (PicInput.Peek(1) = 0AX) THEN PicInput.Continue
       ELSIF ch = "#" THEN
         WHILE ~PicInput.AtEnd() & (PicInput.Peek(0) # 0AX) DO PicInput.Advance END
@@ -424,10 +422,7 @@ BEGIN
     END
   END;
   start := PicInput.Pos(); t.first := PicInput.Line();
-  IF (ch = "\") & PicInput.AtLineStart() THEN
-    WHILE ~PicInput.AtEnd() & (PicInput.Peek(0) # 0AX) DO PicInput.Advance END;
-    Finish(t, TexLine, start)
-  ELSIF ch = 0AX THEN
+  IF ch = 0AX THEN
     PicInput.Advance; Finish(t, Newline, start)
   ELSIF IsDigit(ch) OR (ch = ".") & IsDigit(PicInput.Peek(1)) THEN
     ScanNumber(t, start)
@@ -551,7 +546,7 @@ BEGIN
   names[EOF] := "end"; names[Newline] := "newline"; names[Number] := "number";
   names[Ordinal] := "ordinal"; names[String] := "string";
   names[Variable] := "variable"; names[Label] := "label";
-  names[TexLine] := "tex"; names[Body] := "body"; names[Char] := "char";
+  names[Body] := "body"; names[Char] := "char";
   names[Bad] := "bad"; names[Corner] := "corner"; names[DotX] := ".x";
   names[DotY] := ".y"; names[DotHt] := ".ht"; names[DotWid] := ".wid";
   names[DotRad] := ".rad"; names[DotVertex] := ".vertex";

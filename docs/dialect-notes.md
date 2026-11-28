@@ -27,6 +27,12 @@ case test that pins it (`test/cases/<name>`). gpic was run as
   one. (`pictures`)
 - **Standard input** is named `<standard input>` in messages.
   (`stdin-whole`)
+- **In a picture, a line starting with `\` is pic**, as gpic reads it
+  when it writes troff (decision 37): `\` is a character of its own,
+  so such a line gives `syntax error before '\'` and `giving up on
+  this picture`, and status 1. gpic in its TeX mode (`-t`) passes the
+  line through instead, with `%` added; mppic follows troff's reading,
+  so that a picture means the same in both. (`tex-and-dot-lines`)
 
 ### sprintf
 
@@ -418,6 +424,14 @@ cases are `dump-*`.
 - **An empty string** `""` is not drawn, but takes its place among
   its object's strings, so the others are stacked as if it were
   there. (`dump-attributes`)
+- **`ljust`, `rjust`, `above` and `below`** apply to the string
+  before them, the last given: `box ljust "h"` is centred, and in
+  `circle "l" ljust above "m" "n" rjust below` "m" is. Of `ljust` and
+  `rjust` the last wins, and so of `above` and `below`: `"a" ljust
+  rjust` is `rjust`, `"c" above below` is `below`. `ljust` puts the
+  string's start at its place and `rjust` its end; `above` moves it
+  up half a line and `below` down, from its place in its object's
+  stack, as CSTR 116's §7 says. (`dump-text-just`)
 
 ### Arrowheads
 
@@ -497,7 +511,7 @@ nothing):
 
 ## Differences from gpic, on purpose
 
-The first four are decision 10 (PLAN.md). The next two, decisions 22
+The first three are decision 10 (PLAN.md). The next two, decisions 22
 and 23, follow C where glibc does not, and keep a NUL out of a
 message. The next two are decisions 24 and 29, and the rest avoid
 what look like groff's bugs, or follow `pic.pdf` where groff's reading
@@ -507,9 +521,6 @@ is that of C's library.
   blanks in it; gpic copies such a file through unchanged. A file of
   blank lines is copied through. (`whole-file`, `blank-file`,
   `multi-file`)
-- **In a picture, a line starting with `\` is TeX** and is passed
-  through as it is; gpic, in its TeX mode, passes it through with `%`
-  added. (`tex-and-dot-lines`)
 - **In a picture, a line starting with `.` is dropped with a
   warning**, `line starting with '.' in a picture ignored`; gpic, in
   its TeX mode, gives a syntax error and abandons the picture.

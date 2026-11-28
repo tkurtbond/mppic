@@ -111,8 +111,12 @@ PROCEDURE (d: Driver) Spline*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: Style);
 BEGIN
 END Spline;
 
-(* The string s, the kth (from 0) of the n strings centred at c. *)
-PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; k, n: INTEGER);
+(* The string s, the kth (from 0) of the n strings centred at c, placed
+   as just says (PicObjects.LJust, RJust, Above, Below): groff stacks
+   the strings one line apart about c, then puts the start (LJust) or
+   the end (RJust) of each at its place, or its middle, and moves it up
+   (Above) or down (Below) half a line. *)
+PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; just: SET; k, n: INTEGER);
 BEGIN
 END Text;
 
@@ -345,7 +349,7 @@ BEGIN
       StringsAt(o, c); Scaled(c, f, c);
       s := o.strings; k := 0;
       WHILE s # NIL DO
-        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s.text, k, o.count) END;
+        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s.text, s.just, k, o.count) END;
         INC(k); s := s.next
       END;
       o := o.next

@@ -138,6 +138,12 @@ others, as each entry says.
   line.** The error is given on the line after the last new line, so
   if the file has no final new line, it is the last line itself.
   (`eof-in-picture`, `eof-no-newline`)
+- **A line starting with `\` in a picture is read two ways.** When
+  gpic writes TeX (`-t`) it passes the line through, with `%` added;
+  when it writes troff, `\` is a character of pic, and the line is a
+  syntax error, `syntax error before '\'`, and the picture is given
+  up. mppic reads it as troff does (decision 37), so that a picture
+  means the same in both. CSTR 116 has no TeX mode. (`tex-and-dot-lines`)
 - **The order of the end-of-file and syntax errors also depends on the
   final new line.** Without one, the end-of-file messages come before
   the syntax error; with one, after it. (`eof-syntax`,
@@ -329,6 +335,12 @@ others, as each entry says.
   (`fill-errors`)
 - **An empty string is not drawn, but keeps its place.** `box "" "box"`
   draws "box" where the second of two strings goes. (`dump-attributes`)
+- **`ljust` before any string does nothing.** `box ljust "h"` is
+  centred: the attribute is for the string before it, and there is
+  none. Of `ljust` and `rjust` the last wins, and of `above` and
+  `below`. CSTR 116 (§7) says how each places a string and that they
+  can be "compounded", as groff does. mppic copies it.
+  (`dump-text-just`)
 
 ### Sizes on the `.PS` line
 

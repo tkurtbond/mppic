@@ -1038,6 +1038,10 @@ BEGIN
     ELSIF k = PicLexer.LeftArrow THEN Advance; PicObjects.AddHeads(s, {PicObjects.StartHead})
     ELSIF k = PicLexer.DoubleArrow THEN
       Advance; PicObjects.AddHeads(s, {PicObjects.StartHead, PicObjects.EndHead})
+    ELSIF k = PicLexer.Ljust THEN Advance; PicObjects.Justify(s, PicObjects.LJust)
+    ELSIF k = PicLexer.Rjust THEN Advance; PicObjects.Justify(s, PicObjects.RJust)
+    ELSIF k = PicLexer.Above THEN Advance; PicObjects.Justify(s, PicObjects.Above)
+    ELSIF k = PicLexer.Below THEN Advance; PicObjects.Justify(s, PicObjects.Below)
     ELSIF (k = PicLexer.Solid) OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned) THEN
       Advance
     ELSIF (k = PicLexer.Color) OR (k = PicLexer.Outline) OR (k = PicLexer.Shaded) THEN
@@ -1423,7 +1427,6 @@ BEGIN
   ELSIF k = PicLexer.Figname THEN
     Advance; Expect(PicLexer.Assign);
     IF IsName(tok.kind) THEN Advance ELSE SyntaxError END
-  ELSIF k = PicLexer.TexLine THEN Advance
   ELSE SyntaxError
   END
 END Command;

@@ -20,8 +20,8 @@ State section at the end records what was verified.
   (§3.1, decision 5): every object, placement, position, attribute,
   expression and language construct `pic(1)` and `pic.pdf` describe,
   including `polygon`, `xslanted`/`yslanted` and `aligned`.
-- `.PS`/`.PE` blocks in any file, or a whole file as one picture; TeX
-  lines passed through (decision 10).
+- `.PS`/`.PE` blocks in any file, or a whole file as one picture; the
+  lines outside pictures passed through (decisions 10, 33).
 - Output: plain MetaPost and MetaFun for ConTeXt, MetaFun by default
   (§3.4, decision 7), and a geometry dump for the tests (decision 17).
 - gpic's command line where it means something for MetaPost, with
@@ -66,7 +66,8 @@ Made by the user on 2026-11-26, on the questions of §7.
    small table of groff's colours serves plain MetaPost.
 10. **Input:** `.PS`/`.PE` blocks are read from any file, and a file
     with no `.PS` is one picture. Lines beginning with `\` pass through
-    as TeX; lines beginning with `.` are dropped with a warning.
+    as TeX (replaced by decision 37: in a picture they are pic); lines
+    beginning with `.` are dropped with a warning.
     `figname` names the MetaFun graphic (`\useMPgraphic{name}`).
 11. **ConTeXt integration:** version 1 is an external preprocessor run
     from make. The in-document `t-mppic.mkxl` module comes later.
@@ -172,6 +173,34 @@ Made by the user on 2026-11-26, on the questions of §7.
     groff draws none for a line, box, polygon, circle or arc, but
     draws a dashed ellipse whole and a dotted one as a few strokes that
     do not follow it; mppic draws no outline for any of them.
+33. **Plain MetaPost copies the other lines and ends with `end`**
+    (2026-11-27). Under `--mpost` the lines outside pictures are
+    copied through, as gpic copies them, so a file can carry its own
+    MetaPost (`prologues`, `verbatimtex`) before its first picture;
+    each picture is `beginfig(n)` … `endfig`, numbered from 1 over all
+    the files, and `end` is written after the last.
+34. **Stacked strings are `mppicbaselineskip` apart** (2026-11-27).
+    pic does not know troff's line spacing, which groff uses to stack
+    an object's strings and to move them `above` and `below`. The
+    MetaPost output uses a variable, `mppicbaselineskip`, set to 12bp
+    (troff's spacing at 10pt) before the first picture unless it is
+    already known; each string is a label of its own, moved by it and
+    justified on its own.
+35. **MetaPost measures the figure** (2026-11-27). The figure's
+    bounding box is MetaPost's own, around all it draws, labels and
+    pens included, and not pic's, so its size can differ a little from
+    groff's.
+36. **The default line width is `mppiclinewidth`** (2026-11-27). An
+    object whose thickness is the default (`linethick` below 0) is
+    drawn with `pencircle scaled mppiclinewidth`, a variable set to
+    0.4pt (as groff draws at 10pt) before the first picture unless it
+    is already known; a thickness that is given is used, in points.
+37. **A line starting with `\` in a picture is pic** (2026-11-27;
+    it replaces that part of decision 10). groff's pic passes such a
+    line through only when it writes TeX (`-t`); writing troff, it
+    reads it as pic, which gives `syntax error before '\'` and gives
+    up on the picture. mppic is for pictures shared by troff and TeX
+    documents, so it reads the line as groff's pic does for troff.
 
 ## Design
 
@@ -438,7 +467,7 @@ assigned.
 
 ## Phase 6: MetaPost output
 
-### Phase 6.1: Plain MetaPost
+### Phase 6.1: Plain MetaPost [done]
 
 - `PicMetaPost`, plain form: `beginfig`/`endfig`, paths in bp, MetaPost
   arrows, dashes and dots (decision 8), fill as GNU's rule
@@ -823,3 +852,35 @@ assigned.
   1 differs on purpose; 32 of 52 corpus pictures match, with 20
   pending and 0 failed. `make corpus-syntax`: 3 of
   3. No new halt codes.
+- 2026-11-27: Phase 6.1 done. Decisions 33 to 37 (the user's). Written:
+  `src/PicMetaPost.Mod`, the plain MetaPost driver, and `--mpost` in
+  `mppic`: the lines outside pictures copied, a prelude before the
+  first figure (`mppicbaselineskip`, `mppiclinewidth`, set only if
+  unknown, and `mppicopenhead`), each picture `beginfig(n)` …
+  `endfig` in bp, and `end` after the last. Closed shapes are filled
+  with `(1 - v)white` and then outlined; arrows use `drawarrow` and
+  `drawdblarrow` with `ahlength` and `ahangle` set from `arrowht` and
+  `arrowwid`, and dashed lines and open heads `filldraw arrowhead` and
+  `mppicopenhead`; arcs are drawn as Bezier pieces of at most 90°,
+  splines as groff draws them; each string is a label of its own,
+  `btex s etex`. `ljust`, `rjust`, `above` and `below` are now parsed
+  into each string (`PicObjects.Justify`), passed to the drivers'
+  `Text`, written in the dump, and taken from pic's troff by
+  `tools/groffdump`. Decision 37: the lexer no longer has TeX lines,
+  so a `\` line in a picture is a syntax error, as in groff's troff
+  mode (`tex-and-dot-lines` now has status 1). New: `tools/mpostcheck`
+  and `make mpost`, which run `mpost` on each case's `.mp`; cases
+  `mp-closed`, `mp-open`, `mp-text`, `mp-scale`, `multi-file.mp` and
+  `dump-text-just`. The `.mp` cases were drawn with `mpost` and
+  compared by eye with groff's PostScript: they match, but for the
+  dash patterns, which are MetaPost's (decision 8). The 35 pictures
+  of `pic.ms`, run through `--mpost` and `mpost` outside the
+  repository, run without error once troff's escapes are taken out of
+  their strings (they are for `--troff-text`, decision 6, which is
+  scheduled later). New in GPIC-BUGS.md: the two readings of a `\`
+  line, and `ljust` before any string, checked against CSTR 116's §7.
+  Verified: `make clean; make test` passes under `-O2` and `-OC`: the
+  unit tests and 74 of 74 case tests. `make oracle`: 17 of 17 cases
+  match groff, 1 differs on purpose; 32 of 52 corpus pictures match,
+  20 pending, 0 failed. `make corpus-syntax`: 3 of 3. `make mpost`: 5
+  of 5 run without error. No new halt codes.

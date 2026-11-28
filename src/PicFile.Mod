@@ -4,12 +4,13 @@ MODULE PicFile;
    A picture starts with a line ".PS", followed by a space or the end of
    the line, and ends with ".PE", ".PF" or ".PY" so followed; under -C
    (compat) any character may follow. Lines outside pictures are copied
-   to the output unchanged, unless copy is FALSE (the geometry dump). A file with no ".PS" line, and something
-   other than blanks in it, is one picture (mppic's choice: dialect
-   notes). In a picture a line that starts with "\" is TeX, passed on
-   as it is; one that starts with "." is dropped with a warning (gpic
-   would take it as a troff request). Each picture's lines are given to
-   a Handler. *)
+   to the output unchanged, unless copy is FALSE (the geometry dump).
+   A file with no ".PS" line, and something other than blanks in it, is
+   one picture (mppic's choice: dialect notes). In a picture a line that
+   starts with "." is dropped with a warning (gpic would take it as a
+   troff request); one that starts with "\" is pic, as gpic reads it
+   when it writes troff (decision 37). Each picture's lines are given
+   to a Handler. *)
 
 IMPORT PicIO;
 
@@ -42,12 +43,6 @@ PROCEDURE (h: Handler) Line*(file: ARRAY OF CHAR; line: LONGINT;
   VAR t: ARRAY OF CHAR; start, len: LONGINT);
 BEGIN
 END Line;
-
-(* A line of TeX in a picture, starting with "\". *)
-PROCEDURE (h: Handler) TexLine*(file: ARRAY OF CHAR; line: LONGINT;
-  VAR t: ARRAY OF CHAR; start, len: LONGINT);
-BEGIN
-END TexLine;
 
 (* The picture ends at line line; t[start .. start+len-1] is its end
    line, or len = 0 at the end of a file that is one picture. *)
@@ -133,8 +128,6 @@ BEGIN
     ELSIF ~whole & IsMarker(t, s, e, "EFY") THEN
       inPicture := FALSE;
       h.End(file, line, t, s, e - s)
-    ELSIF t[s] = "\" THEN
-      h.TexLine(file, line, t, s, e - s)
     ELSIF t[s] = "." THEN
       PicIO.Warning(file, line, "line starting with '.' in a picture ignored")
     ELSE
