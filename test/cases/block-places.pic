@@ -1,0 +1,158 @@
+.PS
+B: [box; box]
+print B.x; print B.y
+print B.ne.x; print B.ne.y
+print B.wid; print B.ht
+print Here.x; print Here.y
+box
+print last box.x
+.PE
+.PS
+down; B: [box; box]
+print Here.x; print Here.y
+box; print last box.x; print last box.y
+.PE
+.PS
+B: [A: box; circle]
+print B.A.x; print B.A.ne.x; print B.A.ne.y
+print last [].A.x
+print last [].A.ne.x
+print B.A.wid
+.PE
+.PS
+B: [C: [A: box]; box]
+print B.C.A.x; print B.C.A.y
+print B.C.x
+.PE
+.PS
+[box; X: circle] with .X at 0,0
+print last [].x; print last [].X.x; print last circle.x
+.PE
+.PS
+[box; X: circle] with .X at 1,1
+print last [].c.x; print last [].c.y
+.PE
+.PS
+B: [box; X: circle]
+[box] with .n at B.X.s
+print last [].x; print last [].y
+.PE
+.PS
+[box] at 1,1
+print last [].x; print last [].y; print last box.x
+.PE
+.PS
+B: [x = 3; box]
+print x
+.PE
+.PS
+x=1; B: [x = 3; box]
+print x
+.PE
+.PS
+B: [boxwid = 3; box]
+print boxwid; print B.wid
+.PE
+.PS
+[box; print last box.x]
+print last box.x
+.PE
+.PS
+box; [print last box.x]
+.PE
+.PS
+box; [box; print 2nd last box.x]
+.PE
+.PS
+box; [print Here]
+.PE
+.PS
+[down; box]; box; print last box.c
+.PE
+.PS
+[down; box]; print Here
+.PE
+.PS
+[A: box]; print A
+.PE
+.PS
+A: box; [print A]
+.PE
+.PS
+A: box; [A: circle]; print A
+.PE
+.PS
+B: [Q: 1,1; box] with .c at 5,5; print B.Q
+.PE
+.PS
+B: [Q: 1,1; box] with .c at 5,5; print B.Q.x
+.PE
+.PS
+B: [box] with .c at 5,5; print B.start
+.PE
+.PS
+B: [box] with .c at 5,5; print B.end
+.PE
+.PS
+B: [box] with .c at 5,5; print B.1st
+.PE
+.PS
+[box] wid 2; print last [].wid
+.PE
+.PS
+[box] ht 2; print last [].ht
+.PE
+.PS
+[box] invis
+.PE
+.PS
+[box] "text"
+.PE
+.PS
+[box] dashed
+.PE
+.PS
+[box] -> 
+.PE
+.PS
+[box] right 2
+.PE
+.PS
+[box] from 1,1
+.PE
+.PS
+[box] then
+.PE
+.PS
+[box] same
+.PE
+.PS
+[box] chop
+.PE
+.PS
+[box] fill
+.PE
+.PS
+[box] with .A at 0,0
+.PE
+.PS
+B: [A: box] with .A.ne at 0,0; print B.A.ne
+.PE
+.PS
+B: [A: box] with B.A at 0,0
+.PE
+.PS
+B: [A: box]; C: [box] with B.A at 0,0
+.PE
+.PS
+[box] with .ne at 0,0; print last [].c
+.PE
+.PS
+[box] with .center at 0,0; print last [].c
+.PE
+.PS
+[box] with .start at 0,0; print last [].c
+.PE
+.PS
+[box] with 1,1 at 0,0; print last [].c
+.PE

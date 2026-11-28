@@ -1,0 +1,70 @@
+.PS
+B: [box]; print B.Z
+.PE
+.PS
+[box]; print last [].Z
+.PE
+.PS
+A: box; print A.B
+.PE
+.PS
+print last [].c
+.PE
+.PS
+[box]; print 2nd last [].c
+.PE
+.PS
+Q: 1,1; print Q.B
+.PE
+.PS
+A: box; B: [box]; print B.A
+.PE
+.PS
+B: [C: [A: box]]; print B.A
+.PE
+.PS
+B: [box]; print B.Z.ne
+.PE
+.PS
+box with .A at 0,0
+.PE
+.PS
+[box] with .A at 0,0
+box
+.PE
+.PS
+[box] with .A.ne at 0,0
+.PE
+.PS
+B: [box; Q: 1,1]; [box] with B.Q at 0,0
+.PE
+.PS
+[A: box] same
+.PE
+.PS
+[box wid 2]; [box] same; print last [].wid
+.PE
+.PS
+[box] rad 2; print last [].wid
+.PE
+.PS
+[A: 1,1] with .A at 0,0; print last [].c
+.PE
+.PS
+[box; A: 2,2] with .A.ne at 0,0; print last [].c
+.PE
+.PS
+[C: [A: box]] with .C.A.ne at 0,0; print last [].c
+.PE
+.PS
+[box] with .A at 0,0 with .ne at 1,1; print last [].c
+.PE
+.PS
+[box] with .ne at 1,1 with .A at 0,0; print last [].c
+.PE
+.PS
+[A: box] at 1,1 with .A; print last [].c
+.PE
+.PS
+[A: box] with (.A.upper left, .c) at 0,0; print last [].c
+.PE

@@ -1,0 +1,35 @@
+mppic:block-errors.pic:2: error: object does not contain a place 'Z'
+mppic:block-errors.pic:2: error: giving up on this picture
+mppic:block-errors.pic:5: error: object does not contain a place 'Z'
+mppic:block-errors.pic:5: error: giving up on this picture
+mppic:block-errors.pic:8: error: object does not contain a place 'B'
+mppic:block-errors.pic:8: error: giving up on this picture
+mppic:block-errors.pic:11: error: there is no 1st last []
+mppic:block-errors.pic:11: error: giving up on this picture
+mppic:block-errors.pic:14: error: there is no 2nd last []
+mppic:block-errors.pic:14: error: giving up on this picture
+mppic:block-errors.pic:17: error: object does not contain a place 'B'
+mppic:block-errors.pic:17: error: giving up on this picture
+mppic:block-errors.pic:20: error: object does not contain a place 'A'
+mppic:block-errors.pic:20: error: giving up on this picture
+mppic:block-errors.pic:23: error: object does not contain a place 'A'
+mppic:block-errors.pic:23: error: giving up on this picture
+mppic:block-errors.pic:26: error: object does not contain a place 'Z'
+mppic:block-errors.pic:26: error: giving up on this picture
+mppic:block-errors.pic:30: error: object does not contain a place 'A'
+mppic:block-errors.pic:30: error: giving up on this picture
+mppic:block-errors.pic:33: error: object does not contain a place 'A'
+mppic:block-errors.pic:33: error: giving up on this picture
+mppic:block-errors.pic:37: error: object does not contain a place 'A'
+mppic:block-errors.pic:37: error: giving up on this picture
+0.75
+0.75
+-1, -1
+-1.625, -2
+-0.375, -0.25
+0.625, 0.75
+mppic:block-errors.pic:63: error: object does not contain a place 'A'
+mppic:block-errors.pic:63: error: giving up on this picture
+1, 1
+mppic:block-errors.pic:69: error: syntax error before 'upper'
+mppic:block-errors.pic:69: error: giving up on this picture

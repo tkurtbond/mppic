@@ -1,0 +1,160 @@
+.PS
+box with 1,1 at 0,0; print last box.c
+.PE
+.PS
+[box] wid 2; box; print last box.c; print last [].c; print last [].ne
+.PE
+.PS
+[box] wid 2 ht 3 ; print last [].sw; print last [].ne
+.PE
+.PS
+down; [right; box]; box; print last box.c
+.PE
+.PS
+["text"]; print last [].sw; print last [].ne
+.PE
+.PS
+["text" wid 1 ht 0.5]; print last [].sw; print last [].ne
+.PE
+.PS
+[line from 0,0 to 1,2]; print last [].sw; print last [].ne
+.PE
+.PS
+[line from 0,0 to 1,2 ->]; print last [].sw; print last [].ne
+.PE
+.PS
+[arc]; print last [].sw; print last [].ne
+.PE
+.PS
+[arc cw]; print last [].sw; print last [].ne
+.PE
+.PS
+[arc from 0,0 to 1,0 rad 5]; print last [].sw; print last [].ne
+.PE
+.PS
+[spline from 0,0 to 1,1 then to 2,0]; print last [].sw; print last [].ne
+.PE
+.PS
+[move]; print last [].sw; print last [].ne
+.PE
+.PS
+[box invis]; print last [].sw; print last [].ne
+.PE
+.PS
+[circle]; print last [].sw; print last [].ne
+.PE
+.PS
+[ellipse]; print last [].sw; print last [].ne
+.PE
+.PS
+[box wid -0.5 ht 0.5]; print last [].sw; print last [].ne
+.PE
+.PS
+[box wid -0.5 ht 0.5; box wid 0.75 ht 0.75]; print last [].sw; print last [].ne
+.PE
+.PS
+[[box wid -0.5 ht 0.5]; box wid 0.75 ht 0.75]; print last [].sw; print last [].ne
+.PE
+.PS
+[x=1]; print last [].sw; print last [].ne
+.PE
+.PS
+[x=1]; box; print last box.c
+.PE
+.PS
+[box thick 5]; print last [].sw; print last [].ne
+.PE
+.PS
+[polygon from 0,0 to 1,0 to 0,1]; print last [].sw; print last [].ne
+.PE
+.PS
+[circle rad 0.5 at 3,3; box at 0,0]; print last [].sw; print last [].ne; print last [].c
+.PE
+.PS
+[box "a" "b" "c"]; print last [].sw; print last [].ne
+.PE
+.PS
+[line up 1 "foo"]; print last [].sw; print last [].ne
+.PE
+.PS
+[box; box]; arrow; print last arrow.start
+.PE
+.PS
+[box]; line from last [] to 2,2; print last line.start
+.PE
+.PS
+B: [box]; print B.v1
+.PE
+.PS
+[box] with (.Z, .ne) at 0,0; print last [].c
+.PE
+.PS
+[box] with (.ne, .Z) at 0,0; print last [].c
+.PE
+.PS
+[A: box] with (.A, .Z) at 0,0; print last [].c
+.PE
+.PS
+B: [C: [A: box at 1,1; Q: 2,2]]; print B.C.A; print B.C.Q; print B.C.A.ne
+.PE
+.PS
+B: [C: [A: box]] ; print B.A
+.PE
+.PS
+B: [C: [A: box]] with .C.A.ne at 5,5; print B.C.A.ne; print B.c
+.PE
+.PS
+B: [A: box] with .A at 1,1 with .ne at 0,0; print B.c
+.PE
+.PS
+B: [A: box] with .ne at 0,0 with .Z at 1,1; print B.c
+.PE
+.PS
+B: [A: box] with .Z at 1,1
+print 1
+.PE
+.PS
+B: [A: box] with .Z at 1,1; print 2
+.PE
+.PS
+B: [A: box; x = 3]; print x
+.PE
+.PS
+x = 1; B: [x = 3; box wid x]; print x; print B.wid
+.PE
+.PS
+[box; [circle; [ellipse]]]; print last [].wid; print last ellipse.x; print last circle.x
+.PE
+.PS
+[box; L: line] ; print last [].L.end; print last line.x
+.PE
+.PS
+[box] "hi" wid 3 ht 0.1; print last [].ne
+.PE
+.PS
+[up; box; box]; print Here; print last [].n
+.PE
+.PS
+[move to 1,1; box at 3,3] with .sw at 0,0; print last [].ne
+.PE
+.PS
+[arc; spline right then up] ; print last [].sw; print last [].ne
+.PE
+.PS
+A: [box]; B: [box] with .w at A.e; print B.c; print 2nd [].c
+.PE
+.PS
+[ B: [box] ] with .B.e at 0,0; print last [].c
+.PE
+.PS
+[ B: box ] with .B.e at 0,0; print last [].c
+.PE
+.PS
+[ Q: 1,1 ; box ] with .Q at 0,0; print last [].c
+.PE
+.PS
+[ Q: 1,1 ; box ] with (.Q, .Q) at 0,0; print last [].c
+.PE
+.PS
+[ Q: 1,1 ; box ] with (.Q.ne, .Q.ne) at 0,0; print last [].c
+.PE

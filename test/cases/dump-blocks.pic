@@ -1,0 +1,25 @@
+.PS
+box "start"
+B: [ A: box "A"; arrow; C: circle "C" ]
+arrow
+[ line up 0.5; [ box wid 0.3 ht 0.2; move; ellipse ] ; spline right then down ] with .sw at B.A.n + (0,0.5)
+.PE
+.PS
+down
+X: [ box; arrow right; Q: 0.5,0.5; circle rad 0.1 at Q ] wid 2 ht 1 "label"
+arrow from X.s
+[ arc; Y: arc cw ] with .Y.n at last arrow.end
+circle rad 0.05 at X.Q
+.PE
+.PS
+P: [ I: [ A: box; B: circle at A.ne ] ; T: "text" wid 0.5 at I.B.s ]
+line from P.I.A.c to P.T.c
+[ J: [ K: box invis; move ] ] with (.J.sw, .J.K.ne) at 3,0
+box at last [].c
+.PE
+.PS
+[ x = 1 ]
+box
+[ x = 2; box wid x ] with .ne at 0,0
+right; [ down; box; box ]; box
+.PE

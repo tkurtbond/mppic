@@ -1,0 +1,87 @@
+.PS
+[A: box at 1,1; box] with (.A, .ne) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,1; box] with (.ne, .A) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,1; box] with (.A.ne, .A.sw) at 0,0; print last [].c
+.PE
+.PS
+box with (.A, .ne) at 0,0
+.PE
+.PS
+[A: box]; [B: circle]; print 2nd last [].A; print 1st [].A.e
+.PE
+.PS
+B: [A: box]; print B.A.v1; print B.A.start
+.PE
+.PS
+B: [L: line]; print B.L.end
+.PE
+.PS
+B: [box]; print B.wid; print B.ht; print B.rad
+.PE
+.PS
+B: [box; box] ht 2 wid 3; print B.sw; print B.ne
+.PE
+.PS
+print 1st [].x
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with .A at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.A, .A) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.A.c, .A.c) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.A.c, .c) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.c, .A.c) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.A.ne, .A.ne) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.A.v1, .A.v1) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with (.A.start, .A.start) at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with .A.c at 0,0; print last [].c
+.PE
+.PS
+[A: box at 1,2; box at 0,0] with .A.start at 0,0; print last [].c
+.PE
+.PS
+[A: 1,2; box at 0,0] with (.A, .A) at 0,0; print last [].c
+.PE
+.PS
+[A: 1,2; box at 0,0] with (.A.c, .A.c) at 0,0; print last [].c
+.PE
+.PS
+[A: 1,2; box at 0,0] with (.A.ne, .A.ne) at 0,0; print last [].c
+.PE
+.PS
+box with (.v1, .ne) at 0,0
+.PE
+.PS
+[A: box] with .A.v1 at 0,0; print last [].c
+.PE
+.PS
+[A: box] with .A.mid 1 at 0,0; print last [].c
+.PE
+.PS
+[A: box] with (.A.left, .c) at 0,0; print last [].c
+.PE
+.PS
+[A: box] with .A.left at 0,0; print last [].c
+.PE
+.PS
+[A: box] with .A.upper left at 0,0; print last [].c
+.PE

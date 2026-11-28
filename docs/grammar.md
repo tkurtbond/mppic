@@ -153,6 +153,13 @@ path       = "." LABEL { "." LABEL } [ suffix ] | CORNER
   followed by a corner or `.` is the pair of paths `(path, path)`.
   Anything else is a position.
 - **`.v expr` and `.mid expr`** may give the expr as `` `expr' ``.
+- **`with .A ...`** names a place in a block: its labels, then a
+  corner (`.ne`, `.start`, `.c`, `upper left` after a space). After a
+  dot, `upper` is a syntax error before `upper`. `.v` and `.mid` are
+  a syntax error: before the token after their expr in `with .A.v 1`,
+  and before `.v` in the pair `(.A.v 1, ...)`. The path is looked up
+  when the statement is reduced, after its terminator is read
+  (dialect-notes, "`with` a place in a block").
 
 ## Expressions
 
@@ -249,6 +256,9 @@ suffix    = CORNER | ( ".v" | ".mid" ) ref | ( "upper" | "lower" ) ( "left" | "r
 ref       = expr | "`" expr "'" .
 ```
 
+- **`.LABEL` after a label-ref** is a label in the block it names,
+  looked up before the token after it is read; `B.A.C` looks in the
+  block `B.A`. (`block-places`, `block-errors`)
 - **Ordinals:** `1st`, `2nd`, `3rd` and `4th`... are ORDINAL tokens.
   `` `expr'th `` is an ordinal from an expression. Each may be
   followed by `last`: `2nd last box`.
@@ -302,9 +312,8 @@ mppic:file:line: error: giving up on this picture
   `there is no place 'A'`...) can give up on the picture before a
   syntax error mppic reports later in it. mppic evaluates expressions
   and variables as it parses, as groff does (Phase 4.1), so these come
-  in groff's order; `Here` is (Phase 4.2), and other places (Phase
-  5.2), except those in or through `[ ]` blocks, until Phase 5.3, and
-  the bodies of if and for, copy and macros until Phase 7 (see
+  in groff's order; `Here` is (Phase 4.2), and other places (Phases
+  5.2 and 5.3), but not yet the bodies of if and for, copy and macros until Phase 7 (see
   dialect-notes.md, the end).
 - **Error recovery across pictures** (decision 24, on purpose).
   After a then, else, do or sh body that has no delimiter or no

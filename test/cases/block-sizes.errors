@@ -1,0 +1,97 @@
+-1, -1
+2.375, 0
+1, 0
+2, 0.25
+0, -1.5
+2, 1.5
+0, -0.75
+0, 0
+0, 0
+0, -0.25
+1, 0.25
+0, -1
+1, 1
+0, -1
+1, 1
+0, -0.125
+0.25, 0.125
+0, -0.125
+0.25, 0.125
+0, -0.0125314
+1, 0.0125314
+0, -0.375
+2, 0.375
+0, 0
+0.5, 0
+0, -0.25
+0.75, 0.25
+0, -0.25
+0.5, 0.25
+0, -0.25
+0.75, 0.25
+0, -0.25
+0.5, 0.25
+0, -0.375
+0.75, 0.375
+0, -0.375
+1.25, 0.375
+0, 0
+0, 0
+0.375, 0
+0, -0.25
+0.75, 0.25
+0, -0.5
+1, 0.5
+0, -1.875
+3.875, 1.875
+1.9375, 0
+0, -0.25
+0.75, 0.25
+0, -0.5
+0, 0.5
+1.5, 0
+0.375, 0
+0.375, 0
+mppic:block-sizes.pic:89: error: object does not contain a place 'Z'
+mppic:block-sizes.pic:89: error: giving up on this picture
+mppic:block-sizes.pic:92: error: object does not contain a place 'Z'
+mppic:block-sizes.pic:92: error: giving up on this picture
+mppic:block-sizes.pic:95: error: object does not contain a place 'Z'
+mppic:block-sizes.pic:95: error: giving up on this picture
+0.375, 0
+1.375, 1
+0.75, 0.25
+mppic:block-sizes.pic:101: error: object does not contain a place 'A'
+mppic:block-sizes.pic:101: error: giving up on this picture
+5, 5
+4.625, 4.75
+-0.375, -0.25
+mppic:block-sizes.pic:110: error: object does not contain a place 'Z'
+mppic:block-sizes.pic:110: error: giving up on this picture
+mppic:block-sizes.pic:114: error: object does not contain a place 'Z'
+mppic:block-sizes.pic:114: error: giving up on this picture
+mppic:block-sizes.pic:117: error: object does not contain a place 'Z'
+mppic:block-sizes.pic:117: error: giving up on this picture
+mppic:block-sizes.pic:120: error: there is no variable 'x'
+mppic:block-sizes.pic:120: error: giving up on this picture
+1
+3
+2
+mppic:block-sizes.pic:126: error: there is no 1st last ellipse
+mppic:block-sizes.pic:126: error: giving up on this picture
+1.25, 0
+mppic:block-sizes.pic:129: error: there is no 1st last line
+mppic:block-sizes.pic:129: error: giving up on this picture
+3, 0.05
+0.75, 0
+0.375, 0.5
+3.375, 3.25
+0, -0.375
+0.75, 0.375
+1.125, 0
+1.125, 0
+-0.375, 0
+-0.375, 0
+-0.625, -1
+-0.625, -1
+-0.625, -1

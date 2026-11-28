@@ -32,8 +32,9 @@ geometry dump: `PicOutput`, `PicDump`, `--dump`, and the oracle:
 moving and joining (paths of segments, `at` and `with`, `chop`,
 `same`, `cw`, `polygon`, arcs by their chord, arrowheads on arcs),
 and Phase 5.2, positions and labels (corners, vertices, `nth` and
-`last`, labels, `.ht .wid .rad`). Phase 5.3, blocks, is next. See
-PLAN.md's State.
+`last`, labels, `.ht .wid .rad`), and Phase 5.3, blocks (`[ ]`,
+labels reached through them, `with .A` paths). Phase 5.4, attributes
+and scaling, is next. See PLAN.md's State.
 
 ## Reference material
 

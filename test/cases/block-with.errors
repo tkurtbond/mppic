@@ -1,0 +1,41 @@
+0, -0.25
+-0.75, 0
+0, 0.25
+mppic:block-with.pic:12: error: object does not contain a place 'A'
+mppic:block-with.pic:12: error: giving up on this picture
+0.375, 0
+0.75, 0
+0.375, 0
+0.375, 0
+0.5, 0
+0.75
+0.5
+0
+0, -1
+3, 1
+mppic:block-with.pic:29: error: there is no 1st []
+mppic:block-with.pic:29: error: giving up on this picture
+-0.5, -1
+-0.5, -1
+-0.5, -1
+-0.5, 0
+0, -1
+-0.875, -1.25
+mppic:block-with.pic:50: error: syntax error before '.v'
+mppic:block-with.pic:50: error: giving up on this picture
+-0.5, -1
+-0.5, -1
+-0.5, -1
+-1, -2
+-1, -2
+-1, -2
+mppic:block-with.pic:71: error: syntax error before ','
+mppic:block-with.pic:71: error: giving up on this picture
+mppic:block-with.pic:74: error: syntax error before 'at'
+mppic:block-with.pic:74: error: giving up on this picture
+mppic:block-with.pic:77: error: syntax error before 'at'
+mppic:block-with.pic:77: error: giving up on this picture
+0.375, 0
+0.375, 0
+mppic:block-with.pic:86: error: syntax error before 'upper'
+mppic:block-with.pic:86: error: giving up on this picture

@@ -390,7 +390,7 @@ assigned.
   names), labels, `nth` and `last` references, `between … and`,
   `of the way between`, `.ht .wid .rad` of objects.
 
-### Phase 5.3: Blocks
+### Phase 5.3: Blocks [done]
 
 - `[ ]` blocks: their own scope, their corners, labels reached through
   them (`B.A.ne`), the direction after a block, `last` within one.
@@ -738,3 +738,26 @@ assigned.
   cases match groff; the corpus 0 of 3 (pic.ms: mppic draws 35
   pictures and groff 50, for macros and blocks). `make
   corpus-syntax`: 3 of 3. No new halt codes.
+- **2026-11-27: Phase 5.3, blocks, done.** `PicObjects` has the
+  `Block` kind (`BlockObject`, with its own label table): `OpenBlock`
+  starts its contents at (0, 0), `CloseBlock` makes the block a box
+  around their extent (a nested block counts by its box), and
+  `MakeBlock` places it as a box, of that size or the `wid` and `ht`
+  given, and moves its contents and their positions with it
+  (`Translate`, `ShiftLabels`). `PicParser` parses `[ ]` as an
+  object with attributes, looks labels up through blocks (`B.A`,
+  `last [].A.ne`, `B.C.A`, with `object does not contain a place`),
+  and takes `with .A.ne` and `with (.A, .B)` paths, looked up when
+  the statement ends, as groff does. Places in and through blocks
+  are now known; `plot` is still not followed. New in GPIC-BUGS.md:
+  the bare label path in a `with` pair, the `with` path's late
+  lookup, the two places of the `.v` syntax error; §4.6 (`B.A.C`) is
+  pinned, and CSTR 116's two block examples are drawn by mppic as by
+  groff (checked by hand under both models). New cases
+  `block-places`, `block-sizes`, `block-with`, `block-errors` (their
+  messages, prints and statuses the same as groff's) and
+  `dump-blocks`. Verified: `make clean; make test` passes under
+  `-O2` and `-OC`: the unit tests and 64 of 64 case tests. `make
+  oracle`: 13 of 13 cases match groff; the corpus 0 of 3 (not
+  required until Phase 5.4). `make corpus-syntax`: 3 of 3. No new
+  halt codes.

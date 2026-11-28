@@ -1,0 +1,68 @@
+0.75
+0
+1.5
+0.25
+1.5
+0.5
+1.5
+0
+1.875
+0
+-1
+0
+-1.25
+0.375
+0.75
+0.25
+0.375
+0.75
+0.75
+0.375
+0
+0.375
+-0.375
+0
+mppic:block-places.pic:29: error: there is no 1st last circle
+mppic:block-places.pic:29: error: giving up on this picture
+0.625
+1
+1
+-0.5
+1
+1
+mppic:block-places.pic:42: error: there is no 1st last box
+mppic:block-places.pic:42: error: giving up on this picture
+mppic:block-places.pic:46: error: there is no variable 'x'
+mppic:block-places.pic:46: error: giving up on this picture
+1
+0.75
+3
+0.375
+mppic:block-places.pic:58: error: there is no 1st last box
+mppic:block-places.pic:58: error: giving up on this picture
+0.375
+0.375
+0, 0
+1.125, 0
+0.75, 0
+mppic:block-places.pic:76: error: there is no place 'A'
+mppic:block-places.pic:76: error: giving up on this picture
+0.375, 0
+0.375, 0
+5.625, 6
+5.625
+5, 5
+5, 5
+mppic:block-places.pic:97: error: there is no variable 'st'
+mppic:block-places.pic:97: error: giving up on this picture
+2
+2
+mppic:block-places.pic:137: error: object does not contain a place 'A'
+mppic:block-places.pic:137: error: giving up on this picture
+0, 0
+mppic:block-places.pic:142: error: object does not contain a place 'A'
+mppic:block-places.pic:142: error: giving up on this picture
+-0.375, -0.25
+0, 0
+0, 0
+-1, -1

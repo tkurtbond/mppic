@@ -20,9 +20,10 @@ MODULE PicParser;
    its right operand is followed by the next token.
 
    Objects are placed as they are parsed (PicObjects), so Here and
-   places are known, unless something not followed yet has lost them:
-   a "[ ]" block's places are not known until Phase 5.3, and are taken
-   as (0, 0). Labels are bound as gpic binds them, after the command
+   places are known, unless something not followed yet ("plot", a
+   body passed by) has lost them. A "[ ]" block is laid out by itself,
+   then placed (Block), and a "with" that names a place in it is found
+   once its attributes are read (ResolveWith). Labels are bound as gpic binds them, after the command
    they label (Labelled). Once a value not known is used, no semantic
    error is reported for the rest of the picture (the picture is
    "inexact"). So for the rest of the run after a body that gpic would
@@ -53,7 +54,7 @@ CONST
 
   (* What a relative path names (Relative's how) *)
   RCorner = 0; RVertex = 1; RMid = 2;
-  RLabel = 3;  (* a part of a block: not followed yet *)
+  RLabel = 3;  (* a place in a block: ". LABEL ..." *)
 
 TYPE
   (* An expression's value, or a position's: kind is KScalar (x), KPos
@@ -69,7 +70,12 @@ TYPE
 
   (* A relative path: the corner c (RCorner), or the nth vertex or
      side's middle (RVertex, RMid) *)
-  Relative = RECORD how, c: INTEGER; n: LONGREAL END;
+  Names = POINTER TO ARRAY OF Ropes.Rope;
+  Relative = RECORD
+    how, c: INTEGER; n: LONGREAL;
+    names: Names; nn: INTEGER;  (* RLabel: names[0 .. nn-1] *)
+    bare: BOOLEAN               (* RLabel: whether no corner follows *)
+  END;
 
   Macro = POINTER TO MacroDesc;
   MacroDesc = RECORD (PicTables.EntryDesc) END;
@@ -88,6 +94,12 @@ VAR
   boundObj: PicObjects.Object;
   boundP: PicObjects.Point;
   boundKnown: BOOLEAN;
+
+  (* The place in a block the last "with .A ..." names (PicObjects.
+     IsPathWith): withX, or for "with (.A, .B)" withX's x and withY's y
+     (paired). *)
+  withX, withY: Relative;
+  paired: BOOLEAN;
 
 (* Tokens *)
 
@@ -355,6 +367,7 @@ BEGIN
   | PicObjects.Arrow: t := Ropes.FromString(" arrow")
   | PicObjects.Spline: t := Ropes.FromString(" spline")
   | PicObjects.Text: t := Ropes.FromString(' ""')
+  | PicObjects.Block: t := Ropes.FromString(" []")
   END;
   SemanticRope(Ropes.Cat(msg, t))
 END NoSuch;
@@ -368,10 +381,23 @@ BEGIN
   IF o.unknown THEN unknown := TRUE END
 END ObjectValue;
 
-(* LABEL or an nth primitive, then ". LABEL" any number of times; v :=
-   the object or position it names. One that is not there is reported;
-   a block's, not known yet (Phase 5.3), is (0, 0), and makes the
-   picture inexact. *)
+(* v := what the label name in the block v names names: "object does
+   not contain a place" if v is not a block or has no such label. *)
+PROCEDURE Into(name: Ropes.Rope; VAR v: Value);
+  VAR l: PicObjects.Label;
+BEGIN
+  l := PicObjects.FindIn(v.obj, name);
+  v.obj := NIL; v.x := 0; v.y := 0;
+  IF l = NIL THEN
+    SemanticRope(Quoted("object does not contain a place ", name)); unknown := TRUE
+  ELSIF l.obj # NIL THEN ObjectValue(l.obj, v)
+  ELSE v.x := l.p.x; v.y := l.p.y; IF ~l.known THEN unknown := TRUE END
+  END
+END Into;
+
+(* LABEL or an nth primitive or "[]", then ". LABEL" any number of
+   times, each a label in the block before it; v := the object or
+   position it names. One that is not there is reported. *)
 PROCEDURE LabelRef(VAR v: Value);
   VAR n: Value; l: PicObjects.Label; o: PicObjects.Object; count: LONGREAL;
     fromLast: BOOLEAN; kind: INTEGER;
@@ -405,13 +431,28 @@ BEGIN
       END;
       Advance
     ELSIF tok.kind = PicLexer.LBracket THEN
-      Advance; Expect(PicLexer.RBracket); unknown := TRUE  (* Phase 5.3 *)
+      Advance;
+      IF tok.kind = PicLexer.RBracket THEN
+        IF ~quit THEN
+          o := PicObjects.Nth(PicObjects.Block, count, fromLast);
+          IF o = NIL THEN NoSuch(count, fromLast, PicObjects.Block); unknown := TRUE
+          ELSE ObjectValue(o, v)
+          END
+        END;
+        Advance
+      ELSE SyntaxError
+      END
     ELSE SyntaxError
     END
   ELSE SyntaxError
   END;
   WHILE tok.kind = PicLexer.Dot DO
-    Advance; Expect(PicLexer.Label); v.obj := NIL; v.x := 0; v.y := 0; unknown := TRUE
+    Advance;
+    IF tok.kind = PicLexer.Label THEN
+      IF ~quit THEN Into(tok.text, v) END;
+      Advance
+    ELSE SyntaxError
+    END
   END
 END LabelRef;
 
@@ -848,15 +889,37 @@ BEGIN
   END
 END PositionRest;
 
-(* ". LABEL [. LABEL ...] [corner]", or a corner, into r. *)
-PROCEDURE RelativePath(VAR r: Relative);
+(* Adds name to r's names. *)
+PROCEDURE AddName(VAR r: Relative; name: Ropes.Rope);
+  VAR t: Names; i: INTEGER;
+BEGIN
+  IF r.names = NIL THEN NEW(r.names, 4)
+  ELSIF r.nn = LEN(r.names^) THEN
+    NEW(t, 2 * r.nn); FOR i := 0 TO r.nn - 1 DO t[i] := r.names[i] END; r.names := t
+  END;
+  r.names[r.nn] := name; INC(r.nn)
+END AddName;
+
+(* ". LABEL [. LABEL ...] [corner]", or a corner, into r. In a block's
+   place, ".v" and ".mid" are a syntax error: before them in a pair
+   (inPair), after their expr otherwise, as gpic. *)
+PROCEDURE RelativePath(VAR r: Relative; inPair: BOOLEAN);
   VAR v: Value;
 BEGIN
-  r.how := RCorner; r.c := PicLexer.C; r.n := 0;
+  r.how := RCorner; r.c := PicLexer.C; r.n := 0; r.names := NIL; r.nn := 0; r.bare := TRUE;
   IF tok.kind = PicLexer.Dot THEN
-    Advance; Expect(PicLexer.Label);
-    WHILE tok.kind = PicLexer.Dot DO Advance; Expect(PicLexer.Label) END;
-    v.obj := NIL; Suffix(v); r.how := RLabel
+    r.how := RLabel;
+    REPEAT
+      Advance;
+      IF tok.kind = PicLexer.Label THEN AddName(r, tok.text); Advance ELSE SyntaxError END
+    UNTIL tok.kind # PicLexer.Dot;
+    IF tok.kind = PicLexer.Corner THEN r.c := tok.sub; r.bare := FALSE; Advance
+    ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
+      IF ~inPair THEN RefPoint(v) END;
+      SyntaxError
+    ELSIF (tok.kind = PicLexer.Upper) OR (tok.kind = PicLexer.Lower) THEN
+      UpperLower(r.c); r.bare := FALSE
+    END
   ELSIF tok.kind = PicLexer.Corner THEN r.c := tok.sub; Advance
   ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
     IF tok.kind = PicLexer.DotVertex THEN r.how := RVertex ELSE r.how := RMid END;
@@ -876,7 +939,7 @@ BEGIN
   Advance; k := tok.kind;
   IF (k = PicLexer.Corner) OR (k = PicLexer.DotVertex) OR (k = PicLexer.DotMid)
     OR (k = PicLexer.Upper) OR (k = PicLexer.Lower) THEN
-    RelativePath(r);
+    RelativePath(r, FALSE);
     IF (tok.kind = PicLexer.Of) OR IsLabelStart() THEN
       IF tok.kind = PicLexer.Of THEN Advance END;
       LabelRef(v);
@@ -886,16 +949,17 @@ BEGIN
     ELSIF r.how = RVertex THEN PicObjects.WithVertex(s, r.n)
     ELSE PicObjects.WithMid(s, r.n)
     END
-  ELSIF k = PicLexer.Dot THEN RelativePath(r); unknown := TRUE
+  ELSIF k = PicLexer.Dot THEN
+    RelativePath(r, FALSE); withX := r; paired := FALSE; PicObjects.WithPath(s)
   ELSIF (k = PicLexer.Left) OR (k = PicLexer.Right) THEN
     IF Peek() = PicLexer.Of THEN Position(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
-    ELSE RelativePath(r); PicObjects.WithCorner(s, r.c, r.c)
+    ELSE RelativePath(r, FALSE); PicObjects.WithCorner(s, r.c, r.c)
     END
   ELSIF (k = PicLexer.LParen) & ((Peek() = PicLexer.Corner) OR (ahead.kind = PicLexer.Dot)) THEN
-    Advance; RelativePath(r); Expect(PicLexer.Comma); RelativePath(r2);
+    Advance; RelativePath(r, TRUE); Expect(PicLexer.Comma); RelativePath(r2, TRUE);
     Expect(PicLexer.RParen);
     IF (r.how = RCorner) & (r2.how = RCorner) THEN PicObjects.WithCorner(s, r.c, r2.c)
-    ELSE unknown := TRUE
+    ELSE withX := r; withY := r2; paired := TRUE; PicObjects.WithPath(s)
     END
   ELSE Position(v); ToPoint(v, p); PicObjects.WithPoint(s, p)
   END
@@ -914,8 +978,8 @@ BEGIN
   RETURN d
 END Direction;
 
-(* An object's attributes, into s. One given a value not known yet (a
-   place, Phase 5.2) makes s inexact, which loses Here; those that
+(* An object's attributes, into s. One given a value not known (a
+   place that is not) makes s inexact, which loses Here; those that
    change only how it is drawn are left to the output (Phase 5.4). *)
 PROCEDURE Attributes(VAR s: PicObjects.Spec);
   VAR k: INTEGER; v: Value; r: Ropes.Rope; p: PicObjects.Point; before: BOOLEAN;
@@ -979,14 +1043,105 @@ BEGIN
   unknown := unknown OR before
 END Attributes;
 
+(* p := the place r names (RLabel) in the block o, as it is laid out
+   inside; ok is whether it is there: if not, "object does not contain
+   a place" names the first name not found. *)
+PROCEDURE Resolve(o: PicObjects.Object; VAR r: Relative; VAR p: PicObjects.Point;
+  VAR ok: BOOLEAN);
+  VAR v: Value; l: PicObjects.Label; i: INTEGER;
+BEGIN
+  v.obj := o; v.x := 0; v.y := 0; ok := TRUE; i := 0;
+  WHILE ok & (i < r.nn) DO
+    l := PicObjects.FindIn(v.obj, r.names[i]);
+    IF l = NIL THEN
+      SemanticRope(Quoted("object does not contain a place ", r.names[i]));
+      unknown := TRUE; ok := FALSE
+    ELSIF l.obj # NIL THEN ObjectValue(l.obj, v)
+    ELSE v.obj := NIL; v.x := l.p.x; v.y := l.p.y; IF ~l.known THEN unknown := TRUE END
+    END;
+    INC(i)
+  END;
+  IF ok & ~r.bare THEN CornerOf(r.c, v) END;
+  p.x := v.x; p.y := v.y
+END Resolve;
+
+(* Whether r and r2 are the same bare path. *)
+PROCEDURE SamePath(VAR r, r2: Relative): BOOLEAN;
+  VAR i: INTEGER;
+BEGIN
+  IF ~r.bare OR ~r2.bare OR (r.nn # r2.nn) THEN RETURN FALSE END;
+  FOR i := 0 TO r.nn - 1 DO
+    IF ~Ropes.Equal(r.names[i], r2.names[i]) THEN RETURN FALSE END
+  END;
+  RETURN TRUE
+END SamePath;
+
+(* One coordinate's point for "with (r, other)": the place r names in the
+   block o, from its center c; a bare path is the center itself (a quirk
+   of gpic's: GPIC-BUGS.md), unless the other is the same; a corner is
+   o's. *)
+PROCEDURE PairPart(o: PicObjects.Object; VAR r, other: Relative; c: PicObjects.Point;
+  VAR p: PicObjects.Point; VAR ok: BOOLEAN);
+BEGIN
+  ok := TRUE;
+  IF r.how # RLabel THEN PicObjects.Corner(o, r.c, p)
+  ELSE
+    Resolve(o, r, p, ok);
+    IF r.bare & ~SamePath(r, other) THEN p := c END
+  END;
+  p.x := p.x - c.x; p.y := p.y - c.y
+END PairPart;
+
+(* If s's "with" names a place in a block ("with .A ..."), it is given as
+   the point from o's center, o not placed yet; if o is not a block (or
+   is NIL), that is an error. *)
+PROCEDURE ResolveWith(VAR s: PicObjects.Spec; o: PicObjects.Object);
+  VAR p, q, c: PicObjects.Point; ok: BOOLEAN; before: BOOLEAN;
+BEGIN
+  IF PicObjects.IsPathWith(s) THEN
+    before := unknown; unknown := FALSE;
+    c.x := 0; c.y := 0; IF o # NIL THEN PicObjects.Origin(o, c) END;
+    IF ~paired THEN
+      Resolve(o, withX, p, ok); p.x := p.x - c.x; p.y := p.y - c.y
+    ELSE
+      PairPart(o, withX, withY, c, p, ok);
+      IF ok THEN PairPart(o, withY, withX, c, q, ok); p.y := q.y END
+    END;
+    IF ~ok THEN p.x := 0; p.y := 0 END;
+    PicObjects.WithPoint(s, p);
+    IF unknown THEN s.inexact := TRUE END;
+    unknown := unknown OR before
+  END
+END ResolveWith;
+
 (* An object of the kind given: its attributes, then the object placed,
    if the picture is not given up; a label names it. *)
 PROCEDURE Object(VAR s: PicObjects.Spec);
   VAR o: PicObjects.Object;
 BEGIN
   Attributes(s);
+  IF ~quit THEN ResolveWith(s, NIL) END;
   IF ~quit THEN PicObjects.Make(s, o); boundObj := o END
 END Object;
+
+(* A "[ ]" block, after its "[": its statements, laid out in a scope of
+   their own, then its attributes, and the block placed. *)
+PROCEDURE Block;
+  VAR state: PicObjects.State; sc: PicObjects.Scope; b: PicObjects.BlockObject;
+    s: PicObjects.Spec; o: PicObjects.Object;
+BEGIN
+  PicObjects.Save(state); PicExpr.Open; PicObjects.OpenBlock(sc);
+  Statements(PicLexer.RBracket);
+  PicObjects.CloseBlock(sc, b); PicExpr.Close; PicObjects.Restore(state);
+  Expect(PicLexer.RBracket);
+  PicObjects.Begin(s, PicObjects.Block); Attributes(s);
+  IF ~quit THEN
+    IF s.haveWid THEN b.wid := s.wid END;
+    IF s.haveHt THEN b.ht := s.ht END;
+    ResolveWith(s, b)
+  END;
+  IF ~quit THEN PicObjects.MakeBlock(s, b, o); boundObj := o END
+END Block;
 
 (* The kind of object a token box ... move names. *)
 PROCEDURE Primitive(k: INTEGER; VAR s: PicObjects.Spec);
@@ -1214,7 +1369,7 @@ END Labelled;
    closing bracket need follow it ("{...}", define, undef). *)
 PROCEDURE Command(VAR block: BOOLEAN);
   VAR k: INTEGER; v: Value; r, name: Ropes.Rope; s: PicObjects.Spec;
-    state: PicObjects.State; b: PicObjects.Block;
+    state: PicObjects.State;
 BEGIN
   k := tok.kind; BindHere;
   IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Primitive(k, s); Object(s)
@@ -1224,12 +1379,7 @@ BEGIN
     s.inexact := TRUE; Object(s)
   ELSIF IsText() THEN
     Text(r); PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r); Object(s)
-  ELSIF k = PicLexer.LBracket THEN  (* placed in Phase 5.3 *)
-    Advance; PicObjects.Save(state); PicExpr.Open; PicObjects.OpenBlock(b);
-    Statements(PicLexer.RBracket);
-    PicObjects.CloseBlock(b); PicExpr.Close; PicObjects.Restore(state);
-    Expect(PicLexer.RBracket);
-    PicObjects.Begin(s, PicObjects.Box); Attributes(s); PicObjects.Lose; BindUnknown
+  ELSIF k = PicLexer.LBracket THEN Advance; Block
   ELSIF k = PicLexer.LBrace THEN
     Advance; PicObjects.Save(state); Statements(PicLexer.RBrace);
     Expect(PicLexer.RBrace); PicObjects.Restore(state); block := TRUE

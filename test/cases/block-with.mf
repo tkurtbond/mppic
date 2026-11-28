@@ -1,0 +1,87 @@
+% mppic: picture 1 (block-with.pic:1): .PS
+% [A: box at 1,1; box] with (.A, .ne) at 0,0; print last [].c
+% mppic: end of picture 1 (block-with.pic:3): .PE
+% mppic: picture 2 (block-with.pic:4): .PS
+% [A: box at 1,1; box] with (.ne, .A) at 0,0; print last [].c
+% mppic: end of picture 2 (block-with.pic:6): .PE
+% mppic: picture 3 (block-with.pic:7): .PS
+% [A: box at 1,1; box] with (.A.ne, .A.sw) at 0,0; print last [].c
+% mppic: end of picture 3 (block-with.pic:9): .PE
+% mppic: picture 4 (block-with.pic:10): .PS
+% box with (.A, .ne) at 0,0
+% mppic: end of picture 4 (block-with.pic:12): .PE
+% mppic: picture 5 (block-with.pic:13): .PS
+% [A: box]; [B: circle]; print 2nd last [].A; print 1st [].A.e
+% mppic: end of picture 5 (block-with.pic:15): .PE
+% mppic: picture 6 (block-with.pic:16): .PS
+% B: [A: box]; print B.A.v1; print B.A.start
+% mppic: end of picture 6 (block-with.pic:18): .PE
+% mppic: picture 7 (block-with.pic:19): .PS
+% B: [L: line]; print B.L.end
+% mppic: end of picture 7 (block-with.pic:21): .PE
+% mppic: picture 8 (block-with.pic:22): .PS
+% B: [box]; print B.wid; print B.ht; print B.rad
+% mppic: end of picture 8 (block-with.pic:24): .PE
+% mppic: picture 9 (block-with.pic:25): .PS
+% B: [box; box] ht 2 wid 3; print B.sw; print B.ne
+% mppic: end of picture 9 (block-with.pic:27): .PE
+% mppic: picture 10 (block-with.pic:28): .PS
+% print 1st [].x
+% mppic: end of picture 10 (block-with.pic:30): .PE
+% mppic: picture 11 (block-with.pic:31): .PS
+% [A: box at 1,2; box at 0,0] with .A at 0,0; print last [].c
+% mppic: end of picture 11 (block-with.pic:33): .PE
+% mppic: picture 12 (block-with.pic:34): .PS
+% [A: box at 1,2; box at 0,0] with (.A, .A) at 0,0; print last [].c
+% mppic: end of picture 12 (block-with.pic:36): .PE
+% mppic: picture 13 (block-with.pic:37): .PS
+% [A: box at 1,2; box at 0,0] with (.A.c, .A.c) at 0,0; print last [].c
+% mppic: end of picture 13 (block-with.pic:39): .PE
+% mppic: picture 14 (block-with.pic:40): .PS
+% [A: box at 1,2; box at 0,0] with (.A.c, .c) at 0,0; print last [].c
+% mppic: end of picture 14 (block-with.pic:42): .PE
+% mppic: picture 15 (block-with.pic:43): .PS
+% [A: box at 1,2; box at 0,0] with (.c, .A.c) at 0,0; print last [].c
+% mppic: end of picture 15 (block-with.pic:45): .PE
+% mppic: picture 16 (block-with.pic:46): .PS
+% [A: box at 1,2; box at 0,0] with (.A.ne, .A.ne) at 0,0; print last [].c
+% mppic: end of picture 16 (block-with.pic:48): .PE
+% mppic: picture 17 (block-with.pic:49): .PS
+% [A: box at 1,2; box at 0,0] with (.A.v1, .A.v1) at 0,0; print last [].c
+% mppic: end of picture 17 (block-with.pic:51): .PE
+% mppic: picture 18 (block-with.pic:52): .PS
+% [A: box at 1,2; box at 0,0] with (.A.start, .A.start) at 0,0; print last [].c
+% mppic: end of picture 18 (block-with.pic:54): .PE
+% mppic: picture 19 (block-with.pic:55): .PS
+% [A: box at 1,2; box at 0,0] with .A.c at 0,0; print last [].c
+% mppic: end of picture 19 (block-with.pic:57): .PE
+% mppic: picture 20 (block-with.pic:58): .PS
+% [A: box at 1,2; box at 0,0] with .A.start at 0,0; print last [].c
+% mppic: end of picture 20 (block-with.pic:60): .PE
+% mppic: picture 21 (block-with.pic:61): .PS
+% [A: 1,2; box at 0,0] with (.A, .A) at 0,0; print last [].c
+% mppic: end of picture 21 (block-with.pic:63): .PE
+% mppic: picture 22 (block-with.pic:64): .PS
+% [A: 1,2; box at 0,0] with (.A.c, .A.c) at 0,0; print last [].c
+% mppic: end of picture 22 (block-with.pic:66): .PE
+% mppic: picture 23 (block-with.pic:67): .PS
+% [A: 1,2; box at 0,0] with (.A.ne, .A.ne) at 0,0; print last [].c
+% mppic: end of picture 23 (block-with.pic:69): .PE
+% mppic: picture 24 (block-with.pic:70): .PS
+% box with (.v1, .ne) at 0,0
+% mppic: end of picture 24 (block-with.pic:72): .PE
+% mppic: picture 25 (block-with.pic:73): .PS
+% [A: box] with .A.v1 at 0,0; print last [].c
+% mppic: end of picture 25 (block-with.pic:75): .PE
+% mppic: picture 26 (block-with.pic:76): .PS
+% [A: box] with .A.mid 1 at 0,0; print last [].c
+% mppic: end of picture 26 (block-with.pic:78): .PE
+% mppic: picture 27 (block-with.pic:79): .PS
+% [A: box] with (.A.left, .c) at 0,0; print last [].c
+% mppic: end of picture 27 (block-with.pic:81): .PE
+% mppic: picture 28 (block-with.pic:82): .PS
+% [A: box] with .A.left at 0,0; print last [].c
+% mppic: end of picture 28 (block-with.pic:84): .PE
+% mppic: picture 29 (block-with.pic:85): .PS
+% [A: box] with .A.upper left at 0,0; print last [].c
+% mppic: end of picture 29 (block-with.pic:87): .PE

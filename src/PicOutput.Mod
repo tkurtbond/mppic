@@ -159,7 +159,7 @@ BEGIN
         d.Polygon(p, 4, st)
     | PicObjects.Circle: d.Circle(c, w / 2, st)
     | PicObjects.Ellipse: d.Ellipse(c, w, h, st)
-    | PicObjects.Text:
+    | PicObjects.Text, PicObjects.Block:
     END
   | o: PicObjects.ArcObject DO
     (* drawn counter-clockwise: a clockwise arc from its end, its heads

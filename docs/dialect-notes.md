@@ -292,7 +292,42 @@ capitalised; `here` is a variable). The cases are `place-*`.
   (`Box1: Box1 + 1,1`). A position's corners, `.v` and `.mid` are the
   position itself, and its sizes 0. At the end of a picture its
   labels become positions where their objects were, and last into the
-  pictures after. Labels set in `[ ]` are its own (Phase 5.3).
+  pictures after. Labels set in `[ ]` are its own (below).
+- **`[ ]` blocks** (`block-places`, `block-sizes`, `block-with`,
+  `block-errors`, `dump-blocks`): what is in a block is laid out with
+  Here starting at (0, 0), whatever Here is outside, in the direction
+  there is; a `print` in it shows those coordinates. At `]` the
+  block is a box around what is in it (the extent the bounding box
+  takes: moves and invisible objects count, text only by its `wid`
+  and `ht`, a nested block by its box, not arrowheads), or, for an
+  empty one (`[x = 1]`), of no size at (0, 0). It is then placed as a
+  box is, of that size or of the `wid` and `ht` it is given (its
+  contents stay centred), and what is in it moves with it, positions
+  its labels name too. Here and the direction after it are those
+  before it, then moved as for a box. Its corners are its box's,
+  `.start`, `.end` and `.v` its centre, `.rad` 0; a string on it is
+  at its centre; `invis`, `dashed`, `fill`, `->`, `thick`, `rad`,
+  `chop`, `same`, directions, `from` and `then` do nothing to it.
+  Variables set in it revert at `]`. Its labels are its own: outer
+  ones are seen in it, and one set in it shadows the outer one only
+  there. From outside they are reached only through it, `B.A`,
+  `last [].A`, `2nd [].A.ne`, `B.C.A` for one nested deeper, and in
+  the next picture the block's label is a position, with none.
+  `last` and `nth` outside it do not count what is in it; inside it,
+  objects before it count. `B.Z`, `Q.B` of a position, `A.B` of an
+  object that is not a block, and `B.A` for an `A` nested a level
+  deeper, are `object does not contain a place 'Z'`, at once;
+  `there is no 1st last []` if there is no block.
+- **`with` a place in a block**: `[...] with .A at p` puts the place
+  `A` names in the block (the object's place, or the position; a
+  path may go deeper and end in a corner, `.C.A.ne`) at p. Only the
+  last `with` counts, and an earlier one's path is not looked up.
+  The path is looked up when the statement ends, after its new line
+  or `;` is read, so its error is reported at the next line when a
+  new line ends it; it is an error on an object that is not a block
+  too (`box with .A at 0,0`). In the pair `with (p1, p2)`, x is
+  p1's and y p2's, but a path with no corner names the block's
+  centre, unless the two are the same path (GPIC-BUGS.md).
 - **Text** is `wid` wide, or `textwid` (0), and `ht` high, or `textht`
   (0) times the number of strings. Strings in a box do not change its
   size. (`place-text`)
@@ -474,15 +509,13 @@ avoid what look like groff's bugs.
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):
 
-- **`plot`, and `[ ]` blocks** (Phase 5.3) are not followed: the
-  object is placed with 0 for what it is not given, and Here is lost
-  until the picture ends, or a `{ }` begun before restores it. A
-  place in a block, or reached through one (`last [].A`, `last []`,
-  an object made in one), is not known, and neither is Here while it
-  is lost, nor an object placed by either: after one is used in a
-  picture, mppic reports no error that evaluation finds (division by
-  zero, `there is no ...` and the like) for the rest of it, and
-  `print` writes 0 for it. (`place-inexact`)
+- **`plot`** is not followed: it is placed as text, and Here is lost
+  until the picture ends, or a `{ }` begun before restores it. Here
+  is not known while it is lost, nor is an object placed then, nor a
+  block that holds one: after one is used in a picture, mppic reports
+  no error that evaluation finds (division by zero, `there is no ...`
+  and the like) for the rest of it, and `print` writes 0 for it.
+  (`place-inexact`)
 - **`if` and `for` bodies, `copy` and macro uses** are passed by, not
   run, until Phase 7; after the first, mppic reports no error that
   evaluation finds for the rest of the run, since the variables may

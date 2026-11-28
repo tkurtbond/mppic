@@ -1,0 +1,70 @@
+% mppic: picture 1 (block-errors.pic:1): .PS
+% B: [box]; print B.Z
+% mppic: end of picture 1 (block-errors.pic:3): .PE
+% mppic: picture 2 (block-errors.pic:4): .PS
+% [box]; print last [].Z
+% mppic: end of picture 2 (block-errors.pic:6): .PE
+% mppic: picture 3 (block-errors.pic:7): .PS
+% A: box; print A.B
+% mppic: end of picture 3 (block-errors.pic:9): .PE
+% mppic: picture 4 (block-errors.pic:10): .PS
+% print last [].c
+% mppic: end of picture 4 (block-errors.pic:12): .PE
+% mppic: picture 5 (block-errors.pic:13): .PS
+% [box]; print 2nd last [].c
+% mppic: end of picture 5 (block-errors.pic:15): .PE
+% mppic: picture 6 (block-errors.pic:16): .PS
+% Q: 1,1; print Q.B
+% mppic: end of picture 6 (block-errors.pic:18): .PE
+% mppic: picture 7 (block-errors.pic:19): .PS
+% A: box; B: [box]; print B.A
+% mppic: end of picture 7 (block-errors.pic:21): .PE
+% mppic: picture 8 (block-errors.pic:22): .PS
+% B: [C: [A: box]]; print B.A
+% mppic: end of picture 8 (block-errors.pic:24): .PE
+% mppic: picture 9 (block-errors.pic:25): .PS
+% B: [box]; print B.Z.ne
+% mppic: end of picture 9 (block-errors.pic:27): .PE
+% mppic: picture 10 (block-errors.pic:28): .PS
+% box with .A at 0,0
+% mppic: end of picture 10 (block-errors.pic:30): .PE
+% mppic: picture 11 (block-errors.pic:31): .PS
+% [box] with .A at 0,0
+% box
+% mppic: end of picture 11 (block-errors.pic:34): .PE
+% mppic: picture 12 (block-errors.pic:35): .PS
+% [box] with .A.ne at 0,0
+% mppic: end of picture 12 (block-errors.pic:37): .PE
+% mppic: picture 13 (block-errors.pic:38): .PS
+% B: [box; Q: 1,1]; [box] with B.Q at 0,0
+% mppic: end of picture 13 (block-errors.pic:40): .PE
+% mppic: picture 14 (block-errors.pic:41): .PS
+% [A: box] same
+% mppic: end of picture 14 (block-errors.pic:43): .PE
+% mppic: picture 15 (block-errors.pic:44): .PS
+% [box wid 2]; [box] same; print last [].wid
+% mppic: end of picture 15 (block-errors.pic:46): .PE
+% mppic: picture 16 (block-errors.pic:47): .PS
+% [box] rad 2; print last [].wid
+% mppic: end of picture 16 (block-errors.pic:49): .PE
+% mppic: picture 17 (block-errors.pic:50): .PS
+% [A: 1,1] with .A at 0,0; print last [].c
+% mppic: end of picture 17 (block-errors.pic:52): .PE
+% mppic: picture 18 (block-errors.pic:53): .PS
+% [box; A: 2,2] with .A.ne at 0,0; print last [].c
+% mppic: end of picture 18 (block-errors.pic:55): .PE
+% mppic: picture 19 (block-errors.pic:56): .PS
+% [C: [A: box]] with .C.A.ne at 0,0; print last [].c
+% mppic: end of picture 19 (block-errors.pic:58): .PE
+% mppic: picture 20 (block-errors.pic:59): .PS
+% [box] with .A at 0,0 with .ne at 1,1; print last [].c
+% mppic: end of picture 20 (block-errors.pic:61): .PE
+% mppic: picture 21 (block-errors.pic:62): .PS
+% [box] with .ne at 1,1 with .A at 0,0; print last [].c
+% mppic: end of picture 21 (block-errors.pic:64): .PE
+% mppic: picture 22 (block-errors.pic:65): .PS
+% [A: box] at 1,1 with .A; print last [].c
+% mppic: end of picture 22 (block-errors.pic:67): .PE
+% mppic: picture 23 (block-errors.pic:68): .PS
+% [A: box] with (.A.upper left, .c) at 0,0; print last [].c
+% mppic: end of picture 23 (block-errors.pic:70): .PE

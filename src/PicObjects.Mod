@@ -30,18 +30,25 @@ MODULE PicObjects;
    arrowht and arrowhead. An arrow is a line with "->" unless it is
    given heads of its own; a polygon has none.
 
-   What the parser cannot follow yet (a block's places, until Phase
-   5.3, or one found from them) it records in the Spec as "inexact":
-   the object is placed, but Here is lost, not known, until the picture
-   ends or a "{ }" that saved it before restores it. So it is after a
-   "[ ]" block (Lose). An object placed while Here is lost, or from an
-   inexact Spec, is not known either (its unknown).
+   - A "[ ]" block is laid out from (0, 0), in the direction there is
+     (OpenBlock), and is then a box around its objects (CloseBlock),
+     placed as a box is, of that size or the wid and ht it is given
+     (MakeBlock); its objects, and the positions its labels name, move
+     with it. Its corners are its box's; its start and end its center.
+
+   What the parser cannot follow (a place it cannot know) it records in
+   the Spec as "inexact": the object is placed, but Here is lost, not
+   known, until the picture ends or a "{ }" that saved it before
+   restores it (Lose). An object placed while Here is lost, or from an
+   inexact Spec, is not known either (its unknown), nor is a block
+   that holds one.
 
    Labels name objects, or positions. They are kept from one picture
    to the next, as groff keeps them; one that named an object in the
-   picture before names that object's place (Origin) after it. A "[ ]" block has labels
-   of its own (OpenBlock, CloseBlock), and its objects are not counted
-   by "last" and "nth" after it ends. *)
+   picture before names that object's place (Origin) after it. A "[ ]"
+   block has labels of its own, which are seen only in it and through
+   it ("B.A", FindIn), and its objects are not counted by "last" and
+   "nth" after it ends. *)
 
 IMPORT Ropes, PicTables, PicEnv, PicMath;
 
@@ -49,6 +56,7 @@ CONST
   (* the kinds of object *)
   Box* = 0; Circle* = 1; Ellipse* = 2; Arc* = 3; Line* = 4; Arrow* = 5;
   Spline* = 6; Move* = 7; Text* = 8; Polygon* = 9;
+  Block* = 10;  (* a "[ ]" block *)
 
   (* the directions, counter-clockwise from right *)
   Right* = 0; Up* = 1; Left* = 2; Down* = 3;
@@ -64,6 +72,7 @@ CONST
 
   (* what "with" names *)
   ByNone = 0; ByCorner = 1; ByVertex = 2; ByMid = 3; ByPoint = 4;
+  ByPath = 5;  (* a block's place, ".A", that the parser finds *)
 
   badKind = 108;  (* HALT: Make was given a kind it does not have *)
 
@@ -109,6 +118,15 @@ TYPE
     center*: Point;
     rad*: LONGREAL;
     cw*: BOOLEAN
+  END;
+
+  (* A "[ ]" block: a box around its objects, which come before it in
+     the picture, from first to the one before it (none if first is the
+     block itself), and the labels set in it. *)
+  BlockObject* = POINTER TO BlockDesc;
+  BlockDesc* = RECORD (ClosedDesc)
+    labels*: PicTables.Table;
+    first: Object
   END;
 
   (* A line, arrow, spline, move or polygon: through points[0 .. n-1],
@@ -164,9 +182,9 @@ TYPE
     known*: BOOLEAN
   END;
 
-  (* What a "[ ]" block saves: its labels' scope, and the last object
-     before it. *)
-  Block* = RECORD
+  (* What a "[ ]" block saves while it is read: the labels' scope
+     around it, and the last object before it. *)
+  Scope* = RECORD
     labels: PicTables.Table;
     last: Object
   END;
@@ -443,6 +461,19 @@ BEGIN
   s.with := ByPoint; s.withP := p
 END WithPoint;
 
+(* "with .A ...": a place in a block, which the parser finds and gives
+   with WithPoint; until it does, IsPathWith is TRUE. A "with" after it
+   counts instead. *)
+PROCEDURE WithPath*(VAR s: Spec);
+BEGIN
+  s.with := ByPath
+END WithPath;
+
+PROCEDURE IsPathWith*(VAR s: Spec): BOOLEAN;
+BEGIN
+  RETURN s.with = ByPath
+END IsPathWith;
+
 (* A string, in or beside the object. *)
 PROCEDURE AddString*(VAR s: Spec; text: Ropes.Rope);
   VAR t: String;
@@ -664,21 +695,79 @@ BEGIN
   IF e = NIL THEN RETURN NIL ELSE RETURN e(Label) END
 END FindLabel;
 
-(* A "[ ]" block starts: its labels are its own. *)
-PROCEDURE OpenBlock*(VAR b: Block);
+(* The label name in the block o itself, not around it; NIL if there is
+   none or o is not a block. *)
+PROCEDURE FindIn*(o: Object; name: Ropes.Rope): Label;
+  VAR e: PicTables.Entry;
 BEGIN
-  b.labels := labels; b.last := last; labels := PicTables.New(labels)
+  e := NIL;
+  IF o # NIL THEN
+    WITH o: BlockObject DO e := PicTables.Find(o.labels, name) ELSE END
+  END;
+  IF e = NIL THEN RETURN NIL ELSE RETURN e(Label) END
+END FindIn;
+
+(* A "[ ]" block starts: its labels are its own, and Here is (0, 0), in
+   the direction there is. *)
+PROCEDURE OpenBlock*(VAR sc: Scope);
+BEGIN
+  sc.labels := labels; sc.last := last; labels := PicTables.New(labels);
+  here.x := 0; here.y := 0; lost := FALSE
 END OpenBlock;
 
-(* The block OpenBlock started ends: its labels go, and its objects are
-   no longer counted. *)
-PROCEDURE CloseBlock*(VAR b: Block);
-  VAR o: Object;
+PROCEDURE ^Extent(o, stop: Object; VAR lo, hi: Point): BOOLEAN;
+PROCEDURE ^Finish(VAR s: Spec; o: Object; wasLost: BOOLEAN);
+
+(* The block OpenBlock started ends: b is it, not placed yet, centred on
+   the box around its objects (or at (0, 0), of no size, if it has
+   none); not known if one of them is not. Its labels go, and its
+   objects are no longer counted. *)
+PROCEDURE CloseBlock*(VAR sc: Scope; VAR b: BlockObject);
+  VAR o: Object; lo, hi: Point;
 BEGIN
-  IF b.last = NIL THEN o := first ELSE o := b.last.next END;
-  WHILE o # NIL DO o.inner := TRUE; o := o.next END;
-  labels := b.labels
+  NEW(b); b.kind := Block; b.labels := labels; b.unknown := FALSE;
+  IF sc.last = NIL THEN b.first := first ELSE b.first := sc.last.next END;
+  IF Extent(b.first, NIL, lo, hi) THEN END;
+  Middle(lo, hi, b.center); b.wid := hi.x - lo.x; b.ht := hi.y - lo.y;
+  o := b.first;
+  WHILE o # NIL DO
+    o.inner := TRUE; IF o.unknown THEN b.unknown := TRUE END; o := o.next
+  END;
+  labels := sc.labels
 END CloseBlock;
+
+(* Moves p by d. *)
+PROCEDURE Shift(VAR p: Point; d: Point);
+BEGIN
+  p.x := p.x + d.x; p.y := p.y + d.y
+END Shift;
+
+(* Moves the positions the labels in t name by d; they are not known if
+   known is FALSE. *)
+PROCEDURE ShiftLabels(t: PicTables.Table; d: Point; known: BOOLEAN);
+  VAR e: PicTables.Entry;
+BEGIN
+  e := PicTables.First(t);
+  WHILE e # NIL DO
+    WITH e: Label DO
+      IF e.obj = NIL THEN Shift(e.p, d); IF ~known THEN e.known := FALSE END END
+    END;
+    e := PicTables.Next(e)
+  END
+END ShiftLabels;
+
+(* Moves the object o by d: o is not known if known is FALSE. *)
+PROCEDURE Translate(o: Object; d: Point; known: BOOLEAN);
+  VAR i: INTEGER;
+BEGIN
+  Shift(o.start, d); Shift(o.end, d);
+  IF ~known THEN o.unknown := TRUE END;
+  WITH o: BlockObject DO Shift(o.center, d); ShiftLabels(o.labels, d, known)
+  | o: Closed DO Shift(o.center, d)
+  | o: ArcObject DO Shift(o.center, d)
+  | o: Linear DO FOR i := 0 TO o.n - 1 DO Shift(o.points[i], d) END
+  END
+END Translate;
 
 (* p := the point of o, placed for now, that s's "with" names, to be
    put at s's "at": o's start, or a closed object's center, if it names
@@ -717,10 +806,10 @@ END Append;
 
 (* A closed object of size wid by ht: at s's "at" if it has one, else
    with its entry side at Here. *)
-PROCEDURE PlaceClosed(VAR s: Spec; wid, ht: LONGREAL; VAR o: Object);
-  VAR c: Closed; half, k: Point;
+PROCEDURE Put(c: Closed; VAR s: Spec; wid, ht: LONGREAL);
+  VAR half, k: Point;
 BEGIN
-  NEW(c); c.kind := s.kind; c.wid := wid; c.ht := ht;
+  c.wid := wid; c.ht := ht;
   IF Vertical(dir) THEN Along(dir, ht / 2, half) ELSE Along(dir, wid / 2, half) END;
   IF s.haveAt THEN
     c.center.x := 0; c.center.y := 0; WithPlace(c, s, k);
@@ -729,7 +818,13 @@ BEGIN
   END;
   c.start.x := c.center.x - half.x; c.start.y := c.center.y - half.y;
   c.end.x := c.center.x + half.x; c.end.y := c.center.y + half.y;
-  here := c.end; o := c
+  here := c.end
+END Put;
+
+PROCEDURE PlaceClosed(VAR s: Spec; wid, ht: LONGREAL; VAR o: Object);
+  VAR c: Closed;
+BEGIN
+  NEW(c); c.kind := s.kind; Put(c, s, wid, ht); o := c
 END PlaceClosed;
 
 (* An arc, as the module's comment says. *)
@@ -868,6 +963,32 @@ BEGIN
   | Line, Arrow, Spline, Move, Polygon: PlaceLinear(s, o)
   ELSE HALT(badKind)
   END;
+  Finish(s, o, wasLost)
+END Make;
+
+(* The block b, CloseBlock's, placed as s says, with its objects; o is
+   it. It is placed as a box of its size, or of the wid and ht s gives,
+   around its center. *)
+PROCEDURE MakeBlock*(VAR s: Spec; b: BlockObject; VAR o: Object);
+  VAR wid, ht: LONGREAL; c0, d: Point; known, wasLost: BOOLEAN; p: Object;
+BEGIN
+  wasLost := lost; c0 := b.center;
+  IF s.haveWid THEN wid := s.wid ELSE wid := b.wid END;
+  IF s.haveHt THEN ht := s.ht ELSE ht := b.ht END;
+  Put(b, s, wid, ht);
+  d.x := b.center.x - c0.x; d.y := b.center.y - c0.y;
+  known := ~b.unknown & ~wasLost & ~s.inexact;
+  p := b.first;
+  WHILE p # NIL DO Translate(p, d, known); p := p.next END;
+  ShiftLabels(b.labels, d, known);
+  IF b.unknown THEN s.inexact := TRUE END;
+  o := b; Finish(s, o, wasLost)
+END MakeBlock;
+
+(* What Make and MakeBlock do last: o gets what s says it is drawn with,
+   and is added to the picture. *)
+PROCEDURE Finish(VAR s: Spec; o: Object; wasLost: BOOLEAN);
+BEGIN
   o.strings := s.strings; o.count := s.count;
   o.invis := s.invis;
   IF s.haveThick THEN o.thick := s.thick ELSE o.thick := PicEnv.Get("linethick") END;
@@ -886,7 +1007,7 @@ BEGIN
   IF s.inexact THEN lost := TRUE END;
   o.unknown := wasLost OR s.inexact; o.inner := FALSE;
   Append(o)
-END Make;
+END Finish;
 
 (* The picture's extent *)
 
@@ -930,31 +1051,40 @@ BEGIN
   END
 END SplineBounds;
 
-(* lo and hi := the corners of the box that holds the picture's objects,
-   as groff 1.25 finds it: each object's extent, moves and invisible
-   objects too, an arc's and a spline's as above, text by its wid and
-   ht; not its arrowheads or the thickness of its lines. Returns FALSE,
-   and lo and hi are (0, 0), if there are no objects. *)
-PROCEDURE Bounds*(VAR lo, hi: Point): BOOLEAN;
-  VAR o: Object; p: Point; i: INTEGER;
+(* lo and hi := the corners of the box that holds the objects from o to
+   the one before stop, as groff 1.25 finds it: each object's extent,
+   moves and invisible objects too, an arc's and a spline's as above,
+   text by its wid and ht, a block by its box, not the objects in it;
+   not arrowheads or the thickness of lines. Returns FALSE, and lo and
+   hi are (0, 0), if there are none. *)
+PROCEDURE Extent(o, stop: Object; VAR lo, hi: Point): BOOLEAN;
+  VAR p: Point; i: INTEGER; any: BOOLEAN;
 BEGIN
-  lo.x := 0; lo.y := 0; hi := lo;
-  IF first = NIL THEN RETURN FALSE END;
-  lo := first.start; hi := lo;
-  o := first;
-  WHILE o # NIL DO
-    WITH o: Closed DO
-      p.x := o.center.x - o.wid / 2; p.y := o.center.y - o.ht / 2; Include(lo, hi, p);
-      p.x := o.center.x + o.wid / 2; p.y := o.center.y + o.ht / 2; Include(lo, hi, p)
-    | o: ArcObject DO ArcBounds(o, lo, hi)
-    | o: Linear DO
-      IF o.kind = Spline THEN SplineBounds(o, lo, hi)
-      ELSE FOR i := 0 TO o.n - 1 DO Include(lo, hi, o.points[i]) END
+  lo.x := 0; lo.y := 0; hi := lo; any := FALSE;
+  WHILE o # stop DO
+    IF ~o.inner THEN
+      IF ~any THEN lo := o.start; hi := lo; any := TRUE END;
+      WITH o: Closed DO
+        p.x := o.center.x - o.wid / 2; p.y := o.center.y - o.ht / 2; Include(lo, hi, p);
+        p.x := o.center.x + o.wid / 2; p.y := o.center.y + o.ht / 2; Include(lo, hi, p)
+      | o: ArcObject DO ArcBounds(o, lo, hi)
+      | o: Linear DO
+        IF o.kind = Spline THEN SplineBounds(o, lo, hi)
+        ELSE FOR i := 0 TO o.n - 1 DO Include(lo, hi, o.points[i]) END
+        END
       END
     END;
     o := o.next
   END;
-  RETURN TRUE
+  RETURN any
+END Extent;
+
+(* lo and hi := the corners of the box that holds the picture, as
+   Extent finds it. Returns FALSE, and lo and hi are (0, 0), if it has
+   no objects. *)
+PROCEDURE Bounds*(VAR lo, hi: Point): BOOLEAN;
+BEGIN
+  RETURN Extent(first, NIL, lo, hi)
 END Bounds;
 
 BEGIN

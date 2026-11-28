@@ -257,6 +257,20 @@ others, as each entry says.
   picture, `A` is where the object was, and `A.wid` and `A.ht` are
   0. CSTR 116 says only that labels last from picture to picture.
   (`place-labels`)
+- **In `with (p1, p2)` on a block, a bare label path names the
+  centre.** In `[A: box at 1,2; box at 0,0] with (.A.c, .c) at 0,0`
+  x comes from A's centre, but in `with (.A, .ne)` the `.A` counts as
+  the block's centre; `with (.A, .A)`, the same path twice, does put
+  A at (0, 0). mppic copies this. (`block-with`)
+- **The path in `with` is looked up when the statement ends**, after
+  the token that ends it is read: `box with (.A, .ne) at 0,0` and a
+  new line report `object does not contain a place 'A'` on the next
+  line. Only the last `with` is looked up. mppic copies this.
+  (`block-with`, `block-sizes`)
+- **`.v` and `.mid` in a `with` path are a syntax error in two
+  places**: `with .A.mid 1 at 0,0` is one before `at`, but `with
+  (.A.v1, .A.v1) at 0,0` is one before `.v`. mppic copies both.
+  (`block-with`)
 
 ### Drawing
 
@@ -332,8 +346,9 @@ on each of its claims. mppic follows groff in each case (decision 5).
    `>>>` and `<<<` round the token; groff writes `pic:FILE:5: error:
    syntax error before 'arrow'`. (`syntax-errors`)
 6. **Blocks nest deeper.** CSTR 116 says only one level can be looked
-   into (`B.A`, `B.A.sw`); groff takes `B.A.C` too. (To be pinned with
-   blocks.)
+   into (`B.A`, `B.A.sw`); groff takes `B.A.C` too, and mppic follows
+   it (`block-places`, `block-sizes`). CSTR 116's own two block
+   examples are drawn alike by both.
 
 What CSTR 116 documents, groff does, so these are troff pic's
 behaviour, not groff's oddities: `exp` and `log` are both to base 10
