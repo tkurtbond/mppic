@@ -48,8 +48,9 @@ Phase 7.3, files and commands (`copy`, `copy thru`, `sh`, `command`,
 shapes and lines (rounded boxes, `xslanted`, `yslanted`, `aligned`;
 `PicOutput`'s `RoundedBox`, `PicObjects.SlantCorners`), and Phase
 8.2, what was left (`left A`, `docs/features.md`: every feature of
-`pic(1)` and `pic.pdf` with its test). Phase 9.1 is next. See
-PLAN.md's State.
+`pic(1)` and `pic.pdf` with its test), and Phase 9.1, portability
+(`make test` passes on FreeBSD, NetBSD and OpenBSD, in the VMs on
+atla). Phase 9.2 is next. See PLAN.md's State.
 
 ## Reference material
 

@@ -305,9 +305,12 @@ others, as each entry says.
 ### Numbers and expressions
 
 - **Numbers are read digit by digit, not rounded to the nearest
-  double.** So `0.3` is 0.30000000000000004, `1e23` is
-  1.0000000000000001e+23, and `0.1+0.2 == 0.3` is 1, although `==` is
-  exact. (`expr-numbers`)
+  double.** So `0.3` is 0.30000000000000004, `.3e22` is
+  3.0000000000000005e+21, and `0.1+0.2 == 0.3` is 1, although `==` is
+  exact. An exponent is `pow(10, e)`, so where that rounds the value
+  is the libm's: `1e23` is 1.0000000000000001e+23 with glibc and
+  9.9999999999999992e+22 with FreeBSD's libm. mppic copies both.
+  (`expr-numbers`)
 - **`print` runs before the statement is checked.** So `print (1,2)*3`
   prints `1, 2` and then reports a syntax error. (`expr-positions`)
 - **`&&` and `||` evaluate both sides**: `0 && 1/0` is a division by

@@ -133,9 +133,13 @@ settled by running groff, is `docs/grammar.md`. In short:
   rounded to the nearest double: each digit before the point is
   `v*10 + d`; each after it adds `d*f`, `f` starting at 0.1 and divided
   by 10 at each digit; an exponent multiplies by `pow(10, e)`. So `0.3`
-  is 0.30000000000000004, `.85` is 0.85000000000000009 and `1e23` is
-  1.0000000000000001e+23, and `0.1+0.2 == 0.3` is 1, although `==` is
-  exact. (`test/PicLexerTest`, `expr-numbers`)
+  is 0.30000000000000004, `.85` is 0.85000000000000009 and `.3e22` is
+  3.0000000000000005e+21, and `0.1+0.2 == 0.3` is 1, although `==` is
+  exact. (`test/PicLexerTest`, `expr-numbers`) Where `pow` itself
+  rounds, the value is the libm's, in groff as in mppic: 10^23 is
+  halfway between two doubles, and `1e23` is 1.0000000000000001e+23
+  with glibc, 9.9999999999999992e+22 with FreeBSD's libm (seen with
+  groff 1.24.2 there, 2026-11-28); no test pins it.
 - **`print`** writes its arguments one after another, with nothing
   between them: a number as `%g` writes it (`-0` as `-0`, `inf`,
   `-inf`), a position as `x, y`. It is done before the end of the

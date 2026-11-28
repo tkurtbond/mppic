@@ -618,7 +618,7 @@ assigned.
 
 ## Phase 9: Version 1, finished
 
-### Phase 9.1: Portability
+### Phase 9.1: Portability [done]
 
 - Build and test on FreeBSD, NetBSD and OpenBSD in the VMs, as podoc
   does, with clean checkouts of mppic and its libraries.
@@ -1217,3 +1217,19 @@ assigned.
   pictures match, 2 differ on purpose, 0 pending, 0 failed. `make
   corpus-syntax`: 3 of 3. `make mpost`: 17 of 17. `make context`: 52
   of 52 typeset (35 with no graphic). `make images`: 12 of 12.
+- 2026-11-28: Phase 9.1 done. A clean copy of the working tree (`git
+  archive`), built with poc 0.15.0 (39d2137) and gmake, passed `make
+  test` under `-O2` and `-OC` (the unit tests and 134 of 134 case
+  tests) on the six VMs on atla: alerik and rackhir (FreeBSD 15.1,
+  amd64 and arm64), artos and yishana (NetBSD 11.0, amd64 and i386),
+  jherek and cymoril (OpenBSD 7.9, amd64 and i386), as on Fedora. The
+  first run on alerik failed one unit test: `1e23` is
+  `1 * pow(10, 23)`, and 10^23 is halfway between two doubles, which
+  glibc's `pow` rounds up and FreeBSD's to even; groff 1.24.2 there
+  reads it as mppic does (decision 25). `PicLexerTest` and
+  `expr-numbers` now use `.3e22` (3.0000000000000005e+21 in groff and
+  mppic, any libm), and dialect-notes.md and GPIC-BUGS.md §3 record
+  the libm's part. The oracle, `make mpost`, `make context` and `make
+  images` were run on Fedora only (Phase 8.2), where groff 1.25,
+  mpost and ConTeXt are installed. The VMs' scratch directories were
+  removed.

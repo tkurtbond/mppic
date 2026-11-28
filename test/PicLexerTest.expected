@@ -9,7 +9,7 @@ ok   - [0.3] reads as 0.30000000000000004
 ok   - [.7] reads as 0.70000000000000007
 ok   - [.85] reads as 0.85000000000000009
 ok   - [2.675] reads as 2.6749999999999998
-ok   - [1e23] reads as 1.0000000000000001e+23
+ok   - [.3e22] reads as 3.0000000000000005e+21
 ok   - [0.1] reads as 0.10000000000000001
 ok   - [12345678901234567890] number(12345678901234567890)=1.23457e+19
 ok   - [2i 2I 2ix 2 i] number(2i)=2 number(2I)=2 number(2i)=2 variable(x) number(2)=2 variable(i)
