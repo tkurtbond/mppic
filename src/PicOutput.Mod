@@ -10,24 +10,44 @@ MODULE PicOutput;
    bounding box (PicObjects.Bounds) and how it is scaled, as groff
    1.25's pic does there: by 1/scale, scale's value at the end of the
    picture, and then, if the picture is still wider than maxpswid or
-   higher than maxpsht (their values there too), shrunk to fit. Every
-   point and size a driver is given is in inches, so scaled, with y up.
+   higher than maxpsht (their values there too), shrunk to fit. But if
+   the .PS line gives a width or a height (Size), scale, maxpswid and
+   maxpsht are not used: the picture, in its units, is scaled to that
+   width, or to that height if it is given and the width is not, or if
+   the picture would otherwise be higher. A size that is negative or
+   not finite is not used (groff's draws the picture scaled by a
+   negative factor: docs/dialect-notes.md), but still stops scale and
+   the rest from being used. A size given for a picture that has no
+   width or no height is reported, as groff's pic reports it, at the
+   end of the picture, and not counted as an error; so is a negative
+   one (decision 31), which groff's does not report. Every point and
+   size a driver is given is in inches, so scaled, with y up.
 
    Each object is drawn as groff draws it: a box as a polygon from its
    lower right corner counter-clockwise, a circle, an ellipse, an arc
    (counter-clockwise from its start), a line or a spline; a move, and
-   an invisible object, not at all; a polygon through its vertices,
+   an invisible one, not at all (but see below); a polygon through its vertices,
    without arrowheads; a clockwise arc as the counter-clockwise one from
    its end to its start. Then its strings, each with its place among
    them: at the center of a box, circle, ellipse, text or arc, halfway
    from a line's or spline's start to its end, at the mean of a
    polygon's vertices, and at the end of a move.
+   As groff's: a dashed or dotted object is drawn even if invisible; a
+   box, circle or ellipse that is filled is filled even if invisible,
+   and a polygon only if it is drawn. Other kinds are not filled. A
+   dashed or dotted object whose dashes have no length (0 or less) has
+   no line or outline drawn, but its fill and arrowheads are; a spline
+   is drawn whole, so it is drawn. A string with no text is not drawn,
+   though it takes its place among its object's.
    A line or spline with an arrowhead and no length is not drawn: groff
    reports "cannot draw arrow on object with zero length", at the end of
    the picture, and does not count it as an error (its exit status
    stays 0). *)
 
-IMPORT Ropes, PicIO, PicInput, PicEnv, PicObjects;
+IMPORT Ropes, PicIO, PicInput, PicEnv, PicMath, PicObjects;
+
+CONST
+  MaxExponent = 100000;  (* an exponent is held below this; 10^it is infinite *)
 
 TYPE
   Point* = PicObjects.Point;
@@ -38,11 +58,20 @@ TYPE
     headWid*, headHt*: LONGREAL;  (* arrowwid and arrowht, in inches *)
     solid*: BOOLEAN;              (* solid heads (arrowhead # 0), or open *)
     thick*: LONGREAL;             (* the thickness in points; < 0: the default *)
-    factor*: LONGREAL             (* inches to a unit of the picture's *)
+    factor*: LONGREAL;            (* inches to a unit of the picture's *)
+    dash*: INTEGER;               (* PicObjects.Solid, Dashed or Dotted *)
+    dashLen*: LONGREAL;           (* the dashes' length or dots' spacing, inches *)
+    outline*: BOOLEAN;            (* whether the line or outline is drawn *)
+    fill*: BOOLEAN;               (* whether a closed shape is filled, first *)
+    fillVal*: LONGREAL            (* how dark: 0 white, 1 black; may be > 1 *)
   END;
 
   Driver* = POINTER TO DriverDesc;
   DriverDesc* = RECORD END;
+
+VAR
+  psWid, psHt: LONGREAL;      (* the .PS line's width and height *)
+  wGiven, hGiven: BOOLEAN;    (* whether each was given, and not 0 *)
 
 (* The driver's procedures. Each draws the primitive it names. *)
 
@@ -92,6 +121,90 @@ PROCEDURE (d: Driver) End*;
 BEGIN
 END End;
 
+(* The .PS line *)
+
+(* Whether the characters at t[i ..], before e, are word, in either
+   case; if so, i is moved past them. *)
+PROCEDURE Word(VAR t: ARRAY OF CHAR; VAR i: LONGINT; e: LONGINT; word: ARRAY OF CHAR): BOOLEAN;
+  VAR k: LONGINT; ch: CHAR;
+BEGIN
+  k := 0;
+  WHILE word[k] # 0X DO
+    IF i + k >= e THEN RETURN FALSE END;
+    ch := CAP(t[i + k]);
+    IF ch # CAP(word[k]) THEN RETURN FALSE END;
+    INC(k)
+  END;
+  INC(i, k);
+  RETURN TRUE
+END Word;
+
+(* Reads a number from t[i .. e-1] as C's scanf reads one with %lf,
+   after blanks: a sign, digits with a decimal point, an exponent; or
+   inf, infinity or nan. TRUE if one is there: x is its value (0 for
+   nan) and nonzero whether it is not 0 (TRUE for nan), and i is moved
+   past it. Hexadecimal numbers are not read (dialect notes). *)
+PROCEDURE ScanReal(VAR t: ARRAY OF CHAR; VAR i: LONGINT; e: LONGINT;
+  VAR x: LONGREAL; VAR nonzero: BOOLEAN): BOOLEAN;
+  VAR j, exp, places: LONGINT; digits, negative, expNegative: BOOLEAN;
+
+  PROCEDURE Digit(k: LONGINT): BOOLEAN;
+  BEGIN
+    RETURN (k < e) & (t[k] >= "0") & (t[k] <= "9")
+  END Digit;
+
+BEGIN
+  x := 0; nonzero := FALSE;
+  WHILE (i < e) & ((t[i] = " ") OR (t[i] = 09X)) DO INC(i) END;
+  j := i; negative := FALSE;
+  IF (j < e) & ((t[j] = "+") OR (t[j] = "-")) THEN negative := t[j] = "-"; INC(j) END;
+  IF Word(t, j, e, "infinity") OR Word(t, j, e, "inf") THEN
+    x := PicMath.Pow(10, MaxExponent); nonzero := TRUE
+  ELSIF Word(t, j, e, "nan") THEN
+    nonzero := TRUE
+  ELSE
+    digits := FALSE; places := 0;
+    WHILE Digit(j) DO x := x * 10 + (ORD(t[j]) - ORD("0")); digits := TRUE; INC(j) END;
+    IF (j < e) & (t[j] = ".") THEN
+      INC(j);
+      WHILE Digit(j) DO x := x * 10 + (ORD(t[j]) - ORD("0")); digits := TRUE; INC(places); INC(j) END
+    END;
+    IF ~digits THEN x := 0; RETURN FALSE END;
+    exp := 0;
+    IF (j < e) & ((t[j] = "e") OR (t[j] = "E")) THEN
+      (* as glibc's: an "e" not followed by an exponent is no number *)
+      INC(j); expNegative := FALSE;
+      IF (j < e) & ((t[j] = "+") OR (t[j] = "-")) THEN expNegative := t[j] = "-"; INC(j) END;
+      IF ~Digit(j) THEN x := 0; RETURN FALSE END;
+      WHILE Digit(j) DO
+        IF exp < MaxExponent THEN exp := exp * 10 + (ORD(t[j]) - ORD("0")) END;
+        INC(j)
+      END;
+      IF expNegative THEN exp := -exp END
+    END;
+    IF x # 0 THEN x := x * PicMath.Pow(10, exp - places) END;
+    nonzero := x # 0
+  END;
+  IF negative THEN x := -x END;
+  i := j;
+  RETURN TRUE
+END ScanReal;
+
+(* A picture starts; t[start .. start+len-1] is its .PS line, or len = 0
+   if it has none. Reads the width and height the line may give after
+   ".PS", as groff 1.25's pic reads them, with C's scanf and "%lf %lf":
+   whatever follows them is ignored, and if the first is not a number
+   the second is not read. *)
+PROCEDURE Size*(VAR t: ARRAY OF CHAR; start, len: LONGINT);
+  VAR i, e: LONGINT;
+BEGIN
+  psWid := 0; psHt := 0; wGiven := FALSE; hGiven := FALSE;
+  IF len > 3 THEN
+    i := start + 3; e := start + len;
+    IF ScanReal(t, i, e, psWid, wGiven) & ScanReal(t, i, e, psHt, hGiven) THEN END
+  END
+END Size;
+
 (* Drawing *)
 
 (* p scaled by f. *)
@@ -103,8 +216,29 @@ END Scaled;
 (* The factor that takes the picture, lo to hi in its units, to inches,
    as the module's comment says. *)
 PROCEDURE Factor(VAR lo, hi: Point): LONGREAL;
-  VAR f, w, h, max: LONGREAL;
+  VAR f, w, h, max: LONGREAL; byWid: BOOLEAN; name: PicInput.Name;
 BEGIN
+  IF wGiven OR hGiven THEN
+    f := 1; byWid := FALSE; name := PicInput.File();
+    w := hi.x - lo.x; h := hi.y - lo.y;
+    IF wGiven THEN
+      IF w = 0 THEN
+        PicIO.ErrorUncounted(name^, PicInput.Line(), "width specified for picture with zero width")
+      ELSIF psWid < 0 THEN  (* decision 31 *)
+        PicIO.ErrorUncounted(name^, PicInput.Line(), "negative width specified for picture")
+      ELSIF (psWid > 0) & PicMath.Finite(psWid / w) THEN f := psWid / w; byWid := TRUE
+      END
+    END;
+    IF hGiven THEN
+      IF h = 0 THEN
+        PicIO.ErrorUncounted(name^, PicInput.Line(), "height specified for picture with zero height")
+      ELSIF psHt < 0 THEN  (* decision 31 *)
+        PicIO.ErrorUncounted(name^, PicInput.Line(), "negative height specified for picture")
+      ELSIF (psHt > 0) & PicMath.Finite(psHt / h) & (~byWid OR (h * f > psHt)) THEN f := psHt / h
+      END
+    END;
+    RETURN f
+  END;
   f := PicEnv.Get("scale");
   IF f = 0 THEN f := 1 ELSE f := 1 / f END;
   w := (hi.x - lo.x) * f; h := (hi.y - lo.y) * f;
@@ -144,10 +278,17 @@ END ZeroLength;
 (* Draws o, scaled by f, but not its strings. *)
 PROCEDURE Shape(d: Driver; o: PicObjects.Object; f: LONGREAL);
   VAR st: Style; p: ARRAY 4 OF Point; q: PicObjects.Points; c: Point; w, h: LONGREAL;
-    name: PicInput.Name; i: INTEGER;
+    name: PicInput.Name; i: INTEGER; visible: BOOLEAN;
 BEGIN
   st.heads := o.heads; st.headWid := o.headWid * f; st.headHt := o.headHt * f;
   st.solid := o.solid; st.thick := o.thick; st.factor := f;
+  st.dash := o.dash; st.dashLen := o.dashLen * f; st.fillVal := o.fillVal;
+  visible := ~o.invis OR (o.dash # PicObjects.Solid);
+  st.outline := visible &
+    ((o.dash = PicObjects.Solid) OR (o.dashLen > 0) OR (o.kind = PicObjects.Spline));
+  st.fill := o.fill & ((o.kind IN {PicObjects.Box, PicObjects.Circle, PicObjects.Ellipse})
+    OR (o.kind = PicObjects.Polygon) & visible);
+  IF ~st.outline & ~st.fill & ~(visible & (o.heads # {})) THEN RETURN END;
   WITH o: PicObjects.Closed DO
     Scaled(o.center, f, c); w := o.wid * f; h := o.ht * f;
     CASE o.kind OF
@@ -200,14 +341,19 @@ BEGIN
     d.Begin(lo, hi);
     o := PicObjects.first;
     WHILE o # NIL DO
-      IF ~o.invis THEN Shape(d, o, f) END;
+      Shape(d, o, f);
       StringsAt(o, c); Scaled(c, f, c);
       s := o.strings; k := 0;
-      WHILE s # NIL DO d.Text(c, s.text, k, o.count); INC(k); s := s.next END;
+      WHILE s # NIL DO
+        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s.text, k, o.count) END;
+        INC(k); s := s.next
+      END;
       o := o.next
     END;
     d.End
   END
 END Draw;
 
+BEGIN
+  psWid := 0; psHt := 0; wGiven := FALSE; hGiven := FALSE
 END PicOutput.

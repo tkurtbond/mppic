@@ -27,7 +27,8 @@ MODULE PicObjects;
 
    An object keeps what its drawing needs, as it was when the object
    was made: invis, its thickness, its arrowheads, and arrowwid,
-   arrowht and arrowhead. An arrow is a line with "->" unless it is
+   arrowht and arrowhead, whether it is dashed or dotted, and dashwid
+   if not given a length, and its fill, and fillval if not given one. An arrow is a line with "->" unless it is
    given heads of its own; a polygon has none.
 
    - A "[ ]" block is laid out from (0, 0), in the direction there is
@@ -66,6 +67,9 @@ CONST
   StartHead* = 0;  (* "<-" *)
   EndHead* = 1;    (* "->" *)
 
+  (* how an object's outline is drawn *)
+  Solid* = 0; Dashed* = 1; Dotted* = 2;
+
   (* an object's corners, numbered as PicLexer's *)
   N* = 0; NE* = 1; E* = 2; SE* = 3; S* = 4; SW* = 5; W* = 6; NW* = 7;
   C* = 8; StartCorner* = 9; EndCorner* = 10;
@@ -98,6 +102,10 @@ TYPE
     heads*: SET;           (* its arrowheads: StartHead, EndHead *)
     headWid*, headHt*: LONGREAL;  (* arrowwid and arrowht when made *)
     solid*: BOOLEAN;       (* arrowhead # 0 when made: solid heads *)
+    dash*: INTEGER;        (* Solid, Dashed or Dotted *)
+    dashLen*: LONGREAL;    (* its dashes' length, or dots' spacing *)
+    fill*: BOOLEAN;        (* whether it is filled *)
+    fillVal*: LONGREAL;    (* how dark: 0 white, 1 black *)
     unknown*: BOOLEAN;     (* whether where it is is not known *)
     inner*: BOOLEAN;       (* in a [ ] block that has ended *)
     next*: Object          (* the next in the picture *)
@@ -170,6 +178,12 @@ TYPE
     thick*: LONGREAL;       (* "thick e" *)
     haveThick*: BOOLEAN;
     heads*: SET;            (* "<-", "->", "<->" *)
+    dash*: INTEGER;         (* Solid, Dashed, or Dotted if any "dotted" *)
+    dashLen*: LONGREAL;     (* the last "dashed e" or "dotted e" *)
+    haveDashLen*: BOOLEAN;  (* whether the last of them had an e *)
+    fill*: BOOLEAN;         (* "fill", "filled" *)
+    fillVal*: LONGREAL;     (* the last "fill e" *)
+    haveFillVal*: BOOLEAN;  (* whether every "fill" had an e *)
     inexact*: BOOLEAN       (* whether an attribute could not be followed *)
   END;
 
@@ -287,8 +301,32 @@ BEGIN
   s.chops := 0; s.chop0 := 0; s.chop1 := 0; s.bare0 := FALSE; s.bare1 := FALSE;
   s.strings := NIL; s.lastString := NIL; s.count := 0;
   s.invis := FALSE; s.thick := 0; s.haveThick := FALSE; s.heads := {};
+  s.dash := Solid; s.dashLen := 0; s.haveDashLen := FALSE;
+  s.fill := FALSE; s.fillVal := 0; s.haveFillVal := FALSE;
   s.inexact := FALSE
 END Begin;
+
+(* "dashed" or "dotted" (dotted, TRUE), with e if given: the length of
+   the dashes, or the dots' spacing; without, dashwid's when the object
+   is made. As groff's: the last length given is used, and "dotted"
+   anywhere wins over "dashed". *)
+PROCEDURE SetDash*(VAR s: Spec; dotted, given: BOOLEAN; e: LONGREAL);
+BEGIN
+  IF dotted THEN s.dash := Dotted ELSIF s.dash = Solid THEN s.dash := Dashed END;
+  s.dashLen := e; s.haveDashLen := given
+END SetDash;
+
+(* "fill" or "filled", with e if given: how dark, from 0 (white) to 1
+   (black); without, fillval's when the object is made. As groff: a
+   "fill" without e anywhere among the attributes gives fillval's;
+   otherwise the last e is used. *)
+PROCEDURE SetFill*(VAR s: Spec; given: BOOLEAN; e: LONGREAL);
+BEGIN
+  IF ~s.fill OR s.haveFillVal THEN  (* no "fill" without e yet *)
+    s.haveFillVal := given; IF given THEN s.fillVal := e END
+  END;
+  s.fill := TRUE
+END SetFill;
 
 (* "thick e", "thickness e": the line's thickness in points. *)
 PROCEDURE SetThickness*(VAR s: Spec; e: LONGREAL);
@@ -1004,6 +1042,10 @@ BEGIN
   ELSE o.headHt := PicEnv.Get("arrowht")
   END;
   o.solid := PicEnv.Get("arrowhead") # 0;
+  o.dash := s.dash;
+  IF s.haveDashLen THEN o.dashLen := s.dashLen ELSE o.dashLen := PicEnv.Get("dashwid") END;
+  o.fill := s.fill;
+  IF s.haveFillVal THEN o.fillVal := s.fillVal ELSE o.fillVal := PicEnv.Get("fillval") END;
   IF s.inexact THEN lost := TRUE END;
   o.unknown := wasLost OR s.inexact; o.inner := FALSE;
   Append(o)

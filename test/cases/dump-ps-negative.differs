@@ -1,0 +1,3 @@
+groff scales a picture by a negative factor where the .PS line gives
+a negative width; mppic reports the size and does not scale by it
+(decision 31, docs/dialect-notes.md).

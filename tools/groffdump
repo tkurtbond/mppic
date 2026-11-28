@@ -20,9 +20,11 @@
 #    drawing command (groff_out(5)) after the mark is turned back into
 #    pic's coordinates: inches, scaled, with y up.
 #
-# Dashed and dotted lines come out as the pieces groff draws (Phase 5.4
-# joins them). A filled polygon is "filled", a filled circle or ellipse
-# "fillcircle" or "fillellipse". PIC's messages go to WORKDIR/pic.err.
+# The dashes and dots groff draws are joined (tools/dashjoin) into the
+# lines, arcs, circles and ellipses they make, as mppic's dump writes
+# them (decision 8). A filled polygon is "filled", a filled circle or
+# ellipse "fillcircle" or "fillellipse". PIC's messages go to
+# WORKDIR/pic.err.
 
 if [ $# -ne 4 ]; then
   echo "usage: groffdump pic groff workdir file" >&2
@@ -150,4 +152,4 @@ awk -v txt="$work/pic.text" '
     }
   }
   END { finish() }
-' "$work/pic.z"
+' "$work/pic.z" | "$(dirname "$0")/dashjoin"

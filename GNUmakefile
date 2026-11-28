@@ -16,8 +16,9 @@
 #
 # `make oracle` (tools/oracle) compares the geometry dump made from groff
 # 1.25's drawing (tools/groffdump) with mppic's (--dump), within a
-# tolerance (tools/dumpcmp), for each case with a .dump and, counted but
-# not yet required, for the corpus. It is skipped where groff is missing.
+# tolerance (tools/dumpcmp), for each case with a .dump and for each
+# picture of the corpus, which must match unless it is listed in
+# tools/corpus-pending (decision 30). It is skipped where groff is missing.
 #
 # The libraries mppic uses (Ropes, ArgParser) are found in $(POCLIBDIR),
 # ~/.local/lib/poc by default, where their own makefiles install them;
@@ -110,7 +111,7 @@ oracle: $(BUILD)/O2/mppic
 ifeq ($(and $(wildcard $(GPIC)),$(wildcard $(GROFF))),)
 	@echo "oracle: skipped: no groff 1.25.0"
 else
-	tools/oracle $(BUILD)/O2/mppic $(GPIC) $(GROFF) $(BUILD)/oracle test/cases $(CORPUS)
+	tools/oracle $(BUILD)/O2/mppic $(GPIC) $(GROFF) $(BUILD)/oracle test/cases tools/corpus-pending $(CORPUS)
 endif
 
 clean:

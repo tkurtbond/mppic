@@ -9,7 +9,11 @@
 # the same place in its stack and the same text), whose numbers are all
 # within TOL inches (0.002 by default: pic writes three decimals, and the
 # offsets in a groff drawing command are rounded one by one). A line of
-# n points is taken as its n - 1 segments, since groff draws each alone.
+# n points is taken as its n - 1 segments, since groff draws each alone,
+# and a polygon of n points as its n sides, since groff draws a dashed
+# or dotted one side by side (tools/dashjoin joins each side's pieces);
+# a segment matches one in either direction. A filled polygon matches
+# one through the same points from any of them, either way round.
 #
 # Positions are compared from each picture's lower left corner, since a
 # picture is placed by its bounding box and a shift of the whole is not
@@ -55,8 +59,8 @@ awk -v tol="$tol" -v A="$1" -v B="$2" '
     keyof[w, p, i] = key
   }
   # a "line n" is taken as its n - 1 segments, each a "line 2", as groff
-  # draws it
-  function load(file, w,   l, p, k, n, t) {
+  # draws it, and a "polygon n" as its n sides
+  function load(file, w,   l, p, k, n, t, m) {
     p = 0;
     while ((getline l < file) > 0) {
       n = split(l, t, " ");
@@ -65,14 +69,38 @@ awk -v tol="$tol" -v A="$1" -v B="$2" '
       if (t[1] == "line" && t[2] > 2)
         for (k = 1; k < t[2]; k++)
           add(w, p, "line 2 " t[2 * k + 1] " " t[2 * k + 2] " " t[2 * k + 3] " " t[2 * k + 4]);
+      else if (t[1] == "polygon" && t[2] >= 2) {
+        m = t[2];
+        for (k = 1; k <= m; k++)
+          add(w, p, "line 2 " t[2 * k + 1] " " t[2 * k + 2] " " \
+            t[2 * (k % m) + 3] " " t[2 * (k % m) + 4])
+      }
       else add(w, p, l)
     }
     close(file); return p
   }
-  function near(p, i, j,   k, a, b) {
+  # whether the ith primitive of A matches the jth of B: the same, or for a
+  # segment the other way round, or for a filled polygon from another
+  # point, either way round
+  function near(p, i, j,   r, n) {
     if (keyof["A", p, i] != keyof["B", p, j] || nums["A", p, i] != nums["B", p, j]) return 0;
+    if (nearby(p, i, j, 0, 1)) return 1;
+    if (keyof["A", p, i] == "line 2") return nearby(p, i, j, 1, -1);
+    if (keyof["A", p, i] ~ /^filled /) {
+      n = nums["A", p, i] / 2;
+      for (r = 0; r < n; r++) if (nearby(p, i, j, r, 1) || nearby(p, i, j, r, -1)) return 1
+    }
+    return 0
+  }
+  # the points of B taken from the rth, forward (dir 1) or back (-1)
+  function nearby(p, i, j, r, dir,   k, a, b, n, q) {
+    n = nums["A", p, i] / 2;
     for (k = 0; k < nums["A", p, i]; k++) {
-      a = val["A", p, i, k]; b = val["B", p, j, k];
+      a = val["A", p, i, k];
+      if (k < crd["A", p, i] && dir != 0 && keyof["A", p, i] ~ /^(line|filled) /) {
+        q = (r + dir * int(k / 2)) % n; if (q < 0) q += n;
+        b = val["B", p, j, 2 * q + k % 2]
+      } else b = val["B", p, j, k];
       if (k < crd["A", p, i]) {
         if (k % 2 == 0) { a -= lox["A", p]; b -= lox["B", p] } else { a -= loy["A", p]; b -= loy["B", p] }
       }

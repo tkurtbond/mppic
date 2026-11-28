@@ -440,7 +440,8 @@ BEGIN
   ELSE
     ScanOther(t, start)
   END;
-  IF t.text = NIL THEN t.text := t.src END;
+  (* a string's text is its own, even empty (an empty rope is NIL) *)
+  IF (t.text = NIL) & (t.kind # String) THEN t.text := t.src END;
   last := t.src
 END Next;
 

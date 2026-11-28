@@ -1,0 +1,30 @@
+# tools/corpus-pending: the corpus pictures that may still differ from
+# groff's drawing (decision 30), read by tools/oracle. Each line is
+#
+#   INPUT N PHASE [what is missing]
+#
+# INPUT is a corpus input's name as tools/oracle gives it (pic.ms, or
+# the name of a groff test script), N the picture's number in it, from
+# 1, and PHASE the phase of PLAN.md that should make it match. A picture
+# listed here that matches fails, as does an unlisted one that differs:
+# remove a line when its phase is done.
+pic.ms 13 7.2 macros
+pic.ms 14 7.2 macros
+pic.ms 15 7.2 macros
+pic.ms 20 8.1 rounded boxes
+pic.ms 21 8.1 slanted boxes
+pic.ms 24 6.3 colours and shading
+pic.ms 31 7.2 macros
+pic.ms 32 7.2 macros
+pic.ms 33 7.2 macros
+pic.ms 34 7.2 macros
+pic.ms 36 7.2 macros
+pic.ms 40 7.2 macros
+pic.ms 41 7.2 macros
+pic.ms 44 7.2 macros
+pic.ms 45 7.2 macros
+pic.ms 47 7.2 macros
+pic.ms 48 7.2 macros
+pic.ms 49 7.2 macros
+pic.ms 50 8.1 rounded boxes and outline colours
+do-not-crash-when-reading-macro-arguments-1 1 7.2 macro arguments

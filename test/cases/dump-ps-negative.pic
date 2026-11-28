@@ -1,0 +1,11 @@
+A negative width on the .PS line is reported and does not scale the
+picture (decision 31); groff scales it by a negative factor.
+.PS -1
+box
+.PE
+.PS -2 -1
+box
+.PE
+.PS 1
+box
+.PE

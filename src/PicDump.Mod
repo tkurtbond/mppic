@@ -11,7 +11,9 @@ MODULE PicDump;
    decimals. Arrowheads are drawn as groff draws them (decision 21): a
    solid head as a filled triangle and its outline, an open head
    (arrowhead = 0) as two strokes (and on an arc a third), with the
-   line or arc under the head shortened (docs/dialect-notes.md, "Arrowheads"). *)
+   line or arc under the head shortened (docs/dialect-notes.md, "Arrowheads").
+   A filled shape is drawn as groff draws it, filled and then outlined;
+   dashes and dots are not drawn: a dashed line is one line (decision 8). *)
 
 IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput;
 
@@ -120,17 +122,24 @@ END Begin;
 
 PROCEDURE (d: Driver) Polygon*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
 BEGIN
-  Points("polygon", p, n)
+  IF st.fill THEN Points("filled", p, n) END;
+  IF st.outline THEN Points("polygon", p, n) END
 END Polygon;
 
 PROCEDURE (d: Driver) Circle*(c: Point; r: LONGREAL; VAR st: PicOutput.Style);
 BEGIN
-  PicIO.WriteString("circle"); WritePoint(c); Number(r); PicIO.WriteLn
+  IF st.fill THEN PicIO.WriteString("fillcircle"); WritePoint(c); Number(r); PicIO.WriteLn END;
+  IF st.outline THEN PicIO.WriteString("circle"); WritePoint(c); Number(r); PicIO.WriteLn END
 END Circle;
 
 PROCEDURE (d: Driver) Ellipse*(c: Point; wid, ht: LONGREAL; VAR st: PicOutput.Style);
 BEGIN
-  PicIO.WriteString("ellipse"); WritePoint(c); Number(wid); Number(ht); PicIO.WriteLn
+  IF st.fill THEN
+    PicIO.WriteString("fillellipse"); WritePoint(c); Number(wid); Number(ht); PicIO.WriteLn
+  END;
+  IF st.outline THEN
+    PicIO.WriteString("ellipse"); WritePoint(c); Number(wid); Number(ht); PicIO.WriteLn
+  END
 END Ellipse;
 
 (* q := p turned about c by a radians, counter-clockwise. *)
@@ -187,17 +196,19 @@ BEGIN
     IF PicObjects.StartHead IN st.heads THEN ArcHead(s, c, r, -1, st) END;
     IF PicObjects.EndHead IN st.heads THEN ArcHead(e, c, r, 1, st) END
   END;
-  PicIO.WriteString("arc"); WritePoint(s); WritePoint(c); WritePoint(e); PicIO.WriteLn
+  IF st.outline THEN
+    PicIO.WriteString("arc"); WritePoint(s); WritePoint(c); WritePoint(e); PicIO.WriteLn
+  END
 END Arc;
 
 PROCEDURE (d: Driver) Line*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
 BEGIN
-  Heads(p, n, st, FALSE); Points("line", p, n)
+  Heads(p, n, st, FALSE); IF st.outline THEN Points("line", p, n) END
 END Line;
 
 PROCEDURE (d: Driver) Spline*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
 BEGIN
-  Heads(p, n, st, TRUE); Points("spline", p, n)
+  Heads(p, n, st, TRUE); IF st.outline THEN Points("spline", p, n) END
 END Spline;
 
 (* "text x y k n "s"", with each " and \ in s after a \. *)

@@ -1,0 +1,6 @@
+mppic:dump-ps-size.pic:38: error: negative height specified for picture
+mppic:dump-ps-size.pic:41: error: negative height specified for picture
+mppic:dump-ps-size.pic:53: error: width specified for picture with zero width
+mppic:dump-ps-size.pic:56: error: height specified for picture with zero height
+mppic:dump-ps-size.pic:59: error: width specified for picture with zero width
+mppic:dump-ps-size.pic:59: error: height specified for picture with zero height

@@ -33,8 +33,10 @@ moving and joining (paths of segments, `at` and `with`, `chop`,
 `same`, `cw`, `polygon`, arcs by their chord, arrowheads on arcs),
 and Phase 5.2, positions and labels (corners, vertices, `nth` and
 `last`, labels, `.ht .wid .rad`), and Phase 5.3, blocks (`[ ]`,
-labels reached through them, `with .A` paths). Phase 5.4, attributes
-and scaling, is next. See PLAN.md's State.
+labels reached through them, `with .A` paths), and Phase 5.4,
+attributes and scaling (dashes, dots, fill, `.PS wid ht`, and the
+corpus compared picture by picture, with `tools/corpus-pending`).
+Phase 6.1, plain MetaPost, is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -129,9 +131,14 @@ and names the one that is missing or out of date.
   from groff's drawing (`tools/groffdump`) and compares them with
   mppic's within a tolerance (`tools/dumpcmp`, decision 17), over each
   case with a `.dump`, which must match, and the GPL corpus read in
-  place, which is only counted until Phase 5.4. A new `.dump` is
+  place, picture by picture, where every picture must match except
+  those listed, with their phase, in `tools/corpus-pending`
+  (decision 30): an unlisted difference fails, and so does a listed
+  picture that matches. A new `.dump` is
   mppic's output, checked with `make oracle` before it is committed;
-  where mppic must differ, the case goes in `docs/dialect-notes.md`.
+  where mppic must differ, the case goes in `docs/dialect-notes.md`
+  and has a `<name>.differs` beside it saying why, and `make oracle`
+  then requires it to differ (decision 31).
 - `make images` (where ConTeXt is installed) typesets the image tests
   and compares them with committed PNGs.
 

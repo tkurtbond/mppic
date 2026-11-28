@@ -172,6 +172,7 @@ BEGIN
   WriteWhere(file, line);
   IF len > 0 THEN PicIO.WriteString(": "); PicIO.WriteChars(t, start, len) END;
   PicIO.WriteLn;
+  PicOutput.Size(t, start, len);
   h.Begin^(file, line, t, start, len)
 END Begin;
 
@@ -208,6 +209,13 @@ BEGIN
 END Picture;
 
 (* The geometry dump *)
+
+PROCEDURE (h: Dumper) Begin*(file: ARRAY OF CHAR; line: LONGINT;
+  VAR t: ARRAY OF CHAR; start, len: LONGINT);
+BEGIN
+  PicOutput.Size(t, start, len);
+  h.Begin^(file, line, t, start, len)
+END Begin;
 
 PROCEDURE (h: Dumper) Picture*;
 BEGIN

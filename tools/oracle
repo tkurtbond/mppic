@@ -1,5 +1,5 @@
 #!/bin/sh
-# oracle MPPIC PIC GROFF WORKDIR CASEDIR [CORPUS ...]
+# oracle MPPIC PIC GROFF WORKDIR CASEDIR PENDING [CORPUS ...]
 #
 # Compares what mppic draws with what groff 1.25 draws (decision 17):
 # for each input, the geometry dump made from groff's output
@@ -8,19 +8,32 @@
 #
 # The inputs are every case in CASEDIR that has an expected dump
 # (<name>.dump beside <name>.pic), run with the words of <name>.args if
-# there is one, and the CORPUS files, read as tools/corpusinputs reads
-# them. A case that differs is a failure; a corpus input that differs is
-# only counted, until Phase 5.4, which makes mppic place the corpus as
-# groff does. Prints "ok   - " or "FAIL - " (or "diff - " for the
-# corpus) for each, with the differences, and exits 1 if a case failed.
-# Results go in WORKDIR.
+# there is one, and the pictures of the CORPUS files, read as
+# tools/corpusinputs reads them, each picture (from a .PS line to its
+# .PE, .PF or .PY; or the whole input if it has no .PS line) put alone
+# in a file of its own and compared on its own (decision 30).
+#
+# A case that differs is a failure, unless it has a <name>.differs
+# beside it, which says why mppic differs on purpose; then it fails if
+# it matches. So is a corpus picture that differs,
+# unless it is listed in PENDING (tools/corpus-pending), and one listed
+# there that matches, or that is not in the corpus. PENDING has a line
+# for each picture that is not yet drawn as groff draws it: the input's
+# name (the corpus file's, or <script>-<n> for the nth input of one of
+# groff's test scripts), the picture's number in it, from 1, and the
+# phase that is to fix it, then anything; "#" starts a comment.
+#
+# Prints "ok   - ", "FAIL - ", "skip - " for a case that differs on
+# purpose, or, for a listed picture that differs, "todo - " for each, with the differences for a failure, and exits 1 if
+# anything failed. Results go in WORKDIR.
 
-if [ $# -lt 5 ]; then
-  echo "usage: oracle mppic pic groff workdir casedir [corpus ...]" >&2
+if [ $# -lt 6 ]; then
+  echo "usage: oracle mppic pic groff workdir casedir pending [corpus ...]" >&2
   exit 2
 fi
-mppic=$1 pic=$2 groff=$3 work=$4 casedir=$5
-shift 5
+mppic=$1 pic=$2 groff=$3 work=$4 casedir=$5 pending=$6
+shift 6
+[ -r "$pending" ] || { echo "oracle: cannot read $pending" >&2; exit 3; }
 tools=$(dirname "$0")
 mkdir -p "$work" || exit 3
 
@@ -32,12 +45,20 @@ compare() {
   "$tools/dumpcmp" "$work/$1.groff" "$work/$1.mppic" > "$work/$1.diff"
 }
 
-pass=0 fail=0
+pass=0 fail=0 skip=0
 for f in "$casedir"/*.pic; do
   name=$(basename "$f" .pic)
   [ -f "$casedir/$name.dump" ] || continue
   args=
   [ -f "$casedir/$name.args" ] && args=$(cat "$casedir/$name.args")
+  if [ -f "$casedir/$name.differs" ]; then
+    if compare "$name" "$f" "$args"; then
+      echo "FAIL - $name matches groff, but has a $name.differs"; fail=$((fail + 1))
+    else
+      echo "skip - $name (differs from groff on purpose: $name.differs)"; skip=$((skip + 1))
+    fi
+    continue
+  fi
   if compare "$name" "$f" "$args"; then
     echo "ok   - $name"; pass=$((pass + 1))
   else
@@ -45,20 +66,53 @@ for f in "$casedir"/*.pic; do
     sed 's/^/  /' "$work/$name.diff"
   fi
 done
-echo "$pass of $((pass + fail)) cases match groff"
+echo "$pass of $((pass + fail)) cases match groff, $skip differ on purpose"
 
 if [ $# -gt 0 ]; then
   inputs=$("$tools/corpusinputs" "$work/inputs" "$@") || exit 3
-  same=0 diff=0
+  rm -rf "$work/pictures"; mkdir -p "$work/pictures" || exit 3
+  # each input's pictures, one to a file, <input>-<n>.pic; their names,
+  # "<input> <n>", in order, in pictures.list
   for p in $inputs; do
-    name=corpus-$(basename "$p")
-    if compare "$name" "$p" ""; then
-      echo "ok   - $name"; same=$((same + 1))
+    awk -v out="$work/pictures/$(basename "$p" .pic)" -v name="$(basename "$p" .pic)" '
+      function marker(c) { return $0 ~ ("^\\.P" c "( |$)") }
+      !inside && marker("S") { n++; inside = 1; file = out "-" n ".pic"; print > file; next }
+      inside { print > file; if (marker("[EFY]")) { inside = 0; close(file); print name, n } next }
+      { rest = rest $0 "\n" }
+      END {
+        if (inside) { close(file); print name, n }
+        if (n == 0) { printf "%s", rest > (out "-1.pic"); print name, 1 }
+      }' "$p"
+  done > "$work/pictures.list"
+  # the pending pictures, "<input> <n> <phase>"
+  sed -e 's/#.*//' -e '/^[[:blank:]]*$/d' "$pending" | awk '{ print $1, $2, $3 }' > "$work/pending.list"
+  same=0 todo=0 bad=0
+  while read -r input n; do
+    name=corpus-$input-$n
+    phase=$(awk -v i="$input" -v n="$n" '$1 == i && $2 == n { print $3; exit }' "$work/pending.list")
+    if compare "$name" "$work/pictures/$input-$n.pic" ""; then
+      if [ -n "$phase" ]; then
+        echo "FAIL - $input picture $n matches groff, but is listed as pending (Phase $phase)"
+        bad=$((bad + 1))
+      else
+        echo "ok   - $input picture $n"; same=$((same + 1))
+      fi
+    elif [ -n "$phase" ]; then
+      echo "todo - $input picture $n (Phase $phase)"; todo=$((todo + 1))
     else
-      echo "diff - $name: $(wc -l < "$work/$name.diff") lines differ"; diff=$((diff + 1))
+      echo "FAIL - $input picture $n"; bad=$((bad + 1))
+      sed 's/^/  /' "$work/$name.diff"
     fi
-  done
-  echo "$same of $((same + diff)) corpus inputs match groff (not required until Phase 5.4)"
+  done < "$work/pictures.list"
+  # listed pictures that are not in the corpus
+  while read -r input n phase; do
+    if ! grep -q "^$input $n\$" "$work/pictures.list"; then
+      echo "FAIL - $input picture $n is listed as pending, but is not in the corpus"
+      bad=$((bad + 1))
+    fi
+  done < "$work/pending.list"
+  echo "$same of $((same + todo + bad)) corpus pictures match groff, $todo pending, $bad failed"
+  fail=$((fail + bad))
 fi
 
 [ "$fail" -eq 0 ]

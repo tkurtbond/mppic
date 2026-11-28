@@ -150,6 +150,28 @@ Made by the user on 2026-11-26, on the questions of §7.
     then given up on, groff begins the next picture in the file with
     that token, which gives a syntax error there. mppic reads each
     picture on its own, as in decision 24 (GPIC-BUGS.md §1).
+30. **The corpus is compared picture by picture, with a list of those
+    still pending** (2026-11-27; it replaces decision 28 from Phase
+    5.4 on). `tools/oracle` splits each corpus input into its
+    pictures and compares each on its own. Every picture must match
+    groff's, except those listed in the committed `tools/corpus-pending`
+    (the input's name, the picture's number and the phase that should
+    make it match; no GPL text). An unlisted picture that differs
+    fails, and so does a listed one that matches, so the list is
+    shortened as each phase is done.
+31. **A negative size on the `.PS` line is reported and not used**
+    (2026-11-27). groff scales the picture by a negative factor, which
+    troff cannot draw. mppic reports `negative width specified for
+    picture` (or `height`), at the `.PE`, not counted as an error, as
+    groff's own messages about the `.PS` sizes are, and does not scale
+    by it; the size still takes the place of `scale`, `maxpswid` and
+    `maxpsht`. A case that differs from groff on purpose has a
+    `<name>.differs` beside it, saying why, and `make oracle` requires
+    it to differ (`dump-ps-negative`).
+32. **A dash or dot length of 0 or less draws no outline** (2026-11-27).
+    groff draws none for a line, box, polygon, circle or arc, but
+    draws a dashed ellipse whole and a dotted one as a few strokes that
+    do not follow it; mppic draws no outline for any of them.
 
 ## Design
 
@@ -241,9 +263,13 @@ assigned.
   depends on its font.
 - **`make oracle`**, where groff 1.25.0 is installed, runs groff and
   mppic over every case and over the corpus, and compares the dumps
-  within a tolerance (`tools/dumpcmp`). A case's committed `.dump` is
+  within a tolerance (`tools/dumpcmp`): each case, and each picture of
+  the corpus on its own, must match, except the corpus pictures listed
+  in `tools/corpus-pending` (decision 30). A case's committed `.dump` is
   made this way and checked by eye before it is committed; where mppic
-  must differ, the case is recorded in `docs/dialect-notes.md`.
+  must differ, the case is recorded in `docs/dialect-notes.md` and
+  has a `<name>.differs` saying why; `make oracle` then requires it
+  to differ (decision 31).
 - **The corpus** (§5.1): the examples in `pic.ms` and the inputs in
   groff's `src/preproc/pic/tests/`, read in place (they are GPLv3, so
   are not copied), and mppic's own cases. `tools/extractpic` pulls the
@@ -372,7 +398,7 @@ assigned.
 - Cases that pin arrowheads: each direction, both head styles, and
   changed `arrowwid` and `arrowht`.
 
-## Phase 5: Placement
+## Phase 5: Placement [done]
 
 ### Phase 5.1: Moving and joining [done]
 
@@ -395,7 +421,7 @@ assigned.
 - `[ ]` blocks: their own scope, their corners, labels reached through
   them (`B.A.ne`), the direction after a block, `last` within one.
 
-### Phase 5.4: Attributes and scaling
+### Phase 5.4: Attributes and scaling [done]
 
 - `solid`, `dotted`, `dashed` with their lengths, `fill`/`filled`,
   and the attributes not yet followed (`invis`, `thick`, the
@@ -407,7 +433,8 @@ assigned.
   has them (decision 8); mppic's dump writes fill.
 - The corpus's placements match groff's, within the tolerance; each
   difference fixed or recorded in `docs/dialect-notes.md`. `make
-  oracle` then requires the corpus to match, not only the cases.
+  oracle` then requires each corpus picture to match, except those
+  listed, with their phase, in `tools/corpus-pending` (decision 30).
 
 ## Phase 6: MetaPost output
 
@@ -761,3 +788,38 @@ assigned.
   oracle`: 13 of 13 cases match groff; the corpus 0 of 3 (not
   required until Phase 5.4). `make corpus-syntax`: 3 of 3. No new
   halt codes.
+- **2026-11-27: Phase 5.4, attributes and scaling, done.** Objects
+  carry `dashed` and `dotted` with their lengths (`dotted` beats
+  `dashed`; `solid` does nothing; either makes an invisible object
+  visible) and `fill` (a bare `fill` anywhere gives `fillval`; a
+  negative value is reported, uncounted, where the statement ends),
+  and the drivers get them in `PicOutput.Style`. `PicOutput.Size`
+  reads the `.PS` line's sizes as groff does (as `sscanf("%lf %lf")`),
+  and `Factor` scales by them in place of `scale` and `maxps*`,
+  reporting a size given for a picture of no width or height; 196
+  combinations of sizes and pictures were compared with groff, and
+  all match but those where groff's factor is negative. The dump
+  writes fill (`filled`, `fillcircle`, `fillellipse`) and leaves out
+  empty strings. `tools/dashjoin` (new) joins groff's dashes and dots
+  into the lines, arcs, circles and ellipses they make, and groffdump
+  uses it; dumpcmp compares a polygon by its sides, a segment either
+  way round, and a filled polygon from any point. `tools/oracle` now
+  compares the corpus picture by picture, and fails on any difference
+  not listed in `tools/corpus-pending` (decision 30), which lists 20
+  pictures with their phases (14 for macros, 7.2; 3 for rounded or
+  slanted boxes, 8.1; 1 for colour, 6.3; and the macro-argument test,
+  7.2). The oracle was checked to fail on an unlisted difference, a
+  listed picture that matches, and a listed one that is not in the
+  corpus. New cases `dump-attributes`, `dump-ps-size` and
+  `fill-errors` (their messages and statuses the same as groff's).
+  New in GPIC-BUGS.md: §1.14 and 15, §2.5 to 7, the attributes and
+  the `.PS` sizes in §3, and §4.7 and 8 from CSTR 116. The user
+  decided the two differences: a negative `.PS` size is reported and
+  not used (decision 31; `tools/oracle` now takes a case's
+  `.differs`, and the new case `dump-ps-negative` has one), and a dash
+  length of 0 or less draws no outline (decision 32). Verified: `make
+  clean; make test` passes under `-O2` and `-OC`: the unit tests and
+  68 of 68 case tests. `make oracle`: 16 of 16 cases match groff and
+  1 differs on purpose; 32 of 52 corpus pictures match, with 20
+  pending and 0 failed. `make corpus-syntax`: 3 of
+  3. No new halt codes.

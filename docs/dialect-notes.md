@@ -361,6 +361,21 @@ cases are `dump-*`.
   `arrow 10` is drawn 8.5 inches long, and `box wid 10 ht 20` 5.5 by 11;
   `scale = 2; box; scale = 1; box` draws a box 1.5 by 1, the size made
   with `boxwid` 1.5, and then one 0.75 by 0.5. (`dump-scale`)
+- **Sizes on the `.PS` line**, `.PS w h`, are read as C's `sscanf`
+  with `%lf %lf` reads them: `2.5.5` is 2.5 and .5; `2c` and `1i`
+  are 2 and 1, the letter ignored; `2e` (an exponent with no digits)
+  gives neither; if the first is not a number (`x 0.2`) the second is
+  not read; a third is ignored; `inf` and `1e400` are given but do not
+  scale. A size given and not 0, even a negative or infinite one,
+  takes the place of `scale`, `maxpswid` and `maxpsht`, which are
+  then not used. The picture is then scaled to be w wide, if w is
+  given; and if h is given, to be h high, if w was not given or the
+  picture would be higher than h: so `.PS 2 2` makes a box 2 by 1.333,
+  but `.PS 0 2` makes it 3 by 2, scaling it up. A size given for a
+  picture with no width, or no height, is reported, `width specified
+  for picture with zero width` or `height specified for picture with
+  zero height`, at the `.PE` line, the width first, and is not counted
+  as an error (the exit status stays 0). (`dump-ps-size`)
 - **What is drawn**: a box as a polygon from its lower right corner,
   counter-clockwise; a circle, an ellipse; an arc counter-clockwise from
   its start, and a `cw` arc counter-clockwise from its end; a line or
@@ -376,6 +391,33 @@ cases are `dump-*`.
   apart about that point, the first highest: troff's line spacing,
   which pic does not know. Invisible objects' strings are drawn.
   (`dump-lines`)
+
+### Attributes
+
+- **`dashed` and `dotted`** each set the length to `dashwid` when no
+  length follows, so the last one given sets it; but `dotted` beats
+  `dashed`, in either order: `box dotted dashed` and `box dashed 0.2
+  dotted` are dotted, 0.05 apart. `solid` does nothing: `box dashed
+  solid` is dashed. groff dashes and dots boxes, lines, polygons, circles,
+  ellipses and arcs, but draws a spline whole. (`dump-attributes`)
+- **`dashed` or `dotted` makes an invisible object visible**: `box
+  invis dashed` is drawn dashed. (`dump-attributes`)
+- **`fill`** without a value takes `fillval`, and a `fill` without a
+  value anywhere among an object's attributes wins over every value:
+  `box fill 0.3 fill`, `box fill fill 0.3` and `box fill fill -1` are
+  all filled with `fillval`. Otherwise the last value is used: `box
+  fill -1 fill 0.3` is 0.3. It fills boxes,
+  polygons, circles and ellipses, and nothing else. The fill of an
+  invisible box, circle or ellipse is drawn, without its outline; an
+  invisible polygon is not drawn at all. A negative value is reported,
+  `bad fill value -1`, at the line where the statement ends, and the
+  object is not filled; it is not counted as an error. A value above 1
+  is not reported: groff writes the grey 1 - v, below 0, for troff
+  (`box fill 2` is `\D'Fg -1.000'`).
+  (`dump-attributes`, `fill-errors`)
+- **An empty string** `""` is not drawn, but takes its place among
+  its object's strings, so the others are stacked as if it were
+  there. (`dump-attributes`)
 
 ### Arrowheads
 
@@ -457,8 +499,9 @@ nothing):
 
 The first four are decision 10 (PLAN.md). The next two, decisions 22
 and 23, follow C where glibc does not, and keep a NUL out of a
-message. The next two are decisions 24 and 29, and the last four
-avoid what look like groff's bugs.
+message. The next two are decisions 24 and 29, and the rest avoid
+what look like groff's bugs, or follow `pic.pdf` where groff's reading
+is that of C's library.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -505,6 +548,24 @@ avoid what look like groff's bugs.
 - **`.v n` and `.mid n` out of a polygon's range** name its start;
   gpic reads memory it has not set, and prints numbers such as
   `4.00193e-322`. (`place-vertices`)
+- **A negative size on the `.PS` line** is reported, `negative width
+  specified for picture` or `negative height specified for picture`,
+  at the `.PE`, and not counted as an error (decision 31); it takes
+  the place of `scale` and `maxpswid` but does not scale the picture.
+  An infinite size is not reported, and does not scale it either; gpic
+  scales by a negative factor where the size it scales by is
+  negative, which troff cannot draw: `.PS -1` on a box gives `.PS
+  -0.667i -1.000i`. Where gpic's factor is positive (`.PS 2 -1` on a
+  box is scaled by its width, 2 by 1.333) mppic's is the same. NaN
+  (`.PS nan`), for which gpic writes `.PS nani nani`, is given and does
+  not scale. (`dump-ps-negative`, `dump-ps-size`)
+- **Hexadecimal sizes on the `.PS` line** are not read: glibc reads
+  `.PS 0x10` as 16, mppic as 0 (and stops at the `x`).
+- **A dash or dot length of 0 or less** draws no outline (decision
+  32). gpic draws
+  none for a line, box, polygon, circle or arc, but a dashed ellipse
+  whole and a dotted one as a few strokes that do not follow it.
+  A spline, which gpic never dashes, is drawn whole by both.
 
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):
@@ -521,6 +582,5 @@ in `docs/grammar.md`, "Where mppic differs from groff"):
   evaluation finds for the rest of the run, since the variables may
   not have the values gpic would give them. A label on one (`A: if 1
   then {box}`, where gpic names (0, 0)) is not known.
-- **`.PS wid ht`** does not scale the picture until Phase 5.4.
 - **Macro uses and `for` bodies** are not checked until Phase 7
   expands and runs them.

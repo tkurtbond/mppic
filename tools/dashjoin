@@ -1,0 +1,231 @@
+#!/bin/sh
+# dashjoin [-t TOL] [FILE]
+#
+# Reads a geometry dump made from groff's drawing (tools/groffdump) and
+# writes it with groff's dashes and dots joined into the lines, arcs,
+# circles and ellipses they draw, as mppic's dump writes them (decision
+# 8). groff draws a dashed or dotted object in pieces, and a dot as a
+# line of no length:
+#
+# - a dashed line, or a side of a dashed box or polygon, as "line 2"
+#   dashes, collinear, one after another, of one length, with gaps of
+#   one length between; the first starts at the side's start and the
+#   last ends at its end. They are
+#   joined into one "line 2" from the first's start to the last's end.
+# - a dotted one as dots, from its start to its end (a box's corners
+#   twice). Dots one after another, split where two are the same and
+#   where the spacing jumps, are joined: if collinear, into a "line 2";
+#   if on a circle, into a "circle", or an "arc" (counter-clockwise) if
+#   the largest gap between them is more than twice the next; if on an
+#   ellipse whose axes are the picture's, into an "ellipse"; otherwise
+#   into the collinear runs they make.
+# - a dashed circle or arc as arcs about its centre, with gaps between
+#   (a dash may be two arcs that meet); joined as dots on a circle are.
+#   A dashed ellipse as arcs about varying centres whose ends are on the
+#   ellipse; joined into it. Arcs one after another with no gap between
+#   any two are solid arcs, and are left as they are.
+#
+# Everything else is written as it is, and so is what cannot be joined,
+# so that it shows as a difference. Splines are drawn whole by groff.
+# The limits: two dashed lines one after the other, collinear, with a
+# gap between them as long as their dashes' gaps, are taken as one; so are arcs drawn one after another, if there
+# is a gap between two of them, such as two dashed arcs of one circle, or
+# a solid arc and then a dashed one. Points
+# are within TOL (0.002 inch by default) of where they are taken to be.
+
+tol=0.002
+if [ "$1" = "-t" ]; then tol=$2; shift 2; fi
+if [ $# -gt 1 ]; then
+  echo "usage: dashjoin [-t tol] [file]" >&2
+  exit 2
+fi
+
+awk -v tol="$tol" '
+  function fmt(x) { if (x < 0.00005 && x > -0.00005) x = 0; return sprintf(" %.4f", x) }
+  function abs(x) { return x < 0 ? -x : x }
+  function dist(ax, ay, bx, by) { return sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) }
+  function isdot(i) { return K[i] == "line" && F[i, 2] == 2 && F[i, 3] == F[i, 5] && F[i, 4] == F[i, 6] }
+  function isdash(i) { return K[i] == "line" && F[i, 2] == 2 && !isdot(i) }
+  # the distance of (px, py) from the line through a and b
+  function off(px, py, ax, ay, bx, by,   l) {
+    l = dist(ax, ay, bx, by); if (l == 0) return dist(px, py, ax, ay);
+    return abs((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / l
+  }
+  function seg(ax, ay, bx, by) { print "line 2" fmt(ax) fmt(ay) fmt(bx) fmt(by) }
+
+  # circle through points a, b, c: sets CX, CY, CR; 0 if they are collinear
+  function circ(ax, ay, bx, by, cx, cy,   d, a2, b2, c2) {
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    if (abs(d) < 1e-9) return 0;
+    a2 = ax * ax + ay * ay; b2 = bx * bx + by * by; c2 = cx * cx + cy * cy;
+    CX = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d;
+    CY = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
+    CR = dist(ax, ay, CX, CY); return 1
+  }
+  function ang(x, y,   a) { a = atan2(y - CY, x - CX); if (a < 0) a += 2 * PI; return a }
+
+  # Writes the points P[1..n] on the circle CX, CY, CR as a circle, or
+  # as an arc. Each is an interval PA[k] .. PB[k] (angles ccw, the ends
+  # of an arc, or a dot twice), with its points PSX/PSY, PEX/PEY. The
+  # gap after each, ccw, to the next by start angle decides.
+  function circout(n,   k, j, o, ord, g, big, big2, bi, t) {
+    for (k = 1; k <= n; k++) ord[k] = k;
+    for (k = 2; k <= n; k++) {  # sort by start angle
+      t = ord[k];
+      for (j = k - 1; j >= 1 && PA[ord[j]] > PA[t]; j--) ord[j + 1] = ord[j];
+      ord[j + 1] = t
+    }
+    big = -1; big2 = -1; bi = 0;
+    for (k = 1; k <= n; k++) {
+      j = (k < n) ? ord[k + 1] : ord[1]; o = ord[k];
+      # ccw, in [0, 2 pi); a piece that ends a little past the start of the
+      # next (the ends rounded) leaves no gap
+      g = PA[j] - PB[o];
+      while (g < 0) g += 2 * PI;
+      while (g >= 2 * PI) g -= 2 * PI;
+      if (g > 2 * PI - 0.01) g = 0;
+      if (g > big) { big2 = big; big = g; bi = k } else if (g > big2) big2 = g
+    }
+    if (n >= 2 && big > 2 * big2 && big * CR > tol) {
+      j = (bi < n) ? ord[bi + 1] : ord[1]; o = ord[bi];
+      print "arc" fmt(PSX[j]) fmt(PSY[j]) fmt(CX) fmt(CY) fmt(PEX[o]) fmt(PEY[o])
+    } else print "circle" fmt(CX) fmt(CY) fmt(CR)
+  }
+
+  # Fits an ellipse with axes x and y to Q[1..m]: centre that of their
+  # bounding box, then 1/a^2 and 1/b^2 by least squares. Writes it and
+  # returns 1 if every point is within tol of it.
+  function ellout(m,   k, x0, x1, y0, y1, cx, cy, sxx, sxy, syy, sx, sy, X, Y, d, u, v, a, b, e) {
+    if (m < 6) return 0;
+    x0 = x1 = QX[1]; y0 = y1 = QY[1];
+    for (k = 2; k <= m; k++) {
+      if (QX[k] < x0) x0 = QX[k]; if (QX[k] > x1) x1 = QX[k];
+      if (QY[k] < y0) y0 = QY[k]; if (QY[k] > y1) y1 = QY[k]
+    }
+    cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; sxx = sxy = syy = sx = sy = 0;
+    for (k = 1; k <= m; k++) {
+      X = (QX[k] - cx) ^ 2; Y = (QY[k] - cy) ^ 2;
+      sxx += X * X; sxy += X * Y; syy += Y * Y; sx += X; sy += Y
+    }
+    d = sxx * syy - sxy * sxy; if (abs(d) < 1e-12) return 0;
+    u = (sx * syy - sy * sxy) / d; v = (sy * sxx - sx * sxy) / d;
+    if (u <= 0 || v <= 0) return 0;
+    a = 1 / sqrt(u); b = 1 / sqrt(v);
+    for (k = 1; k <= m; k++) {
+      X = QX[k] - cx; Y = QY[k] - cy; e = sqrt(X * X * u + Y * Y * v);
+      if (abs(e - 1) * (a < b ? a : b) > tol * 2) return 0
+    }
+    print "ellipse" fmt(cx) fmt(cy) fmt(2 * a) fmt(2 * b); return 1
+  }
+
+  # Writes the dots D[lo..hi], one subrun.
+  function dotrun(lo, hi,   n, k, m, ok, s) {
+    n = hi - lo + 1;
+    if (n == 1) { seg(DX[lo], DY[lo], DX[lo], DY[lo]); return }
+    ok = 1;
+    for (k = lo + 1; k < hi; k++) if (off(DX[k], DY[k], DX[lo], DY[lo], DX[hi], DY[hi]) > tol) ok = 0;
+    if (ok) { seg(DX[lo], DY[lo], DX[hi], DY[hi]); return }
+    # through the first dot and those a third and two thirds along (the
+    # last may be near the first, on a full circle)
+    m = lo + int(n / 3); s = lo + int(2 * n / 3);
+    if (n >= 5 && circ(DX[lo], DY[lo], DX[m], DY[m], DX[s], DY[s])) {
+      ok = 1;
+      for (k = lo; k <= hi; k++) if (abs(dist(DX[k], DY[k], CX, CY) - CR) > tol) ok = 0;
+      if (ok) {
+        for (k = lo; k <= hi; k++) {
+          PA[k - lo + 1] = PB[k - lo + 1] = ang(DX[k], DY[k]);
+          PSX[k - lo + 1] = PEX[k - lo + 1] = DX[k]; PSY[k - lo + 1] = PEY[k - lo + 1] = DY[k]
+        }
+        circout(n); return
+      }
+    }
+    for (k = lo; k <= hi; k++) { QX[k - lo + 1] = DX[k]; QY[k - lo + 1] = DY[k] }
+    if (ellout(n)) return;
+    # the collinear runs
+    s = lo;
+    for (k = s + 2; k <= hi + 1; k++) {
+      ok = (k <= hi);
+      if (ok) for (m = s + 1; m < k; m++) if (off(DX[m], DY[m], DX[s], DY[s], DX[k], DY[k]) > tol) ok = 0;
+      if (!ok) { seg(DX[s], DY[s], DX[k - 1], DY[k - 1]); s = k - 1 }
+    }
+  }
+
+  # Writes the dots D[1..n], split where two are the same or the
+  # spacing jumps.
+  function dots(n,   k, lo, sp, d) {
+    lo = 1; sp = 0;
+    for (k = 2; k <= n + 1; k++) {
+      if (k <= n) d = dist(DX[k - 1], DY[k - 1], DX[k], DY[k]);
+      if (k > n || d < tol || (sp > 0 && d > 2.5 * sp)) { dotrun(lo, k - 1); lo = k; sp = 0 }
+      else if (sp == 0) sp = d
+    }
+  }
+
+  # Writes the arcs A[1..n] (lines i0 .. i0 + n - 1).
+  function arcs(i0, n,   k, i, same, m) {
+    if (n == 1) { print L[i0]; return }
+    same = 1;
+    for (k = 1; k < n; k++)
+      if (dist(F[i0, 4], F[i0, 5], F[i0 + k, 4], F[i0 + k, 5]) > tol ||
+          abs(dist(F[i0 + k, 2], F[i0 + k, 3], F[i0 + k, 4], F[i0 + k, 5]) - dist(F[i0, 2], F[i0, 3], F[i0, 4], F[i0, 5])) > tol) same = 0;
+    if (same) {
+      CX = F[i0, 4]; CY = F[i0, 5]; CR = dist(F[i0, 2], F[i0, 3], CX, CY);
+      for (k = 1; k <= n; k++) {
+        i = i0 + k - 1;
+        PSX[k] = F[i, 2]; PSY[k] = F[i, 3]; PEX[k] = F[i, 6]; PEY[k] = F[i, 7];
+        PA[k] = ang(PSX[k], PSY[k]); PB[k] = ang(PEX[k], PEY[k])
+      }
+      circout(n); return
+    }
+    m = 0;
+    for (k = 0; k < n; k++) {
+      QX[++m] = F[i0 + k, 2]; QY[m] = F[i0 + k, 3]; QX[++m] = F[i0 + k, 6]; QY[m] = F[i0 + k, 7]
+    }
+    if (ellout(m)) return;
+    for (k = 0; k < n; k++) print L[i0 + k]
+  }
+
+  function flush(   i, j, n, gap, ux, uy, vx, vy, l, l0, g0) {
+    i = 1;
+    while (i <= N) {
+      if (isdash(i)) {
+        # dashes of one length, with gaps of one length
+        j = i; l0 = dist(F[i, 3], F[i, 4], F[i, 5], F[i, 6]);
+        while (j < N && isdash(j + 1)) {
+          l = dist(F[j, 3], F[j, 4], F[j, 5], F[j, 6]);
+          ux = (F[j, 5] - F[j, 3]) / l; uy = (F[j, 6] - F[j, 4]) / l;
+          l = dist(F[j + 1, 3], F[j + 1, 4], F[j + 1, 5], F[j + 1, 6]);
+          vx = (F[j + 1, 5] - F[j + 1, 3]) / l; vy = (F[j + 1, 6] - F[j + 1, 4]) / l;
+          gap = dist(F[j, 5], F[j, 6], F[j + 1, 3], F[j + 1, 4]);
+          if (j == i) g0 = gap;
+          if (ux * vx + uy * vy < 0.999 || gap <= tol || abs(gap - g0) > 2 * tol || abs(l - l0) > 2 * tol ||
+              off(F[j + 1, 3], F[j + 1, 4], F[i, 3], F[i, 4], F[j, 5], F[j, 6]) > tol ||
+              off(F[j + 1, 5], F[j + 1, 6], F[i, 3], F[i, 4], F[j, 5], F[j, 6]) > tol) break;
+          j++
+        }
+        if (j > i) seg(F[i, 3], F[i, 4], F[j, 5], F[j, 6]); else print L[i];
+        i = j + 1
+      } else if (isdot(i)) {
+        n = 0;
+        for (j = i; j <= N && isdot(j); j++) { DX[++n] = F[j, 3]; DY[n] = F[j, 4] }
+        dots(n); i = j
+      } else if (K[i] == "arc") {
+        # the arcs one after another: dashes if there is a gap between two
+        n = 1; gap = 0;
+        for (j = i + 1; j <= N && K[j] == "arc"; j++) {
+          n++; if (dist(F[j - 1, 6], F[j - 1, 7], F[j, 2], F[j, 3]) > tol) gap = 1
+        }
+        if (gap) arcs(i, n); else for (j = i; j < i + n; j++) print L[j];
+        i = i + n
+      } else { print L[i]; i++ }
+    }
+    N = 0
+  }
+
+  BEGIN { PI = atan2(0, -1); N = 0; inpic = 0 }
+  /^picture / { print; inpic = 1; N = 0; next }
+  /^end$/ { flush(); print; inpic = 0; next }
+  !inpic || /^bbox / || /^text / { print; next }
+  { N++; L[N] = $0; K[N] = $1; for (k = 1; k <= NF; k++) F[N, k] = $k + 0 }
+  END { if (inpic) flush() }
+' "$@"

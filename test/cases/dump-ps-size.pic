@@ -1,0 +1,59 @@
+Sizes on the .PS line: a width, a height that limits it, a height
+alone; how they are read; a negative height; pictures of no size.
+.PS 2
+box; circle
+.PE
+.PS 2 0.5
+box; circle
+.PE
+.PS 2 3
+box; circle
+.PE
+.PS 0 3
+box; circle
+.PE
+.PS 3 0
+box; circle
+.PE
+.PS 1 1
+box ht 2 wid 0.5
+.PE
+.PS 1.5 0.25 9
+box; circle
+.PE
+.PS 2.5.5
+box; circle
+.PE
+.PS 2e
+box; circle
+.PE
+.PS x 0.2
+box; circle
+.PE
+.PS 2c 1e-1
+box; circle
+.PE
+.PS 2 -1
+box; circle
+.PE
+.PS 0 -1
+box wid 20
+.PE
+.PS inf
+box wid 20
+.PE
+.PS 2
+scale = 2; maxpswid = 1; box wid 3
+.PE
+.PS 0 2
+scale = 4; box
+.PE
+.PS 2 3
+line up 1
+.PE
+.PS 2 2
+line right 1
+.PE
+.PS 2 2
+"x"
+.PE

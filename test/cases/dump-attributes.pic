@@ -1,0 +1,20 @@
+Dashed and dotted lines, fill, and invis: what groff draws.
+.PS
+box dashed; box dotted; box dashed 0.1 fill
+circle dashed; ellipse dotted 0.05; circle fill 0.3
+arc dashed; box invis; arc cw dotted; move
+line dashed right 1 then up 0.5; arrow dotted
+spline dashed right 1 then up 0.5
+.PE
+.PS
+box dotted dashed; box dashed 0.2 dotted; box solid; box dashed solid
+box invis dashed; box invis fill; circle invis fill; ellipse invis fill
+polygon invis fill; polygon dashed fill; polygon fill 0.5 at (0, -1)
+box fill 0.3 fill; line fill; arc fill; "text" fill
+dashwid = 0.2; box dashed; dashwid = 0.05; box same
+.PE
+.PS
+scale = 2
+box dashed; arrow dashed <->; circle dotted
+line "line" ""; box "" "box"
+.PE

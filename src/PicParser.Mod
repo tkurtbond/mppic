@@ -1011,8 +1011,16 @@ BEGIN
       IF IsExprStart() THEN Expr({}, v); PicObjects.AddChop(s, TRUE, v.x)
       ELSE PicObjects.AddChop(s, FALSE, 0)
       END
-    ELSIF (k = PicLexer.Dotted) OR (k = PicLexer.Dashed) OR (k = PicLexer.Fill) THEN
-      Advance; IF IsExprStart() THEN Expr({}, v) END
+    ELSIF (k = PicLexer.Dotted) OR (k = PicLexer.Dashed) THEN
+      Advance;
+      IF IsExprStart() THEN Expr({}, v); PicObjects.SetDash(s, k = PicLexer.Dotted, TRUE, v.x)
+      ELSE PicObjects.SetDash(s, k = PicLexer.Dotted, FALSE, 0)
+      END
+    ELSIF k = PicLexer.Fill THEN
+      Advance;
+      IF IsExprStart() THEN Expr({}, v); PicObjects.SetFill(s, TRUE, v.x)
+      ELSE PicObjects.SetFill(s, FALSE, 0)
+      END
     ELSIF (k = PicLexer.From) OR (k = PicLexer.To) OR (k = PicLexer.At) THEN
       Advance; Position(v); ToPoint(v, p);
       IF k = PicLexer.From THEN PicObjects.SetFrom(s, p)
@@ -1114,13 +1122,25 @@ BEGIN
   END
 END ResolveWith;
 
+(* As groff: a fill below 0 is reported, not counted, at the line where
+   the statement ends, and the object is not filled. *)
+PROCEDURE CheckFill(VAR s: PicObjects.Spec);
+  VAR t: Ropes.Rope;
+BEGIN
+  IF s.fill & s.haveFillVal & (s.fillVal < 0) THEN
+    PicFormat.General(t, s.fillVal, 6, FALSE);
+    Uncounted(Ropes.Cat(Ropes.FromString("bad fill value "), t));
+    s.fill := FALSE
+  END
+END CheckFill;
+
 (* An object of the kind given: its attributes, then the object placed,
    if the picture is not given up; a label names it. *)
 PROCEDURE Object(VAR s: PicObjects.Spec);
   VAR o: PicObjects.Object;
 BEGIN
   Attributes(s);
-  IF ~quit THEN ResolveWith(s, NIL) END;
+  IF ~quit THEN CheckFill(s); ResolveWith(s, NIL) END;
   IF ~quit THEN PicObjects.Make(s, o); boundObj := o END
 END Object;
 
@@ -1138,7 +1158,7 @@ BEGIN
   IF ~quit THEN
     IF s.haveWid THEN b.wid := s.wid END;
     IF s.haveHt THEN b.ht := s.ht END;
-    ResolveWith(s, b)
+    CheckFill(s); ResolveWith(s, b)
   END;
   IF ~quit THEN PicObjects.MakeBlock(s, b, o); boundObj := o END
 END Block;

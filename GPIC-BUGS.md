@@ -89,6 +89,17 @@ others, as each entry says.
     file, which fails with a syntax error before the token after it.
     mppic reads each picture on its own (decision 29).
     (`lex-carry-over`)
+14. **A negative size on the `.PS` line scales by a negative factor.**
+    `.PS -1` on a box gives `.PS -0.667i -1.000i`, which troff cannot
+    draw; `.PS nan` gives `.PS nani nani`. mppic reports a negative
+    size, not counted as an error, and does not scale by it, though it
+    still replaces `scale` and `maxpswid` (decision 31).
+    (`dump-ps-negative`)
+15. **A dash or dot length of 0 or less is drawn unevenly.** groff
+    draws nothing for a line, box, polygon, circle or arc so dashed,
+    but a dashed ellipse whole, and a dotted one as a few strokes that
+    do not follow it. mppic draws no outline for any of them
+    (decision 32).
 
 ## 2. Where the manuals and groff disagree
 
@@ -103,6 +114,17 @@ others, as each entry says.
 4. **`pic.pdf` calls `maxpsht` `maxpsheight`** in its section on
    `.PS`. groff knows only `maxpsht`: `print maxpsheight` is `there is
    no variable 'maxpsheight'`.
+5. **`pic(1)` calls the `.PS` line's second size "a maximum height"**,
+   but with a width of 0 it scales the picture up: `.PS 0 2` makes a
+   box 3 by 2. mppic copies groff. (`dump-ps-size`)
+6. **`pic.pdf` says "the invisible attribute does not affect the
+   filling of objects"**, and for a box, circle or ellipse it does
+   not, but `polygon invis fill` draws nothing. mppic copies groff.
+   (`dump-attributes`)
+7. **`pic.pdf` says a fill value above 1 fills with the colour of text
+   and lines**; groff writes the grey 1 - v for troff (`box fill 2` is
+   `\D'Fg -1.000'`). The dump does not show it; Phase 6.3 settles what
+   mppic draws.
 
 ## 3. Oddities
 
@@ -288,6 +310,40 @@ others, as each entry says.
 
   (`dump-lines`)
 
+### Attributes
+
+- **`solid` does nothing.** `box dashed solid` is dashed.
+  (`dump-attributes`)
+- **`dotted` beats `dashed`, in either order**, though the last of
+  them sets the length: `box dashed 0.2 dotted` is dotted, `dashwid`
+  apart. (`dump-attributes`)
+- **`dashed` or `dotted` makes an invisible object visible.** `box
+  invis dashed` is drawn. (`dump-attributes`)
+- **A `fill` without a value, anywhere among an object's attributes,
+  wins over every value.** `box fill 0.3 fill` and `box fill fill 0.3`
+  both take `fillval`, and `box fill fill -1` is not reported.
+  (`fill-errors`)
+- **A negative fill value is an error that doesn't count.** It is
+  reported at the line where the statement ends, which may be the
+  next, and the object is not filled; the exit status stays 0.
+  (`fill-errors`)
+- **An empty string is not drawn, but keeps its place.** `box "" "box"`
+  draws "box" where the second of two strings goes. (`dump-attributes`)
+
+### Sizes on the `.PS` line
+
+- **They are read as C's `sscanf("%lf %lf")` reads them.** `2.5.5` is
+  2.5 and .5; `2c` is 2; `2e` gives neither; `x 0.2` gives neither; a
+  third size is ignored; glibc reads `0x10` as 16, which mppic does
+  not (`docs/dialect-notes.md`). (`dump-ps-size`)
+- **A size given replaces `scale`, `maxpswid` and `maxpsht`**, even
+  one that does not scale the picture (`inf`, or a negative one): `.PS
+  2` with `scale = 2; maxpswid = 1` makes the picture 2 wide.
+  (`dump-ps-size`)
+- **A size given for a picture of no width or height is an error that
+  doesn't count**, reported at the `.PE` line, the width first.
+  (`dump-ps-size`)
+
 ### Arrowheads
 
 - **Any non-zero `arrowhead`, 0.5 or 7, gives a solid head.**
@@ -337,6 +393,14 @@ on each of its claims. mppic follows groff in each case (decision 5).
    (`box fill 0.1` is drawn with grey 0.9). groff also fills polygons;
    CSTR 116 fills only boxes, circles and ellipses. (To be pinned in
    Phase 6.3.)
+7. **Dashes and dots on any outline.** CSTR 116 says "dotted or
+   dashed attributes apply only to lines and boxes"; groff dashes and
+   dots circles, ellipses, arcs and polygons too, though not splines.
+   `pic.pdf` notes it. (`dump-attributes`)
+8. **The `.PS` line keeps the picture's shape.** CSTR 116 says its
+   numbers "force a picture to a particular width and height"; groff
+   scales by one factor, so `.PS 2 2` makes a box 2 by 1.333. `pic(1)`
+   notes it. (`dump-ps-size`)
 4. **`bot` is a corner only after a dot.** CSTR 116 lists `top bot
    left right start end` as the corners that go before `of`. groff
    takes `last box.bot`, but `bot of last box` is `there is no

@@ -35,14 +35,14 @@ are written with four decimals; one nearer 0 than 0.00005 is written
 |---|---|
 | `bbox x0 y0 x1 y1` | the picture's bounding box, lower left and upper right |
 | `polygon n p1 … pn` | a closed polygon: a box, from its lower right corner counter-clockwise, a `polygon`, through its points, or an arrowhead's outline |
-| `filled n p1 … pn` | a filled polygon: a solid arrowhead |
+| `filled n p1 … pn` | a filled polygon: a box, polygon or solid arrowhead |
 | `line n p1 … pn` | an open polyline: a line or arrow, or a stroke of an open arrowhead |
 | `spline n p1 … pn` | a spline from p1 to pn, guided by the points between |
 | `circle c r` | a circle, its centre and radius |
 | `ellipse c w h` | an ellipse, its centre, width and height |
 | `arc s c e` | an arc about c, counter-clockwise from s to e (a `cw` arc from its end to its start) |
 | `text c k n "s"` | the kth string (from 0) of the n an object has, centred at c |
-| `fillcircle c r`, `fillellipse c w h` | a filled circle or ellipse (from groffdump only, until mppic fills, Phase 5.4) |
+| `fillcircle c r`, `fillellipse c w h` | a filled circle or ellipse |
 
 In a `text` line, each `"` and `\` in the string has a `\` before it.
 The string is as written in the picture; its stacking (the kth of n
@@ -58,17 +58,20 @@ since it depends on troff's line spacing.
   groff ends it. The rules are
   in `docs/dialect-notes.md`, "Arrowheads". The heads come before the
   line they are on, the start's first.
-- **Not drawn**: invisible objects (their strings are), moves, and a
-  line or spline with a head but no length (groff reports it).
+- **Fill**: a filled box, polygon, circle or ellipse is drawn as
+  groff draws it, the `filled`, `fillcircle` or `fillellipse` first
+  and then its outline (none if it is invisible). The fill's value is
+  not in the dump.
+- **Not drawn**: invisible objects (their strings are, and a box's,
+  circle's or ellipse's fill), moves, a line or spline with a head but
+  no length (groff reports it), and an empty string `""`, which still
+  takes its place among its object's strings (k and n count it).
 - **Not in the dump**: dashes and dots (a dashed line is one `line`,
   decision 8, where groff draws many short ones, and a dot as a line
-  of no length; groffdump writes them as groff draws them until Phase
-  5.4 joins them), line thickness, colour, and the attributes of text
-  (`ljust`, `above` and the rest). They do not move what is drawn.
-  Fill is (groff draws a filled shape and then its outline), but
-  mppic does not fill until Phase 5.4.
-- **Not yet** (see `docs/dialect-notes.md`'s list): `.PS wid ht`
-  (Phase 5.4).
+  of no length; groffdump joins them, through `tools/dashjoin`, into
+  what mppic writes), line thickness, colour, and the attributes of
+  text (`ljust`, `above` and the rest). They do not move what is
+  drawn.
 
 ## Example
 
@@ -106,6 +109,14 @@ dumps as
    is turned back into pic's coordinates, in inches, scaled, with y
    up.
 
+The result goes through `tools/dashjoin`, which joins the dashes and
+dots groff draws into the lines, arcs, circles and ellipses they make
+(decision 8): the collinear dashes of a line or of a box's or
+polygon's side into one `line 2`; dots, by whether they are collinear
+or on a circle or an ellipse; the arcs of a dashed circle, arc or
+ellipse into it. What cannot be joined is left as it is, and so shows
+as a difference. Its header comment gives the rules and their limits.
+
 Its numbers are as precise as pic's output, three decimals of an inch,
 and its corner of the bounding box as precise as the factor found from
 them. It writes a picture's strings after all its drawing, so the
@@ -120,7 +131,11 @@ same kind, with the same number of points (and for a string the same
 k, n and text), and every number is within TOL, 0.002 inch by
 default, of the other's. A `line` of n points is taken as its n - 1
 segments, each a `line 2`, since groff draws each segment alone (a
-`Dl` each) and mppic writes the line whole. Positions are compared from each picture's
+`Dl` each) and mppic writes the line whole; and a `polygon` of n
+points as its n sides, since groff draws a dashed or dotted polygon
+side by side. A segment matches one the other way round, and a
+`filled` polygon one through the same points from any of them, either
+way round. Positions are compared from each picture's
 lower left corner: a picture is placed by its bounding box, so moving
 all of it is not seen, and groffdump finds that corner only roughly.
 It prints what is in one dump and not in the other.
