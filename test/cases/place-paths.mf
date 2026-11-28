@@ -1,82 +1,120 @@
 Paths: "then", "to", "by", "from", "same", "chop", "at" and "with",
 arcs by "cw", "to" and "rad", and what "same" keeps across pictures.
-% mppic: picture 1 (place-paths.pic:3): .PS
-% line right 1 then up 1; print Here
-% line then then; print Here
-% line to (3,3) then up 1 by (1,2); print Here
-% line up 1 from (5,5); print Here
-% line from (1,1) to (2,2) to (3,1); print Here
-% line right 1 left 2 up 0.5; print Here
-% down; line by (0.5,0.5); line; print Here
-% line 2; print Here
-% mppic: end of picture 1 (place-paths.pic:12): .PE
-% mppic: picture 2 (place-paths.pic:13): .PS
-% line right 2 up 1; line same; print Here
-% arrow same; print Here
-% spline right 1 then up 1; line same; print Here
-% polygon right 1 then up 1; line same; print Here
-% move up 1; move same; print Here
-% line; spline same; print Here
-% mppic: end of picture 2 (place-paths.pic:20): .PE
-% mppic: picture 3 (place-paths.pic:21): .PS
-% line chop; print Here
-% line right 2 chop 0.25; print Here
-% line right 2 chop 0.25 chop 0.5; print Here
-% line right 2 chop chop 0.5; print Here
-% line right 1 then up 1 chop 0.25; print Here
-% move right 1 chop 0.25; print Here
-% mppic: end of picture 3 (place-paths.pic:28): .PE
-% mppic: picture 4 (place-paths.pic:29): .PS
-% box at (1,1); print Here
-% box with .ne at (1,1); print Here
-% circle with .sw at (2,2); print Here
-% ellipse with .n at (0,0); print Here
-% box with (0.1,0.2) at (0,0); print Here
-% box with (.n, .e) at (0,0); print Here
-% box with upper left at (1,1); print Here
-% box with left at (1,1); print Here
-% box from (5,5) to (6,6) then up 1; print Here
-% up; box at (0,0); print Here
-% mppic: end of picture 4 (place-paths.pic:40): .PE
-% mppic: picture 5 (place-paths.pic:41): .PS
-% line right 1 then up 1 at (0,0); print Here
-% line right 1 then up 1 with .end at (0,0); print Here
-% line right 1 at (2,2) from (5,5); print Here
-% line right 1 from (5,5) at (2,2); print Here
-% line right 1 with .end; print Here
-% move right 1 with .end at (3,3); print Here
-% polygon right 1 then up 1 then left 1 with .v 2 at (0,0); print Here
-% polygon right 1 then up 1 then left 1 with .mid 2 at (0,0); print Here
-% mppic: end of picture 5 (place-paths.pic:50): .PE
-% mppic: picture 6 (place-paths.pic:51): .PS
-% arc cw; print Here
-% arc ccw; print Here
-% arc to (1,0); print Here
-% arc cw to (1,0); print Here
-% arc from (2,2) to (3,3); print Here
-% arc rad 2 to (1,0); print Here
-% arc rad -1; print Here
-% arc cw rad -1; print Here
-% left; arc cw; print Here
-% arc at (5,5); print Here
-% up; arc to (1,0); line; print Here
-% mppic: end of picture 6 (place-paths.pic:63): .PE
-% mppic: picture 7 (place-paths.pic:64): .PS
-% box wid 2 ht 1; box same; print Here
-% circle rad 1; circle same; print Here
-% ellipse wid 3; ellipse same; print Here
-% mppic: end of picture 7 (place-paths.pic:68): .PE
-% mppic: picture 8 (place-paths.pic:69): .PS
-% box same; print Here
-% circle same; print Here
-% mppic: end of picture 8 (place-paths.pic:72): .PE
-% mppic: picture 9 (place-paths.pic:73): .PS
-% line right 2 up 1
-% mppic: end of picture 9 (place-paths.pic:75): .PE
-% mppic: picture 10 (place-paths.pic:76): .PS
-% line same; print Here
-% move up 3
-% mppic: end of picture 10 (place-paths.pic:79): .PE
-% mppic: picture 11 (place-paths.pic:80): .PS
-% move same; print Here
-% mppic: end of picture 11 (place-paths.pic:82): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)--(72,0)--(72,72)) withpen pencircle scaled mppiclinewidth;
+draw ((72,72)--(72,108)--(72,144)--(72,180)) withpen pencircle scaled mppiclinewidth;
+draw ((72,180)--(216,216)--(288,432)) withpen pencircle scaled mppiclinewidth;
+draw ((360,360)--(360,432)) withpen pencircle scaled mppiclinewidth;
+draw ((72,72)--(144,144)--(216,72)) withpen pencircle scaled mppiclinewidth;
+draw ((216,72)--(144,108)) withpen pencircle scaled mppiclinewidth;
+draw ((144,108)--(180,144)) withpen pencircle scaled mppiclinewidth;
+draw ((180,144)--(180,108)) withpen pencircle scaled mppiclinewidth;
+draw ((180,108)--(180,-36)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)--(122.4,61.2)) withpen pencircle scaled mppiclinewidth;
+draw ((122.4,61.2)--(244.8,122.4)) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 6.12; interim ahangle := 28.0725;
+drawarrow ((244.8,122.4)--(367.2,183.6)) withpen pencircle scaled mppiclinewidth;
+draw ((367.2,183.6)--(397.8,183.6)..controls (418.2,183.6) and (428.4,193.8)..(428.4,214.2)--(428.4,244.8)) withpen pencircle scaled mppiclinewidth;
+draw ((428.4,244.8)--(489.6,306)) withpen pencircle scaled mppiclinewidth;
+draw ((489.6,306)--(550.8,306)--(550.8,367.2)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((550.8,367.2)--(612,428.4)) withpen pencircle scaled mppiclinewidth;
+draw ((612,550.8)--(612,581.4)) withpen pencircle scaled mppiclinewidth;
+draw ((612,581.4)--(612,612)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((18,0)--(18,0)) withpen pencircle scaled mppiclinewidth;
+draw ((36,0)--(144,0)) withpen pencircle scaled mppiclinewidth;
+draw ((162,0)--(252,0)) withpen pencircle scaled mppiclinewidth;
+draw ((252,0)--(360,0)) withpen pencircle scaled mppiclinewidth;
+draw ((378,0)--(432,0)--(432,54)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((99,54)--(99,90)--(45,90)--(45,54)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((72,36)--(72,72)--(18,72)--(18,36)--cycle) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle scaled 36 shifted (156.7279,156.7279)) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle xscaled 54 yscaled 36 shifted (0,-18)) withpen pencircle scaled mppiclinewidth;
+draw ((19.8,-32.4)--(19.8,3.6)--(-34.2,3.6)--(-34.2,-32.4)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((27,-18)--(27,18)--(-27,18)--(-27,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((126,36)--(126,72)--(72,72)--(72,36)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((126,54)--(126,90)--(72,90)--(72,54)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((180,54)--(180,90)--(126,90)--(126,54)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((27,-18)--(27,18)--(-27,18)--(-27,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)--(72,0)--(72,72)) withpen pencircle scaled mppiclinewidth;
+draw ((-72,-72)--(0,-72)--(0,0)) withpen pencircle scaled mppiclinewidth;
+draw ((360,360)--(432,360)) withpen pencircle scaled mppiclinewidth;
+draw ((144,144)--(216,144)) withpen pencircle scaled mppiclinewidth;
+draw ((216,144)--(288,144)) withpen pencircle scaled mppiclinewidth;
+draw ((-72,0)--(0,0)--(0,72)--(-72,72)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((-72,-36)--(0,-36)--(0,36)--(-72,36)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((8.316,-8.316)..controls (8.316,-3.7232) and (4.5928,0)..(0,0)) withpen pencircle scaled mppiclinewidth;
+draw ((8.316,-8.316)..controls (8.316,-12.9087) and (12.0391,-16.6319)..(16.6319,-16.6319)) withpen pencircle scaled mppiclinewidth;
+draw ((16.6319,-16.6319)..controls (21.2247,-21.2247) and (28.671,-21.2247)..(33.2638,-16.6319)..controls (37.8566,-12.0391) and (37.8566,-4.5928)..(33.2638,0)) withpen pencircle scaled mppiclinewidth;
+draw ((33.2638,0)..controls (33.2638,0) and (33.2638,0)..(33.2638,0)..controls (33.2638,0) and (33.2638,0)..(33.2638,0)..controls (33.2638,0) and (33.2638,0)..(33.2638,0)..controls (33.2638,0) and (33.2638,0)..(33.2638,0)) withpen pencircle scaled mppiclinewidth;
+draw ((66.5276,66.5276)..controls (75.7132,57.3421) and (90.6059,57.3421)..(99.7915,66.5276)..controls (108.977,75.7132) and (108.977,90.6059)..(99.7915,99.7915)) withpen pencircle scaled mppiclinewidth;
+draw ((99.7915,99.7915)..controls (74.4641,103.365) and (49.3307,92.1016)..(35.1424,70.8192)..controls (20.9542,49.5368) and (20.2238,22.0047)..(33.2638,0)) withpen pencircle scaled mppiclinewidth;
+draw ((33.2638,0)..controls (24.0783,9.1855) and (9.1855,9.1855)..(0,0)..controls (-9.1855,-9.1855) and (-9.1855,-24.0783)..(0,-33.2638)) withpen pencircle scaled mppiclinewidth;
+draw ((-33.2638,-66.5276)..controls (-24.0783,-75.7132) and (-9.1855,-75.7132)..(0,-66.5276)..controls (9.1855,-57.3421) and (9.1855,-42.4494)..(0,-33.2638)) withpen pencircle scaled mppiclinewidth;
+draw ((-41.5798,-58.2117)..controls (-41.5798,-62.8045) and (-37.8566,-66.5276)..(-33.2638,-66.5276)) withpen pencircle scaled mppiclinewidth;
+draw ((-41.5798,-58.2117)..controls (81.5833,-172.2515) and (273.6232,-165.7894)..(388.8415,-43.728)..controls (504.0597,78.3334) and (499.4435,270.4265)..(378.495,386.8125)..controls (257.5466,503.1985) and (65.4179,500.4286)..(-52.1251,380.6043)..controls (-169.6681,260.78) and (-168.5849,68.7934)..(-49.8957,-49.8957)) withpen pencircle scaled mppiclinewidth;
+draw ((-49.8957,-49.8957)..controls (-36.1174,-72.8596) and (-6.332,-80.306)..(16.6319,-66.5276)..controls (39.5958,-52.7493) and (47.0421,-22.9639)..(33.2638,0)) withpen pencircle scaled mppiclinewidth;
+draw ((33.2638,0)--(33.2638,16.6319)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((87.4286,-21.8571)--(87.4286,21.8571)--(0,21.8571)--(0,-21.8571)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((174.8571,-21.8571)--(174.8571,21.8571)--(87.4286,21.8571)--(87.4286,-21.8571)--cycle) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle scaled 87.4286 shifted (218.5714,0)) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle scaled 87.4286 shifted (306,0)) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle xscaled 131.1429 yscaled 21.8571 shifted (415.2857,0)) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle xscaled 131.1429 yscaled 21.8571 shifted (546.4286,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((144,-36)--(144,36)--(0,36)--(0,-36)--cycle) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle scaled 144 shifted (216,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)--(144,72)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)--(144,72)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+\stopMPcode

@@ -84,6 +84,7 @@ VAR
   tok, ahead: PicLexer.Token;  (* the next token, and the one after *)
   haveAhead: BOOLEAN;          (* whether ahead has been read *)
   quit-: BOOLEAN;              (* whether the picture is given up *)
+  figname-: Ropes.Rope;        (* the picture's last "figname = NAME", or NIL *)
   macros: PicTables.Table;     (* the macros defined, by name *)
   unknown: BOOLEAN;            (* whether a value in this picture is not known *)
   passed: BOOLEAN;             (* whether a body gpic would run was passed by *)
@@ -1426,7 +1427,7 @@ BEGIN
   ELSIF k = PicLexer.Undef THEN Undef; block := TRUE
   ELSIF k = PicLexer.Figname THEN
     Advance; Expect(PicLexer.Assign);
-    IF IsName(tok.kind) THEN Advance ELSE SyntaxError END
+    IF IsName(tok.kind) THEN figname := tok.text; Advance ELSE SyntaxError END
   ELSE SyntaxError
   END
 END Command;
@@ -1457,11 +1458,11 @@ END Statements;
 (* Recognises the picture that is PicInput's only source. *)
 PROCEDURE Parse*;
 BEGIN
-  quit := FALSE; haveAhead := FALSE; unknown := FALSE; PicExpr.CloseAll;
-  PicObjects.Start; Advance; Statements(PicLexer.EOF)
+  quit := FALSE; haveAhead := FALSE; unknown := FALSE; figname := NIL;
+  PicExpr.CloseAll; PicObjects.Start; Advance; Statements(PicLexer.EOF)
 END Parse;
 
 BEGIN
-  macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE;
+  macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE; figname := NIL;
   unknown := FALSE; passed := FALSE; empty := Ropes.FromString("")
 END PicParser.

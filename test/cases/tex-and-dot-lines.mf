@@ -1,4 +1,0 @@
-% mppic: picture 1 (tex-and-dot-lines.pic:1): .PS
-% box
-% \hbox{TeX}
-% mppic: end of picture 1 (tex-and-dot-lines.pic:7): .PE

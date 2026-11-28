@@ -2,24 +2,3 @@ A word that is a keyword only before another ("north" before "of",
 "upper" and "lower" before "left" or "right") and ends its line is
 reported at the next line, as gpic reports it. After a dot, "lower"
 is ".l" and the variable "ower".
-% mppic: picture 1 (lex-lookahead.pic:5): .PS
-% print north
-% mppic: end of picture 1 (lex-lookahead.pic:7): .PE
-% mppic: picture 2 (lex-lookahead.pic:8): .PS
-% x = upper   # a comment
-% print x
-% mppic: end of picture 2 (lex-lookahead.pic:11): .PE
-% mppic: picture 3 (lex-lookahead.pic:12): .PS
-% print lower
-%
-% print 1
-% mppic: end of picture 3 (lex-lookahead.pic:16): .PE
-% mppic: picture 4 (lex-lookahead.pic:17): .PS
-% box; print last box.upper
-% mppic: end of picture 4 (lex-lookahead.pic:19): .PE
-% mppic: picture 5 (lex-lookahead.pic:20): .PS
-% box; print last box.lower right
-% mppic: end of picture 5 (lex-lookahead.pic:22): .PE
-% mppic: picture 6 (lex-lookahead.pic:23): .PS
-% print upper + 1
-% mppic: end of picture 6 (lex-lookahead.pic:25): .PE

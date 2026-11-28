@@ -1,4 +1,1 @@
 A double quote as delimiter: the next one closes the body.
-% mppic: picture 1 (body-quote.pic:2): .PS
-% for i = 1 to 2 do "a" at 0,0
-% mppic: end of picture 1 (body-quote.pic:4): .PE

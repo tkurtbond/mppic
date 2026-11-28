@@ -1,0 +1,113 @@
+#!/bin/sh
+# imagecheck MPPIC CONTEXT MPOST OUTDIR IMAGEDIR
+#
+# The image tests. For each IMAGEDIR/<name>.pic, which holds one
+# picture, makes two images and compares each with the one committed
+# beside it:
+#
+#   <name>-metafun.png  MPPIC --metafun, typeset by CONTEXT on a page
+#                       of its own (\startTEXpage), the PDF rasterised
+#                       by pdftoppm at 100 dpi;
+#   <name>-mpost.png    MPPIC --mpost, run through MPOST, which writes
+#                       the figure as a PNG itself, at 100 dpi.
+#
+# Each is flattened on white and made grey (magick) and compared with
+# magick compare -metric RMSE: the images must be the same size, and
+# differ by a normalised RMSE of at most THRESHOLD (default 0.02), so
+# that a font or rasteriser that changes a little does not fail them.
+# An image is not made if mppic writes any message, or ConTeXt or MPOST
+# fails.
+# A missing committed image fails, and the new one is left in OUTDIR to
+# be checked by eye and copied in. Prints an "ok   - " or "FAIL - " line
+# for each, and exits 1 if any failed.
+#
+# ConTeXt is capped at MEMORYMAX (default 4G) with systemd-run, where
+# there is systemd-run.
+
+if [ $# -ne 5 ]; then
+  echo "usage: imagecheck mppic context mpost outdir imagedir" >&2
+  exit 2
+fi
+mppic=$1 context=$2 mpost=$3 outdir=$4 imagedir=$5
+threshold=${THRESHOLD:-0.02}
+case $mppic in /*) ;; *) mppic=$(pwd)/$mppic ;; esac
+mkdir -p "$outdir" || exit 2
+case $outdir in /*) ;; *) outdir=$(pwd)/$outdir ;; esac
+case $imagedir in /*) ;; *) imagedir=$(pwd)/$imagedir ;; esac
+
+cap=
+if command -v systemd-run > /dev/null 2>&1 &&
+   systemd-run --user --scope -q -p MemoryMax=1G true > /dev/null 2>&1; then
+  cap="systemd-run --user --scope -q -p MemoryMax=${MEMORYMAX:-4G} -p MemorySwapMax=0"
+fi
+
+failed=0 total=0
+
+# check NAME RENDERED: RENDERED with IMAGEDIR/NAME.png
+check() {
+  total=$((total + 1))
+  want=$imagedir/$1.png
+  if [ ! -f "$2" ]; then
+    echo "FAIL - $1 (not made; see $outdir/$1)"; failed=$((failed + 1)); return
+  fi
+  if [ ! -f "$want" ]; then
+    echo "FAIL - $1 (no $1.png: the new one is $2)"; failed=$((failed + 1)); return
+  fi
+  d=$(magick compare -metric RMSE "$want" "$2" null: 2>&1)
+  r=$(echo "$d" | sed -n 's/.*(\([0-9.e+-]*\)).*/\1/p')
+  if [ -n "$r" ] && awk -v r="$r" -v t="$threshold" 'BEGIN { exit !(r <= t) }'; then
+    echo "ok   - $1"
+  else
+    echo "FAIL - $1 (RMSE $d; the new one is $2)"; failed=$((failed + 1))
+  fi
+}
+
+# png IN OUT: IN flattened on white, grey
+png() {
+  magick "$1" -background white -flatten -colorspace Gray "$2"
+}
+
+for pic in "$imagedir"/*.pic; do
+  [ -f "$pic" ] || continue
+  name=$(basename "$pic" .pic)
+
+  # MetaFun, through ConTeXt
+  dir=$outdir/$name-metafun
+  rm -rf "$dir"; mkdir -p "$dir" || exit 2
+  {
+    echo '\starttext'
+    echo '\startTEXpage[offset=2bp]'
+    "$mppic" --metafun "$pic"
+    echo '\stopTEXpage'
+    echo '\stoptext'
+  } > "$dir/$name.tex" 2> "$dir/mppic.err"
+  # $cap is split into words on purpose
+  # shellcheck disable=SC2086
+  if [ ! -s "$dir/mppic.err" ] &&
+     (cd "$dir" && $cap "$context" --batchmode --nonstopmode "$name.tex") \
+       > "$dir/context.out" 2>&1 &&
+     pdftoppm -r 100 -singlefile -png "$dir/$name.pdf" "$dir/page" &&
+     png "$dir/page.png" "$outdir/$name-metafun.png"; then :
+  else rm -f "$outdir/$name-metafun.png"
+  fi
+  check "$name-metafun" "$outdir/$name-metafun.png"
+
+  # plain MetaPost, through mpost
+  dir=$outdir/$name-mpost
+  rm -rf "$dir"; mkdir -p "$dir" || exit 2
+  {
+    echo 'outputformat := "png"; outputformatoptions := "format=rgba";'
+    echo 'hppp := 0.72; vppp := 0.72; outputtemplate := "%j-%c.png";'
+    "$mppic" --mpost "$pic"
+  } > "$dir/$name.mp" 2> "$dir/mppic.err"
+  if [ ! -s "$dir/mppic.err" ] &&
+     (cd "$dir" && "$mpost" -interaction=nonstopmode "$name.mp") \
+       > "$dir/mpost.out" 2>&1 &&
+     ! grep -q '^!' "$dir/$name.log" &&
+     png "$dir/$name-1.png" "$outdir/$name-mpost.png"; then :
+  else rm -f "$outdir/$name-mpost.png"
+  fi
+  check "$name-mpost" "$outdir/$name-mpost.png"
+done
+echo "$((total - failed)) of $total image tests passed"
+[ $failed -eq 0 ]

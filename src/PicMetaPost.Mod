@@ -1,5 +1,6 @@
 MODULE PicMetaPost;
-(* PicMetaPost: plain MetaPost, a PicOutput driver (--mpost).
+(* PicMetaPost: plain MetaPost (--mpost) and MetaFun (--metafun, the
+   default), a PicOutput driver.
 
    Each picture is a figure, numbered from 1 over all the files
    (decision 33):
@@ -41,7 +42,29 @@ MODULE PicMetaPost;
      among its object's strings, mppicbaselineskip apart; ljust and
      rjust with label.rt and label.lft, labeloffset 0 (interim), above
      and below moving it half a line, as groff does. The string is TeX,
-     as it is written. *)
+     as it is written.
+
+   MetaFun, for ConTeXt, draws the same, but each picture is a graphic
+   of its own (decision 7): if it names itself with figname (the last
+   one it gives), one to be placed with \useMPgraphic{NAME},
+
+     \startuseMPgraphic{NAME}
+     ...
+     \stopuseMPgraphic
+
+   and otherwise one placed where the picture was,
+
+     \startMPcode
+     ...
+     \stopMPcode
+
+   Each graphic starts with what it needs, since ConTeXt may run it in
+   an instance of its own: mppiclinewidth, as above, mppicopenhead, and
+   mppicskip, how far apart stacked strings are: mppicbaselineskip if it
+   is known, and otherwise LineHeight, the document's line height where
+   the graphic is drawn (decision 38). A string is written as
+   textext("s"), each " in it as "&ditto&". Nothing follows the last
+   graphic. *)
 
 IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput;
 
@@ -56,16 +79,32 @@ TYPE
   Driver* = POINTER TO DriverDesc;
   DriverDesc* = RECORD (PicOutput.DriverDesc)
     count: LONGINT;     (* the figures so far *)
-    justified: BOOLEAN  (* labeloffset is 0 in this figure *)
+    justified: BOOLEAN; (* labeloffset is 0 in this figure *)
+    metafun: BOOLEAN;   (* MetaFun, not plain MetaPost *)
+    name: Rope          (* MetaFun: the next graphic's name, or NIL *)
   END;
 
 (* A new plain MetaPost driver. *)
 PROCEDURE New*(): Driver;
   VAR d: Driver;
 BEGIN
-  NEW(d); d.count := 0; d.justified := FALSE;
+  NEW(d); d.count := 0; d.justified := FALSE; d.metafun := FALSE; d.name := NIL;
   RETURN d
 END New;
+
+(* A new MetaFun driver. *)
+PROCEDURE NewMetaFun*(): Driver;
+  VAR d: Driver;
+BEGIN
+  d := New(); d.metafun := TRUE;
+  RETURN d
+END NewMetaFun;
+
+(* Names the next picture d draws (figname), or with NIL does not. *)
+PROCEDURE SetName*(d: Driver; name: Rope);
+BEGIN
+  d.name := name
+END SetName;
 
 (* Writing *)
 
@@ -97,6 +136,18 @@ PROCEDURE AddPoint(VAR r: Rope; p: Point);
 BEGIN
   Add(r, "("); AddNum(r, p.x * 72); Add(r, ","); AddNum(r, p.y * 72); Add(r, ")")
 END AddPoint;
+
+(* s as a MetaPost string: in quotes, each " in it as "&ditto&" *)
+PROCEDURE WriteString(s: Rope);
+  VAR i, n: LONGINT; c: CHAR;
+BEGIN
+  PicIO.WriteChar(22X); n := Ropes.Length(s);
+  FOR i := 0 TO n - 1 DO
+    c := Ropes.Fetch(s, i);
+    IF c = 22X THEN PicIO.WriteString('"&ditto&"') ELSE PicIO.WriteChar(c) END
+  END;
+  PicIO.WriteChar(22X)
+END WriteString;
 
 PROCEDURE WriteNum(x: LONGREAL);
   VAR r: Rope;
@@ -181,9 +232,26 @@ END Open;
 
 (* The driver's procedures *)
 
+(* The MetaFun graphic's start, and what it needs. *)
+PROCEDURE BeginGraphic(d: Driver);
+BEGIN
+  IF d.name # NIL THEN
+    PicIO.WriteString("\startuseMPgraphic{"); PicIO.WriteRope(d.name); PicIO.WriteChar("}")
+  ELSE PicIO.WriteString("\startMPcode")
+  END;
+  PicIO.WriteLn;
+  PicIO.WriteString("if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi");
+  PicIO.WriteLn;
+  PicIO.WriteString("vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip");
+  PicIO.WriteString(" else: LineHeight fi enddef;"); PicIO.WriteLn;
+  PicIO.WriteString("vardef mppicopenhead expr p = save q; path q; q = arrowhead p;");
+  PicIO.WriteString(" subpath (0, length q - 1) of q enddef;"); PicIO.WriteLn
+END BeginGraphic;
+
 PROCEDURE (d: Driver) Begin*(VAR lo, hi: Point);
 BEGIN
   INC(d.count); d.justified := FALSE;
+  IF d.metafun THEN BeginGraphic(d); RETURN END;
   IF d.count = 1 THEN
     PicIO.WriteString("if unknown mppicbaselineskip: mppicbaselineskip := 12bp; fi");
     PicIO.WriteLn;
@@ -296,7 +364,11 @@ BEGIN
   IF PicObjects.LJust IN just THEN PicIO.WriteString(".rt")
   ELSIF PicObjects.RJust IN just THEN PicIO.WriteString(".lft")
   END;
-  PicIO.WriteString("(btex "); PicIO.WriteRope(s); PicIO.WriteString(" etex, (");
+  IF d.metafun THEN
+    PicIO.WriteString("(textext("); WriteString(s); PicIO.WriteString("), (")
+  ELSE
+    PicIO.WriteString("(btex "); PicIO.WriteRope(s); PicIO.WriteString(" etex, (")
+  END;
   WriteNum(c.x * 72); PicIO.WriteChar(","); WriteNum(c.y * 72);
   off := (n - 1) / 2 - k;
   IF PicObjects.Above IN just THEN off := off + 0.5D0
@@ -304,20 +376,27 @@ BEGIN
   END;
   IF off # 0 THEN
     IF off > 0 THEN PicIO.WriteChar("+") END;
-    WriteNum(off); PicIO.WriteString("mppicbaselineskip")
+    WriteNum(off);
+    IF d.metafun THEN PicIO.WriteString("mppicskip")
+    ELSE PicIO.WriteString("mppicbaselineskip")
+    END
   END;
   PicIO.WriteString("));"); PicIO.WriteLn
 END Text;
 
 PROCEDURE (d: Driver) End*;
 BEGIN
-  PicIO.WriteString("endfig;"); PicIO.WriteLn
+  IF ~d.metafun THEN PicIO.WriteString("endfig;")
+  ELSIF d.name # NIL THEN PicIO.WriteString("\stopuseMPgraphic")
+  ELSE PicIO.WriteString("\stopMPcode")
+  END;
+  PicIO.WriteLn
 END End;
 
-(* Ends the output: "end". *)
+(* Ends the output: "end" for plain MetaPost, nothing for MetaFun. *)
 PROCEDURE Finish*(d: Driver);
 BEGIN
-  PicIO.WriteString("end"); PicIO.WriteLn
+  IF ~d.metafun THEN PicIO.WriteString("end"); PicIO.WriteLn END
 END Finish;
 
 END PicMetaPost.

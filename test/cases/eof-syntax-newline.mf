@@ -1,3 +1,0 @@
-% mppic: picture 1 (eof-syntax-newline.pic:1): .PS
-% box
-% box wid

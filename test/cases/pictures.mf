@@ -1,14 +1,24 @@
 Text before the pictures.
-% mppic: picture 1 (pictures.pic:2): .PS 2 3
-% box "one"
-%
-% arrow
-% mppic: end of picture 1 (pictures.pic:6): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((86.4,-28.8)--(86.4,28.8)--(0,28.8)--(0,-28.8)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("one"), (43.2,0));
+interim ahlength := 11.52; interim ahangle := 28.0725;
+drawarrow ((86.4,0)--(144,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
 Between.
-% mppic: picture 2 (pictures.pic:8): .PS
-% circle
-% mppic: end of picture 2 (pictures.pic:10): .PF
-% mppic: picture 3 (pictures.pic:11): .PS
-% ellipse
-% mppic: end of picture 3 (pictures.pic:13): .PY
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw (fullcircle scaled 36 shifted (18,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw (fullcircle xscaled 54 yscaled 36 shifted (27,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
 After, with no final new line.

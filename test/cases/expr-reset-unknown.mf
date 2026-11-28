@@ -1,5 +1,0 @@
-% mppic: picture 1 (expr-reset-unknown.pic:1): .PS
-% reset x y
-% reset boxwid, q
-% print boxwid
-% mppic: end of picture 1 (expr-reset-unknown.pic:5): .PE

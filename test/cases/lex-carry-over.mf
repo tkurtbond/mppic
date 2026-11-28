@@ -3,15 +3,9 @@ A picture given up on while the lexer has read a token ahead (after
 picture, which is read on its own. mppic differs from gpic here
 (decision 29): gpic begins the next picture with that token, and
 reports a syntax error before the token after it.
-% mppic: picture 1 (lex-carry-over.pic:6): .PS
-% print upper + 1
-% mppic: end of picture 1 (lex-carry-over.pic:8): .PE
-% mppic: picture 2 (lex-carry-over.pic:9): .PS
-% print 2
-% mppic: end of picture 2 (lex-carry-over.pic:11): .PE
-% mppic: picture 3 (lex-carry-over.pic:12): .PS
-% box; print last box.upper left
-% mppic: end of picture 3 (lex-carry-over.pic:14): .PE
-% mppic: picture 4 (lex-carry-over.pic:15): .PS
-% Box1: box; print Box1
-% mppic: end of picture 4 (lex-carry-over.pic:17): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

@@ -37,7 +37,9 @@ labels reached through them, `with .A` paths), and Phase 5.4,
 attributes and scaling (dashes, dots, fill, `.PS wid ht`, and the
 corpus compared picture by picture, with `tools/corpus-pending`),
 and Phase 6.1, plain MetaPost (`PicMetaPost`, `--mpost`, `make
-mpost`). Phase 6.2, MetaFun, is next. See PLAN.md's State.
+mpost`), and Phase 6.2, MetaFun, the default (`\startMPcode`,
+`\startuseMPgraphic{figname}`, `textext`, `make context`, `make
+images`). Phase 6.3, text and colour, is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -110,8 +112,6 @@ and names the one that is missing or out of date.
 
 ## Building and testing
 
-`make images` is planned (Phase 6).
-
 - `make` builds `mppic` under `-O2` and `-OC` in `build/O2` and
   `build/OC`.
 - `make test` runs the unit tests (`test/<Name>Test.Mod`, printing
@@ -143,8 +143,17 @@ and names the one that is missing or out of date.
 - `make mpost` (where `mpost` is installed) runs MetaPost on each
   case's `.mp` (`tools/mpostcheck`) and checks that it runs without
   error. It is skipped, with a message, where there is no `mpost`.
-- `make images` (where ConTeXt is installed) typesets the image tests
-  and compares them with committed PNGs.
+- `make context` (where ConTeXt is installed) typesets each case's
+  `.mf` with ConTeXt (`tools/contextcheck`) and checks that it runs
+  without error. It is skipped, with a message, where there is no
+  `context`.
+- `make images` (where ConTeXt, `mpost`, `pdftoppm` and ImageMagick's
+  `magick` are installed) draws each picture in `test/images` with
+  ConTeXt and with `mpost`, at 100 dpi in grey, and compares each
+  image with the PNG committed beside it (`tools/imagecheck`,
+  decision 39): the same size, and a normalised RMSE of at most 0.02.
+  A new image is left in `build/images` to be checked by eye. It is
+  skipped, with a message, where a tool is missing.
 
 ## Exit statuses and halt codes
 

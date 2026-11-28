@@ -1,0 +1,62 @@
+#!/bin/sh
+# contextcheck CONTEXT OUTDIR FILE...
+#
+# Typesets each FILE, mppic's MetaFun output (a case's .mf), with
+# ConTeXt, to check that ConTeXt and MetaFun accept it. Each FILE is
+# put between \starttext and \stoptext, followed by \useMPgraphic{NAME}
+# for each graphic it defines (\startuseMPgraphic{NAME}), in
+# OUTDIR/<name>/<name>.tex, and CONTEXT is run on that there. A file
+# with no graphic in it is not typeset. A file passes if CONTEXT ends
+# with status 0 and writes no error (a line with "> error" or
+# "! " in its log). Prints an "ok   - " or "FAIL - " line for each,
+# with the errors, and exits 1 if any failed.
+#
+# Each run is capped at MEMORYMAX (default 4G) with systemd-run, where
+# there is systemd-run.
+
+if [ $# -lt 2 ]; then
+  echo "usage: contextcheck context outdir file..." >&2
+  exit 2
+fi
+context=$1 outdir=$2
+shift 2
+mkdir -p "$outdir" || exit 2
+case $outdir in /*) ;; *) outdir=$(pwd)/$outdir ;; esac
+
+cap=
+if command -v systemd-run > /dev/null 2>&1 &&
+   systemd-run --user --scope -q -p MemoryMax=1G true > /dev/null 2>&1; then
+  cap="systemd-run --user --scope -q -p MemoryMax=${MEMORYMAX:-4G} -p MemorySwapMax=0"
+fi
+
+failed=0 total=0 skipped=0
+for f in "$@"; do
+  name=$(basename "$f"); name=${name%.*}
+  if ! grep -q -e '^\\startMPcode' -e '^\\startuseMPgraphic{' "$f"; then
+    skipped=$((skipped + 1)); continue
+  fi
+  total=$((total + 1))
+  dir=$outdir/$name
+  rm -rf "$dir"; mkdir -p "$dir" || exit 2
+  {
+    echo '\starttext'
+    cat "$f"
+    echo
+    sed -n 's/^\\startuseMPgraphic{\([^}]*\)}.*/\\useMPgraphic{\1}/p' "$f"
+    echo '\stoptext'
+  } > "$dir/$name.tex"
+  # $cap is split into words on purpose
+  # shellcheck disable=SC2086
+  (cd "$dir" && $cap "$context" --batchmode --nonstopmode "$name.tex") \
+    > "$dir/context.out" 2>&1
+  status=$?
+  if [ $status -eq 0 ] && ! grep -q -e '> error' -e '^! ' "$dir/$name.log" 2>/dev/null; then
+    echo "ok   - $name"
+  else
+    echo "FAIL - $name (status $status)"
+    grep -e '> error' -e '^! ' "$dir/$name.log" 2>/dev/null | head -20
+    failed=$((failed + 1))
+  fi
+done
+echo "$((total - failed)) of $total typeset by ConTeXt ($skipped with no graphic)"
+[ $failed -eq 0 ]

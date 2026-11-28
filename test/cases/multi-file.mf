@@ -1,9 +1,14 @@
-% mppic: picture 1 (whole-file.pic:1)
-% box
-% move
-%
-% arrow
-% mppic: end of picture 1
-% mppic: picture 2 (multi-file.pic:1): .PS
-% box
-% mppic: end of picture 2 (multi-file.pic:3): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((90,0)--(126,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

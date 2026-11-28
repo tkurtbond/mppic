@@ -201,6 +201,22 @@ Made by the user on 2026-11-26, on the questions of §7.
     reads it as pic, which gives `syntax error before '\'` and gives
     up on the picture. mppic is for pictures shared by troff and TeX
     documents, so it reads the line as groff's pic does for troff.
+38. **Under MetaFun, stacked strings are `mppicskip` apart**
+    (2026-11-27; for MetaFun in place of decision 34). `mppicskip` is
+    `mppicbaselineskip` if the document has set it, and otherwise
+    ConTeXt's `LineHeight`, the line height where the graphic is
+    drawn, so that the spacing follows the body font. It is a
+    `vardef`, defined in each graphic, since MetaFun's variables
+    persist from one graphic to the next, and a value set once would
+    keep the first graphic's line height.
+39. **Image tests compare within a tolerance** (2026-11-27). `make
+    images` draws each `test/images/<name>.pic` with ConTeXt
+    (rasterised by `pdftoppm`) and with `mpost` (which writes PNG
+    itself), at 100 dpi, grey, and compares them with the PNGs
+    committed beside it with `magick compare -metric RMSE`: same size,
+    and a normalised RMSE of at most 0.02, so that a small change in
+    a font or rasteriser does not fail them. It is skipped where a
+    tool is missing.
 
 ## Design
 
@@ -475,10 +491,11 @@ assigned.
   below`.
 - Case tests (`.mp`); `mpost` runs every case without error.
 
-### Phase 6.2: MetaFun
+### Phase 6.2: MetaFun [done]
 
 - The MetaFun form, the default: `textext`, `\startMPcode` wrappers or
-  `\startuseMPgraphic{figname}`, named colours (decision 7).
+  `\startuseMPgraphic{figname}` (decision 7); named colours come with
+  colour, in 6.3.
 - Case tests (`.mf`); ConTeXt typesets every case.
 - `make images`: the first image tests.
 - Milestone: the basic figures of `pic.ms` look the same in ConTeXt as
@@ -488,8 +505,9 @@ assigned.
 
 - `--troff-text` (`PicTroff`, decision 6): `\f`, `\s` and the common
   `\(xx` characters.
-- Colours: `colo[u]red`, `outlined`, `shaded`; the table of groff's
-  colours for plain MetaPost (decision 9).
+- Colours: `colo[u]red`, `outlined`, `shaded`; named ConTeXt colours
+  for MetaFun (decision 7), the table of groff's colours for plain
+  MetaPost (decision 9).
 
 ## Phase 7: The language
 
@@ -884,3 +902,38 @@ assigned.
   match groff, 1 differs on purpose; 32 of 52 corpus pictures match,
   20 pending, 0 failed. `make corpus-syntax`: 3 of 3. `make mpost`: 5
   of 5 run without error. No new halt codes.
+- 2026-11-27: Phase 6.2 done. Decisions 38 and 39 (the user's).
+  Written: the MetaFun form in `PicMetaPost` (`NewMetaFun`,
+  `SetName`), now the default. A picture without `figname` is written
+  as `\startMPcode` … `\stopMPcode`, in place; one with a `figname`
+  (the last one given, inside a block too; `PicParser.figname`) as
+  `\startuseMPgraphic{NAME}` … `\stopuseMPgraphic`, for the document
+  to place with `\useMPgraphic{NAME}`. Each graphic defines what it
+  needs, since MetaFun's variables outlive a graphic:
+  `mppiclinewidth` if unknown, `mppicopenhead`, and `mppicskip`, the
+  distance between stacked strings (decision 38: `mppicbaselineskip`
+  if known, else ConTeXt's `LineHeight`). Strings are `textext`, a
+  `"` written as `"&ditto&"`. The lines outside pictures are copied,
+  and a picture that draws nothing or has an error writes nothing
+  (24 cases now have no graphic). New: `tools/contextcheck` and `make
+  context`, which typeset each case's `.mf` with ConTeXt;
+  `tools/imagecheck` and `make images` (decision 39), over three
+  pictures of my own in `test/images`, each drawn through ConTeXt and
+  through `mpost`, which writes PNG itself, and compared with the
+  committed PNGs; cases `mf-figname` and `mf-text`. Named ConTeXt
+  colours moved to Phase 6.3, with colour. The milestone: each of
+  `pic.ms`'s 50 pictures, split into a file of its own outside the
+  repository and with troff's escapes taken out of its strings, was
+  typeset by ConTeXt (the 35 that mppic draws without error) and
+  compared by eye with `groff -Tpdf` at 80 dpi. The basic figures
+  look the same: shapes, lines, arcs, splines, arrowheads,
+  directions, dashes and dots, fills, justified and stacked text, and
+  blocks. What differs is in later phases: rounded and slanted boxes
+  (8.1), colour and `\fB` (6.3); and ConTeXt's text is 12pt where
+  groff's is 10pt. New in GPIC-BUGS.md and `docs/dialect-notes.md`:
+  `figname`. Verified: `make clean; make test` passes under `-O2` and
+  `-OC`: the unit tests and 76 of 76 case tests. `make oracle`: 17 of
+  17 cases match groff, 1 differs on purpose; 32 of 52 corpus
+  pictures match, 20 pending, 0 failed. `make corpus-syntax`: 3 of 3.
+  `make mpost`: 5 of 5. `make context`: 29 of 29 typeset (24 with no
+  graphic). `make images`: 6 of 6. No new halt codes.

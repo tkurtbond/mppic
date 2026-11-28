@@ -1,6 +1,18 @@
-% mppic: picture 1 (place-text.pic:1): .PS
-% "x"; print Here; "x" "y" wid 2; print Here; "x" 3; print Here
-% up; "x" wid 3; print Here; textht = 1; "a" "b"; print Here; "x" ht 3; print Here
-% right; textwid = 1; "x"; print Here; "x" up; print Here
-% box "a" "b"; print Here
-% mppic: end of picture 1 (place-text.pic:6): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+label(textext("x"), (0,0));
+label(textext("x"), (72,0+0.5mppicskip));
+label(textext("y"), (72,0-0.5mppicskip));
+label(textext("x"), (144,0));
+label(textext("x"), (144,0));
+label(textext("a"), (144,72+0.5mppicskip));
+label(textext("b"), (144,72-0.5mppicskip));
+label(textext("x"), (144,252));
+label(textext("x"), (180,360));
+label(textext("x"), (252,360));
+draw ((342,342)--(342,378)--(288,378)--(288,342)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("a"), (315,360+0.5mppicskip));
+label(textext("b"), (315,360-0.5mppicskip));
+\stopMPcode

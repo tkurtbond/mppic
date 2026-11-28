@@ -1,0 +1,15 @@
+% figname names the MetaFun graphic: the last one a picture gives wins,
+% one inside a block counts, and the next picture is not named.
+.PS
+figname = first
+box "A"
+figname = second
+.PE
+\useMPgraphic{second}
+.PS
+[ figname = inner; circle "B" ]
+.PE
+\useMPgraphic{inner}
+.PS
+ellipse "C"
+.PE

@@ -1,0 +1,8 @@
+.PS
+box "box"; arrow; circle "circle"; arrow; ellipse "ellipse"
+arc -> from last ellipse.s to 1st box.s
+line from 1st box.n up 0.3i then right 1i
+spline -> right 0.5i then down 0.3i then right 0.5i
+B: [ box wid 0.4i ht 0.3i; move; box wid 0.4i ht 0.3i ] with .nw at last ellipse.ne + (0.3i, 0)
+arrow <-> from B.s down 0.4i
+.PE

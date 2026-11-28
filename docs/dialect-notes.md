@@ -119,6 +119,13 @@ settled by running groff, is `docs/grammar.md`. In short:
   line, so they come before a syntax error at the end of the picture
   if the file has no final new line, and after it if it has one.
   (`eof-syntax`, `eof-syntax-newline`)
+- **`figname = NAME`** may come anywhere in a picture, inside a block
+  `[ ]` too, and the last one names the picture. NAME is a name or a
+  label. groff uses it only when it writes TeX (`-t`), as the name of
+  the box the picture is stored in, and accepts it silently when it
+  writes troff. mppic names the MetaFun graphic with it
+  (`\startuseMPgraphic{NAME}`), and plain MetaPost ignores it.
+  (`mf-figname`)
 
 ### Expressions and variables
 
@@ -515,7 +522,7 @@ The first three are decision 10 (PLAN.md). The next two, decisions 22
 and 23, follow C where glibc does not, and keep a NUL out of a
 message. The next two are decisions 24 and 29, and the rest avoid
 what look like groff's bugs, or follow `pic.pdf` where groff's reading
-is that of C's library.
+is that of C's library, except the last, which is decision 10.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -577,6 +584,13 @@ is that of C's library.
   none for a line, box, polygon, circle or arc, but a dashed ellipse
   whole and a dotted one as a few strokes that do not follow it.
   A spline, which gpic never dashes, is drawn whole by both.
+- **A picture is drawn where it is, unless it has a `figname`.**
+  gpic, writing TeX, stores every picture in a box, `\graph` or its
+  `figname`, and never places it: the document places it. mppic's
+  MetaFun puts a picture without `figname` in `\startMPcode` …
+  `\stopMPcode`, which draws it where it was, and defines one with a
+  `figname` as `\startuseMPgraphic{NAME}`, which the document places
+  with `\useMPgraphic{NAME}`. (`mf-figname`)
 
 Where mppic does not yet do what gpic does, until later phases (each is
 in `docs/grammar.md`, "Where mppic differs from groff"):

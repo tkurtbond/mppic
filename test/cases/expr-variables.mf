@@ -1,15 +1,5 @@
-% mppic: picture 1 (expr-variables.pic:1): .PS
-% x = 2; x := x*3; print x
-% { y = 2 }; print y
-% w = 5; [ w := 3 ]; print w
-% v = 5; [ v = 3 ]; print v
-% scale = 2; print boxht; print linewid; [ scale = 3 ]; print boxht
-% boxht = 3; reset boxht; print boxht; reset; print boxht; print scale
-% print linewid; print movewid; print arrowhead; print linethick
-% mppic: end of picture 1 (expr-variables.pic:9): .PE
-% mppic: picture 2 (expr-variables.pic:10): .PS
-% [ z = 2 ]; print z
-% mppic: end of picture 2 (expr-variables.pic:12): .PE
-% mppic: picture 3 (expr-variables.pic:13): .PS
-% print x
-% mppic: end of picture 3 (expr-variables.pic:15): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+\stopMPcode

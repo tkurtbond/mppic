@@ -24,6 +24,14 @@
 # *.mp (tools/mpostcheck), and checks that it runs without error. It is
 # skipped where there is no mpost.
 #
+# `make context` typesets each case's MetaFun, test/cases/*.mf, with
+# ConTeXt (tools/contextcheck), and checks that it typesets without
+# error. `make images` (tools/imagecheck) draws each image test,
+# test/images/<name>.pic, with ConTeXt and with mpost, and compares the
+# images with the PNGs committed beside it, within a tolerance. Both are
+# skipped where ConTeXt (and for images mpost, pdftoppm and magick) is
+# missing. CONTEXT names ConTeXt's context.
+#
 # The libraries mppic uses (Ropes, ArgParser) are found in $(POCLIBDIR),
 # ~/.local/lib/poc by default, where their own makefiles install them;
 # tools/checklibs checks that they are there, for both models, and were
@@ -54,7 +62,7 @@ SRCS := $(wildcard src/*.Mod)
 TESTS := $(patsubst test/%.Mod,%,$(wildcard test/*Test.Mod))
 CASES := $(wildcard test/cases/*)
 
-.PHONY: all test test-o2 test-oc corpus-syntax oracle mpost clean FORCE
+.PHONY: all test test-o2 test-oc corpus-syntax oracle mpost context images clean FORCE
 .SECONDEXPANSION:
 
 all: $(MODELS:%=$(BUILD)/%/mppic)
@@ -126,6 +134,23 @@ ifeq ($(shell command -v $(MPOST)),)
 	@echo "mpost: skipped: no $(MPOST)"
 else
 	tools/mpostcheck $(MPOST) $(BUILD)/mpost $(MPFILES)
+endif
+
+CONTEXT ?= context
+MFFILES := $(wildcard test/cases/*.mf)
+
+context: $(BUILD)/O2/mppic
+ifeq ($(shell command -v $(CONTEXT)),)
+	@echo "context: skipped: no $(CONTEXT)"
+else
+	tools/contextcheck $(CONTEXT) $(BUILD)/context $(MFFILES)
+endif
+
+images: $(BUILD)/O2/mppic
+ifeq ($(and $(shell command -v $(CONTEXT)),$(shell command -v $(MPOST)),$(shell command -v pdftoppm),$(shell command -v magick)),)
+	@echo "images: skipped: no $(CONTEXT), $(MPOST), pdftoppm or magick"
+else
+	tools/imagecheck $(BUILD)/O2/mppic $(CONTEXT) $(MPOST) $(BUILD)/images test/images
 endif
 
 clean:

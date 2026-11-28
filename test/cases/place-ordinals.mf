@@ -1,70 +1,31 @@
-% mppic: picture 1 (place-ordinals.pic:1): .PS
-% box; box; box; x = 2
-% print 1st box " " 2nd box " " 3rd box " " last box " " 2nd last box " " 3rd last box
-% print `x'th box " " `x-1'th box " " `x+0.9'th box " " `x'th last box
-% line; line ->; arrow; spline; "x"; box "y"
-% print last line " " 2nd last line " " last arrow " " last spline " " last ""
-% mppic: end of picture 1 (place-ordinals.pic:7): .PE
-% mppic: picture 2 (place-ordinals.pic:8): .PS
-% box; box; print 3rd box
-% mppic: end of picture 2 (place-ordinals.pic:10): .PE
-% mppic: picture 3 (place-ordinals.pic:11): .PS
-% box; print 2nd last box
-% mppic: end of picture 3 (place-ordinals.pic:13): .PE
-% mppic: picture 4 (place-ordinals.pic:14): .PS
-% print last circle
-% mppic: end of picture 4 (place-ordinals.pic:16): .PE
-% mppic: picture 5 (place-ordinals.pic:17): .PS
-% box; print `0.9'th box
-% mppic: end of picture 5 (place-ordinals.pic:19): .PE
-% mppic: picture 6 (place-ordinals.pic:20): .PS
-% print `-1'th box
-% mppic: end of picture 6 (place-ordinals.pic:22): .PE
-% mppic: picture 7 (place-ordinals.pic:23): .PS
-% print `-21'th box
-% mppic: end of picture 7 (place-ordinals.pic:25): .PE
-% mppic: picture 8 (place-ordinals.pic:26): .PS
-% print `1e10'th box
-% mppic: end of picture 8 (place-ordinals.pic:28): .PE
-% mppic: picture 9 (place-ordinals.pic:29): .PS
-% print `111'th box
-% mppic: end of picture 9 (place-ordinals.pic:31): .PE
-% mppic: picture 10 (place-ordinals.pic:32): .PS
-% print `112'th box
-% mppic: end of picture 10 (place-ordinals.pic:34): .PE
-% mppic: picture 11 (place-ordinals.pic:35): .PS
-% print `12'th box
-% mppic: end of picture 11 (place-ordinals.pic:37): .PE
-% mppic: picture 12 (place-ordinals.pic:38): .PS
-% print `23'th box
-% mppic: end of picture 12 (place-ordinals.pic:40): .PE
-% mppic: picture 13 (place-ordinals.pic:41): .PS
-% [box]; print last box
-% mppic: end of picture 13 (place-ordinals.pic:43): .PE
-% mppic: picture 14 (place-ordinals.pic:44): .PS
-% box; [print last box]
-% mppic: end of picture 14 (place-ordinals.pic:46): .PE
-% mppic: picture 15 (place-ordinals.pic:47): .PS
-% box "x"; print last ""
-% mppic: end of picture 15 (place-ordinals.pic:49): .PE
-% mppic: picture 16 (place-ordinals.pic:50): .PS
-% line ->; print last arrow
-% mppic: end of picture 16 (place-ordinals.pic:52): .PE
-% mppic: picture 17 (place-ordinals.pic:53): .PS
-% arrow; print last line
-% mppic: end of picture 17 (place-ordinals.pic:55): .PE
-% mppic: picture 18 (place-ordinals.pic:56): .PS
-% box; polygon; ellipse
-% mppic: end of picture 18 (place-ordinals.pic:58): .PE
-% mppic: picture 19 (place-ordinals.pic:59): .PS
-% print last ellipse " " 1st polygon
-% mppic: end of picture 19 (place-ordinals.pic:61): .PE
-% mppic: picture 20 (place-ordinals.pic:62): .PS
-% print 1st arc
-% mppic: end of picture 20 (place-ordinals.pic:64): .PE
-% mppic: picture 21 (place-ordinals.pic:65): .PS
-% print 1st spline
-% mppic: end of picture 21 (place-ordinals.pic:67): .PE
-% mppic: picture 22 (place-ordinals.pic:68): .PS
-% box; print last move
-% mppic: end of picture 22 (place-ordinals.pic:70): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((108,-18)--(108,18)--(54,18)--(54,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((162,-18)--(162,18)--(108,18)--(108,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((162,0)--(198,0)) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((198,0)--(234,0)) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((234,0)--(270,0)) withpen pencircle scaled mppiclinewidth;
+draw ((270,0)--(306,0)) withpen pencircle scaled mppiclinewidth;
+label(textext("x"), (306,0));
+draw ((360,-18)--(360,18)--(306,18)--(306,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("y"), (333,0));
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((54,0)--(90,0)--cycle) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle xscaled 54 yscaled 36 shifted (117,0)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

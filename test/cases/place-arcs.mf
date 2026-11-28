@@ -1,11 +1,25 @@
-% mppic: picture 1 (place-arcs.pic:1): .PS
-% arc; print Here; arc; print Here; arc; print Here; arc; print Here; box; print Here
-% mppic: end of picture 1 (place-arcs.pic:3): .PE
-% mppic: picture 2 (place-arcs.pic:4): .PS
-% arc rad 1; arc; print Here
-% arc up; print Here; box; print Here
-% arc up left; print Here; arc up 3; print Here
-% arc diam 4 rad 1; print Here; arc rad 1 diam 4; print Here
-% arc ht 2 wid 2; print Here
-% arcrad = 1; arc; print Here
-% mppic: end of picture 2 (place-arcs.pic:11): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)..controls (9.9411,0) and (18,8.0589)..(18,18)) withpen pencircle scaled mppiclinewidth;
+draw ((18,18)..controls (18,27.9411) and (9.9411,36)..(0,36)) withpen pencircle scaled mppiclinewidth;
+draw ((0,36)..controls (-9.9411,36) and (-18,27.9411)..(-18,18)) withpen pencircle scaled mppiclinewidth;
+draw ((-18,18)..controls (-18,8.0589) and (-9.9411,0)..(0,0)) withpen pencircle scaled mppiclinewidth;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((0,0)..controls (39.7645,0) and (72,32.2355)..(72,72)) withpen pencircle scaled mppiclinewidth;
+draw ((72,72)..controls (72,81.9411) and (63.9411,90)..(54,90)) withpen pencircle scaled mppiclinewidth;
+draw ((54,90)..controls (54,99.9411) and (45.9411,108)..(36,108)) withpen pencircle scaled mppiclinewidth;
+draw ((36,90)--(36,126)--(-18,126)--(-18,90)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((-18,108)..controls (-27.9411,108) and (-36,99.9411)..(-36,90)) withpen pencircle scaled mppiclinewidth;
+draw ((-36,90)..controls (-36,99.9411) and (-44.0589,108)..(-54,108)) withpen pencircle scaled mppiclinewidth;
+draw ((-54,108)..controls (-93.7645,108) and (-126,75.7645)..(-126,36)) withpen pencircle scaled mppiclinewidth;
+draw ((-126,36)..controls (-126,-43.529) and (-61.529,-108)..(18,-108)) withpen pencircle scaled mppiclinewidth;
+draw ((18,-108)..controls (27.9411,-108) and (36,-99.9411)..(36,-90)) withpen pencircle scaled mppiclinewidth;
+draw ((36,-90)..controls (36,-50.2355) and (3.7645,-18)..(-36,-18)) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

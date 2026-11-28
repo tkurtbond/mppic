@@ -1,23 +1,12 @@
 Syntax errors: each is reported as gpic reports it, and gives up
 on its picture only.
-% mppic: picture 1 (syntax-errors.pic:3): .PS
-% box with 1 at 0,0
-% mppic: end of picture 1 (syntax-errors.pic:5): .PE
-% mppic: picture 2 (syntax-errors.pic:6): .PS
-% box wid
-% mppic: end of picture 2 (syntax-errors.pic:8): .PE
-% mppic: picture 3 (syntax-errors.pic:9): .PS
-% {box
-% mppic: end of picture 3 (syntax-errors.pic:11): .PE
-% mppic: picture 4 (syntax-errors.pic:12): .PS
-% for i := 1 to 2 do {box}
-% mppic: end of picture 4 (syntax-errors.pic:14): .PE
-% mppic: picture 5 (syntax-errors.pic:15): .PS
-% print 1 < 2
-% mppic: end of picture 5 (syntax-errors.pic:17): .PE
-% mppic: picture 6 (syntax-errors.pic:18): .PS
-% x = "a" && 1
-% mppic: end of picture 6 (syntax-errors.pic:20): .PE
-% mppic: picture 7 (syntax-errors.pic:21): .PS
-% box; arrow; circle "c" at last box.ne + (0.5, 0.5)
-% mppic: end of picture 7 (syntax-errors.pic:23): .PE
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((54,0)--(90,0)) withpen pencircle scaled mppiclinewidth;
+draw (fullcircle scaled 36 shifted (90,54)) withpen pencircle scaled mppiclinewidth;
+label(textext("c"), (90,54));
+\stopMPcode

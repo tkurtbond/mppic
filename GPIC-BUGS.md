@@ -197,6 +197,13 @@ others, as each entry says.
   with only a new line before `]`, labelled or not, give a syntax
   error before the `}` or `]`; `{ x = 1 }` is accepted. mppic copies
   it. (`syntax-empty-blocks`, `place-labels`)
+- **`figname` is TeX's alone, but is accepted everywhere.** It names
+  the box gpic stores the picture in when it writes TeX; writing
+  troff, gpic accepts it silently and does nothing with it. It may
+  be given inside a block `[ ]`, where it still names the whole
+  picture, and the last one given wins. mppic copies this, and uses
+  it for the MetaFun graphic's name. CSTR 116 has no `figname`.
+  (`mf-figname`)
 
 ### Numbers and expressions
 
