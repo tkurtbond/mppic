@@ -1,0 +1,32 @@
+Macros: arguments, and the $ numbers put in a macro's text.
+.PS
+define m {print "[$1][$2]"}
+m(a,b)
+m( a b )
+m
+m (5)
+m(f(1,2))
+m((1,2),x)
+define s {print $1; print $2}
+s(")", ",(")
+s("a\"b,c", "(")
+m(m(1))
+define c {print "[$1]"; print 1 + $2}
+c(1 # not a comment, 2
+)
+.PE
+.PS
+define m {print "[$01][$001][$0][$9][$a][$][$$][$$1]"}
+m(x)
+.PE
+.PS
+define m {print "x"; n(2,$1)}
+define n {print "[$1][$2]"}
+m(a)
+.PE
+.PS
+define m %print "[$1]"%; m(percent)
+define m {print "redefined [$1]"} m(same line)
+undef m; undef never_defined
+define m {if $1 > 0 then {print $1; m($1-1)}}; m(3)
+.PE

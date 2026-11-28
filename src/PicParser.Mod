@@ -21,14 +21,13 @@ MODULE PicParser;
 
    Objects are placed as they are parsed (PicObjects), so Here and
    places are known, unless something not followed yet ("plot", a
-   macro's body passed by) has lost them. A "[ ]" block is laid out by itself,
+   body passed by) has lost them. A "[ ]" block is laid out by itself,
    then placed (Block), and a "with" that names a place in it is found
    once its attributes are read (ResolveWith). Labels are bound as gpic binds them, after the command
    they label (Labelled). Once a value not known is used, no semantic
    error is reported for the rest of the picture (the picture is
    "inexact"). So for the rest of the run after a body that gpic would
-   run and this parser passes by ("copy"'s), or a macro's use: they may
-   assign variables.
+   run and this parser passes by ("copy"'s): it may assign variables.
 
    Bodies (after "then", "else", "do", "sh", "thru" and a macro's name)
    are read whole and not parsed: groff parses them only when it runs
@@ -37,11 +36,12 @@ MODULE PicParser;
    read, the body, and a new line, is pushed as input (PicInput.
    PushBody) and read as if it followed that token, so that a body
    may close a "[ ]" or "{ }" the command is in, or open one (If,
-   For, Loop). Macros are not expanded yet (Phase 7.2): define and
-   undef are followed, and at the first use of a defined macro the
-   rest of the picture is not checked. Nor is the rest of a picture
-   after "copy thru" with no file, whose data lines follow it (Phase
-   7.3). *)
+   For, Loop). A macro's use is expanded wherever a token is read
+   (Lex), as gpic expands it: its text, with its arguments put in
+   (PicLexer.ReadArgs, PicLexer.Substitute), is pushed as input in its
+   place, with no new line after it. The rest of a picture after "copy
+   thru" with no file, whose data lines follow it, is not checked yet
+   (Phase 7.3). *)
 
 IMPORT Ropes, PicIO, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
   PicFormat, PicSprintf, PicObjects;
@@ -85,7 +85,9 @@ TYPE
   END;
 
   Macro = POINTER TO MacroDesc;
-  MacroDesc = RECORD (PicTables.EntryDesc) END;
+  MacroDesc = RECORD (PicTables.EntryDesc)
+    body: Ropes.Rope  (* its text *)
+  END;
 
   (* A "[ ]" block that is open *)
   Open = POINTER TO OpenDesc;
@@ -211,21 +213,41 @@ BEGIN
   RETURN (kind = PicLexer.Variable) OR (kind = PicLexer.Label)
 END IsName;
 
+(* Reads the next token into t, expanding each macro's use: its text,
+   with its arguments if a "(" follows its name, is pushed as input
+   (no new line is added, unlike a body), and read in its place. *)
+PROCEDURE Lex(VAR t: PicLexer.Token);
+  VAR e: PicTables.Entry; text: Ropes.Rope; args: PicLexer.Args; n: INTEGER;
+BEGIN
+  PicLexer.Next(t);
+  LOOP
+    IF ~IsName(t.kind) THEN EXIT END;
+    e := PicTables.Find(macros, t.text);
+    IF e = NIL THEN EXIT END;
+    text := e(Macro).body;
+    IF PicLexer.ArgsFollow() THEN
+      PicLexer.ReadArgs(args, n); text := PicLexer.Substitute(text, args, n)
+    END;
+    PicInput.DropSpent;
+    IF text # NIL THEN PicInput.PushBody(text, NIL) END;
+    PicLexer.Next(t)
+  END
+END Lex;
+
 (* Moves to the next token, without looking for a macro's use. *)
 PROCEDURE AdvanceRaw;
 BEGIN
   IF quit THEN tok.kind := PicLexer.EOF
-  ELSIF haveAhead THEN tok := ahead; haveAhead := FALSE
-  ELSE PicLexer.Next(tok)
+  ELSE ASSERT(~haveAhead, peekedBody); PicLexer.Next(tok)
   END
 END AdvanceRaw;
 
-(* Moves to the next token; stops at a macro's use. *)
+(* Moves to the next token, expanding macros (Lex). *)
 PROCEDURE Advance;
 BEGIN
-  AdvanceRaw;
-  IF IsName(tok.kind) & (PicTables.Find(macros, tok.text) # NIL) THEN
-    passed := TRUE; Stop
+  IF quit THEN tok.kind := PicLexer.EOF
+  ELSIF haveAhead THEN tok := ahead; haveAhead := FALSE
+  ELSE Lex(tok)
   END
 END Advance;
 
@@ -233,7 +255,7 @@ END Advance;
 PROCEDURE Peek(): INTEGER;
 BEGIN
   IF quit THEN RETURN PicLexer.EOF END;
-  IF ~haveAhead THEN PicLexer.Next(ahead); haveAhead := TRUE END;
+  IF ~haveAhead THEN Lex(ahead); haveAhead := TRUE END;
   RETURN ahead.kind
 END Peek;
 
@@ -1274,8 +1296,8 @@ BEGIN
     name := tok.text; AdvanceBody;
     IF tok.kind = PicLexer.Bad THEN Stop
     ELSE
-      IF ~quit & (PicTables.Find(macros, name) = NIL) THEN
-        NEW(m); PicTables.Put(macros, name, m)
+      IF ~quit THEN
+        NEW(m); m.body := tok.text; PicTables.Put(macros, name, m)
       END;
       ExpectBody
     END
@@ -1301,7 +1323,7 @@ BEGIN
   IF tok.kind # PicLexer.Thru THEN SyntaxError; RETURN END;
   ASSERT(~haveAhead, peekedBody);
   PicLexer.ReadThru(tok, macros);
-  IF (tok.kind = PicLexer.Body) OR IsName(tok.kind) THEN AdvanceRaw ELSE SyntaxError END;
+  IF (tok.kind = PicLexer.Body) OR IsName(tok.kind) THEN Advance ELSE SyntaxError END;
   IF tok.kind = PicLexer.Until THEN Advance; Text(r) END;
   passed := TRUE;
   IF ~file THEN Stop END  (* the data lines follow: Phase 7.3 *)

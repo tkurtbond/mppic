@@ -1,0 +1,11 @@
+Macros: objects, labels and blocks drawn through them.
+.PS
+define row {if $1 > 0 then {box wid $2 ht $3; row($1-1,$2,$3)}}
+define Here_ {B}
+row(3, 0.5, 0.25)
+B: circle rad 0.2 at last box.s - (0, 0.5)
+define blk {[ box "in"; C: circle rad 0.1 ]}
+K: blk with .C at Here_.e + (0.5, 0)
+arrow from B.e to K.C
+for i = 1 to 2 do {row(1, i/4, i/4)}
+.PE

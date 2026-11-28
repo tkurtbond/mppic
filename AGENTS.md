@@ -41,8 +41,9 @@ mpost`), and Phase 6.2, MetaFun, the default (`\startMPcode`,
 `\startuseMPgraphic{figname}`, `textext`, `make context`, `make
 images`), and Phase 6.3, text and colour (`PicColours`, `PicTroff`,
 `--troff-text`), and Phase 7.1, `for` and `if` (bodies run as input,
-`PicInput.PushBody`). Phase 7.2, macros, is next. See PLAN.md's
-State.
+`PicInput.PushBody`), and Phase 7.2, macros (expanded in
+`PicParser.Lex`, `PicLexer.ReadArgs`, `PicLexer.Substitute`). Phase
+7.3 is next. See PLAN.md's State.
 
 ## Reference material
 
@@ -135,7 +136,9 @@ and names the one that is missing or out of date.
   from groff's drawing (`tools/groffdump`) and compares them with
   mppic's within a tolerance (`tools/dumpcmp`, decision 17), over each
   case with a `.dump`, which must match, and the GPL corpus read in
-  place, picture by picture, where every picture must match except
+  place, picture by picture (each run after the pictures before it
+  in its input, so that their macros are defined, decision 44), where
+  every picture must match except
   those listed, with their phase, in `tools/corpus-pending`
   (decision 30): an unlisted difference fails, and so does a listed
   picture that matches. A new `.dump` is

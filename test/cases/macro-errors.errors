@@ -1,0 +1,20 @@
+[1]
+mppic:macro-errors.pic:10: warning: pic supports at most 32 macro arguments; ignoring excess
+[1][2]
+mppic:macro-errors.pic:16: error: invalid macro argument number $99
+mppic:macro-errors.pic:16: error: invalid macro argument number $0100
+[1][][]
+mppic:macro-errors.pic:21: error: end of input while scanning macro arguments
+[1][ 2]
+mppic:macro-errors.pic:26: error: end of input while scanning macro arguments
+[]
+mppic:macro-errors.pic:29: error: syntax error before ';'
+mppic:macro-errors.pic:29: error: giving up on this picture
+a
+mppic:macro-errors.pic:36: error: division by zero
+mppic:macro-errors.pic:36: error: giving up on this picture
+a
+mppic:macro-errors.pic:40: error: syntax error before 'print'
+mppic:macro-errors.pic:40: error: giving up on this picture
+mppic:macro-errors.pic:44: error: syntax error before newline
+mppic:macro-errors.pic:44: error: giving up on this picture

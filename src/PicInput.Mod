@@ -5,8 +5,8 @@ MODULE PicInput;
    the number of its current line. The lexer reads the source on top
    of the stack, a character at a time; when that is used up it is
    popped (Pop) and the one under it is read again. A picture is one
-   source; the body of an "if" or a "for" loop, or a macro's (Phase
-   7.2), is pushed on top of it as another (PushBody). A body has the
+   source; the body of an "if" or a "for" loop, or a macro's text, is
+   pushed on top of it as another (PushBody). A body has the
    name of the source it was pushed on and, as in gpic, its line: the
    lines in a body are not counted, and a message about it is given
    the line the source under it has reached. When a body is used up
@@ -128,6 +128,14 @@ BEGIN
     IF s.body # NIL THEN s.body.Ended END
   END
 END Pop;
+
+(* Pops the sources on top, but not the last, that are used up and were
+   not pushed with a Body: before a macro's text is pushed, so that a
+   macro that ends by using itself does not pile up sources. *)
+PROCEDURE DropSpent*;
+BEGIN
+  WHILE (depth > 1) & (top.body = NIL) & (top.it.Pos() >= top.len) DO Pop END
+END DropSpent;
 
 (* Drops every source. *)
 PROCEDURE Clear*;

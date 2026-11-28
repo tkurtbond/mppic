@@ -601,6 +601,71 @@ nothing):
   `sprintf`, and the result may be combined with `&&`, `||` and `!`.
   Empty bodies (`{}`, `X X`) do nothing. (`if-else`)
 
+### Macros
+
+`pic.pdf` (§14) says that a macro is used as `name(arg1, ...)`, with
+up to 32 arguments put in for `$1`, `$2` ..., that arguments are text,
+not tokens (`jumper( 1 )` gives `" 1 "`), that a pair in parentheses
+is one argument, and that macros last from picture to picture until
+`undef`. What it does not say, groff 1.25 does as follows; each is
+pinned by `macro-args`, `macro-errors` or `macro-draw`.
+
+- **Arguments need `(` right after the name.** `m (5)` uses `m` with
+  none, and `(5)` is read after its text. A use without arguments
+  leaves its text as it is: `$1` stays `$1`. Only the source the name
+  is in is looked at, so a name that ends a macro's text takes no
+  arguments from the text after the use.
+- **Arguments are text, as written**: `m( a b )` gives ` a b `, with
+  its blanks. They are split at a `,` outside parentheses and
+  strings; parentheses nest (`m(f(1,2))` is one argument) and a string
+  is skipped whole, `\"` and all (`m(")", ",(")` is two). New lines,
+  `\`-new lines and `#` are kept as they are: a comment is not one
+  inside arguments. Arguments are not expanded when read: `m(m(1))`
+  gives the argument `m(1)`, which is expanded, if at all, where the
+  text uses it.
+- **`$` and digits** are replaced everywhere in the text, inside
+  strings too, and all the digits are read: `$01` and `$001` are `$1`.
+  `$0`, and a number up to 32 with no argument, give nothing, with no
+  message. A number above 32 gives `invalid macro argument number $N`,
+  with N as written (`$0100`), once for each, which does not count
+  towards the exit status, and is replaced by nothing. A `$` not
+  followed by a digit stays: `$a`, `$$`; `$$1` is `$` and the first
+  argument.
+- **Arguments may run past the end of the text they began in**, into
+  the input under it: with `define n {m(1}`, `n,2)` gives `m` the
+  arguments `1` and `2`. Reading them ends a `for` loop's pass, and
+  the next pass is read on: `for i = 1 to 2 do { m(i}` then `)` never
+  closes them, since pass 2 opens another `(`. (GPIC-BUGS.md §3)
+- **More than 32 arguments**: the rest are dropped, with
+  `warning: pic supports at most 32 macro arguments; ignoring excess`,
+  once, at the line of the `,` or `)` that ends the 33rd.
+- **The end of the picture inside arguments** is
+  `end of input while scanning macro arguments`, at the `.PE` line,
+  not counted towards the exit status. The arguments finished are
+  kept, the one not finished is dropped, and the macro is expanded:
+  `m(1, 2` gives `[1][]`, and `m(1, (2` too.
+- **No new line is added after a macro's text**, unlike the body of
+  `if` or `for`, so `m(1)m(2)` is two uses, and a use must be
+  followed by a separator where a statement would be: `m print "b"`
+  runs `m` and is then a syntax error before `print`.
+- **Errors in a macro's text are reported at the line of the use**,
+  as in a body: its own lines are not counted. With arguments over
+  several lines, that is the line of the `)`.
+- **A name is a macro wherever a token is read**: in an expression
+  (`define two {2}; print two*3`), as a label (`define Foo {Bar}`
+  makes `Foo.x` `Bar.x`), as a `for` loop's variable, and after a
+  label (`A: m`, with `m` a box, names the box). Not right after
+  `define` and `undef`, which take the name itself, nor in a string.
+- **`define` may be used in a macro**, and replaces a macro of the
+  same name. `undef` of a name that is not a macro does nothing.
+- **Recursion has no limit**: `define m {if $1 > 0 then {...;
+  m($1-1)}}` counts down. `define m {m}` runs for ever in groff, in
+  constant memory, so a macro's used-up text is dropped before the
+  next is read; mppic does the same (`PicInput.DropSpent`).
+- **The token read ahead is expanded too**: after `if 1 then {print
+  "a"}`, a use of `m` on the same line is expanded before the body
+  runs, and its first token is the syntax error.
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -729,8 +794,7 @@ in `docs/grammar.md`, "Where mppic differs from groff"):
   no error that evaluation finds (division by zero, `there is no ...`
   and the like) for the rest of it, and `print` writes 0 for it.
   (`place-inexact`)
-- **`copy` and macro uses** are passed by, not run, until Phases 7.2
-  and 7.3; after the first, mppic reports no error that evaluation
-  finds for the rest of the run, since the variables may not have the
-  values gpic would give them.
-- **Macro uses** are not checked until Phase 7.2 expands them.
+- **`copy`** is passed by, not run, until Phase 7.3; after the
+  first, mppic reports no error that evaluation finds for the rest of
+  the run, since the variables may not have the values gpic would
+  give them.

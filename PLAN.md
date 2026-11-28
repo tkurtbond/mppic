@@ -243,6 +243,13 @@ Made by the user on 2026-11-26, on the questions of §7.
     `#`, `$`, `%`, `&`, `_`, `{`, `}`, `~`, `^` and `\` are ordinary
     in troff text, and are written so that TeX prints them. Without
     `--troff-text` text still goes to TeX untouched (decision 6).
+44. **The oracle runs each corpus picture after the pictures before
+    it** (2026-11-27; it refines decision 30). Each corpus picture's
+    file holds the pictures before it in the same input, then the
+    picture, so that it runs with the macros they define; only its
+    own part of each dump is compared (the pictures after those the
+    file before it gave). Seven pictures of `pic.ms` use macros from
+    earlier ones and could not be compared alone.
 
 ## Design
 
@@ -544,7 +551,7 @@ assigned.
   comparison. (The plan said "the fuzzy end test"; groff's turned out
   to be exact, and mppic follows groff: see State, 2026-11-27.)
 
-### Phase 7.2: Macros
+### Phase 7.2: Macros [done]
 
 - `define` with any delimiter, `undef`, `$1` to `$32`, arguments with
   nested parentheses and strings; every case recorded where `pic.pdf`
@@ -1035,3 +1042,37 @@ assigned.
   purpose; 34 of 52 corpus pictures match, 18 pending, 0 failed. `make
   corpus-syntax`: 3 of 3. `make mpost`: 8 of 8. `make context`: 34 of
   34 typeset (27 with no graphic). `make images`: 10 of 10.
+- 2026-11-27: Phase 7.2 done. Macros are expanded as gpic expands
+  them, in the lexer: wherever the parser reads a token, also the one
+  it reads ahead (`PicParser.Lex`), a name that is a macro is
+  replaced by its text, with its arguments put in when a `(` follows
+  the name at once (`PicLexer.ReadArgs`, `PicLexer.Substitute`), and
+  the text is pushed as input with no new line added. Arguments are
+  text, split at `,` outside parentheses and strings, and are read on
+  past the end of the source they began in; `$` and digits are
+  replaced everywhere; more than 32 arguments, a number above 32 and
+  the end of the picture inside arguments are reported as groff
+  reports them. A macro's used-up text is dropped before the next is
+  pushed (`PicInput.DropSpent`), so recursion in tail position does
+  not pile up sources. `define` now keeps the text, and replaces a
+  macro; a macro's use no longer stops the checking of a picture.
+  Each rule was found by running groff 1.25.0 as a black box, then
+  checked by running both programs on 46 probes, message for message
+  and status for status: all agree. Decision 44 (the user's): the
+  oracle runs each corpus picture after the pictures before it in its
+  input, since seven `pic.ms` pictures use macros defined in earlier
+  ones. New: cases `macro-args`, `macro-errors` and `macro-draw`
+  (with a `.dump`), whose messages and statuses are groff's, and
+  `macros` updated, now with a `.dump`; the "Macros" sections of
+  `docs/dialect-notes.md` and GPIC-BUGS.md §3 (checked against CSTR
+  116 §10, which agrees with groff where it speaks, so nothing in
+  §4); `docs/grammar.md` on uses and arguments. No new halt code.
+  Twelve `pic.ms` pictures and groff's macro-argument test now match
+  groff; `pic.ms` 48 and 49 now differ only in rounded and slanted
+  boxes, and are listed for Phase 8.1. Verified: `make clean; make
+  test` passes under `-O2` and `-OC`: the unit tests and 94 of 94
+  case tests. `make oracle`: 21 of 21 cases match groff, 1 differs on
+  purpose; 47 of 52 corpus pictures match, 5 pending (all Phase 8.1),
+  0 failed. `make corpus-syntax`: 3 of 3. `make mpost`: 8 of 8. `make
+  context`: 36 of 36 typeset (28 with no graphic). `make images`: 10
+  of 10.

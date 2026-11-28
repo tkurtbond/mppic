@@ -275,6 +275,37 @@ these, so none is in §4.
   loop. After a syntax error in the body, it is still written, after
   `giving up on this picture`. mppic copies both. (`for-block`)
 
+### Macros
+
+Checked against CSTR 116 (§10, and its grammar's `define`) on
+2026-11-27. It agrees with groff on what it says: arguments in
+parentheses, missing ones empty, a pair in parentheses as one
+argument, definitions lasting from picture to picture. It says
+nothing on any of these, so none is in §4.
+
+- **Arguments are read past the end of the macro's text they began
+  in**, into the input under it, and through the passes of a `for`
+  loop: `for i = 1 to 2 do { m(i}` then `)` ends with `end of input
+  while scanning macro arguments`, since each pass opens another `(`.
+  mppic copies it. (`macro-errors`)
+- **No new line is added after a macro's text**, though one is added
+  after the body of `if` or `for`. So `m(1)m(2)` is two uses, and
+  `define m {print 1+}` then `m; 2` is a syntax error before `;`, not
+  before a new line. mppic copies it. (`macro-args`, `macro-errors`)
+- **A use without arguments leaves `$1` as it is**, and arguments need
+  the `(` right after the name: `m (5)` is `m`, then `(5)`. mppic
+  copies it. (`macro-args`)
+- **`#` is not a comment inside arguments**, and a new line does not
+  end them: `m(1 # c, 2` and `)` on the next line give `1 # c` and
+  `2` and a new line. mppic copies it. (`macro-args`)
+- **Two errors do not count towards the exit status**:
+  `invalid macro argument number $N` (N above 32) and `end of input
+  while scanning macro arguments`. The macro is still expanded, and
+  the picture goes on. mppic copies both. (`macro-errors`)
+- **`define m {m}` runs for ever**, in constant memory; there is no
+  limit on recursion. mppic copies it. (`docs/dialect-notes.md`,
+  "Macros", which no test pins, as it does not end)
+
 ### Placement
 
 - **Attributes an object doesn't take are silently ignored.** This

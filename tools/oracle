@@ -10,8 +10,11 @@
 # (<name>.dump beside <name>.pic), run with the words of <name>.args if
 # there is one, and the pictures of the CORPUS files, read as
 # tools/corpusinputs reads them, each picture (from a .PS line to its
-# .PE, .PF or .PY; or the whole input if it has no .PS line) put alone
-# in a file of its own and compared on its own (decision 30).
+# .PE, .PF or .PY; or the whole input if it has no .PS line) compared
+# on its own (decision 30): it is put in a file of its own after the
+# pictures before it in the same input, so that it runs with the macros
+# they define, and only its own part of each dump is compared
+# (decision 44): the pictures after those the file before it gave.
 #
 # A case that differs is a failure, unless it has a <name>.differs
 # beside it, which says why mppic differs on purpose; then it fails if
@@ -45,6 +48,37 @@ compare() {
   "$tools/dumpcmp" "$work/$1.groff" "$work/$1.mppic" > "$work/$1.diff"
 }
 
+# slice FROM DUMP: the pictures in DUMP after the first FROM, renumbered
+# from 1
+slice() {
+  awk -v from="$1" '
+    $1 == "picture" { k++; if (k > from) print "picture", k - from; next }
+    k > from { print }' "$2"
+}
+
+# count DUMP: how many pictures are in DUMP
+count() {
+  grep -c '^picture ' "$1"
+}
+
+# comparepart NAME FILE GFROM MFROM: 0 if groff's and mppic's dumps of
+# FILE match after the first GFROM pictures of groff's and MFROM of
+# mppic's; the counts of their pictures are left in gcount and mcount
+comparepart() {
+  if "$tools/groffdump" "$pic" "$groff" "$work/groff" "$2" > "$work/$1.groff.all"; then
+    gcount=$(count "$work/$1.groff.all")
+  else
+    gcount=$3; : > "$work/$1.groff.all"
+  fi
+  "$mppic" --dump "$2" > "$work/$1.mppic.all" 2> /dev/null
+  mcount=$(count "$work/$1.mppic.all")
+  slice "$3" "$work/$1.groff.all" > "$work/$1.groff"
+  slice "$4" "$work/$1.mppic.all" > "$work/$1.mppic"
+  [ -s "$work/$1.groff" ] || [ -s "$work/$1.mppic" ] || {
+    echo "neither groff nor mppic drew the picture" > "$work/$1.diff"; return 1; }
+  "$tools/dumpcmp" "$work/$1.groff" "$work/$1.mppic" > "$work/$1.diff"
+}
+
 pass=0 fail=0 skip=0
 for f in "$casedir"/*.pic; do
   name=$(basename "$f" .pic)
@@ -71,13 +105,21 @@ echo "$pass of $((pass + fail)) cases match groff, $skip differ on purpose"
 if [ $# -gt 0 ]; then
   inputs=$("$tools/corpusinputs" "$work/inputs" "$@") || exit 3
   rm -rf "$work/pictures"; mkdir -p "$work/pictures" || exit 3
-  # each input's pictures, one to a file, <input>-<n>.pic; their names,
-  # "<input> <n>", in order, in pictures.list
+  # each input's pictures, one to a file, <input>-<n>.pic, after the
+  # pictures before it; their names, "<input> <n>", in order, in
+  # pictures.list
   for p in $inputs; do
     awk -v out="$work/pictures/$(basename "$p" .pic)" -v name="$(basename "$p" .pic)" '
       function marker(c) { return $0 ~ ("^\\.P" c "( |$)") }
-      !inside && marker("S") { n++; inside = 1; file = out "-" n ".pic"; print > file; next }
-      inside { print > file; if (marker("[EFY]")) { inside = 0; close(file); print name, n } next }
+      !inside && marker("S") {
+        n++; inside = 1; file = out "-" n ".pic"; printf "%s", before > file
+        print > file; before = before $0 "\n"; next
+      }
+      inside {
+        print > file; before = before $0 "\n"
+        if (marker("[EFY]")) { inside = 0; close(file); print name, n }
+        next
+      }
       { rest = rest $0 "\n" }
       END {
         if (inside) { close(file); print name, n }
@@ -86,11 +128,13 @@ if [ $# -gt 0 ]; then
   done > "$work/pictures.list"
   # the pending pictures, "<input> <n> <phase>"
   sed -e 's/#.*//' -e '/^[[:blank:]]*$/d' "$pending" | awk '{ print $1, $2, $3 }' > "$work/pending.list"
-  same=0 todo=0 bad=0
+  same=0 todo=0 bad=0 previous=
   while read -r input n; do
     name=corpus-$input-$n
     phase=$(awk -v i="$input" -v n="$n" '$1 == i && $2 == n { print $3; exit }' "$work/pending.list")
-    if compare "$name" "$work/pictures/$input-$n.pic" ""; then
+    # the pictures the earlier pictures of this input gave
+    [ "$input" = "$previous" ] || { gcount=0 mcount=0 previous=$input; }
+    if comparepart "$name" "$work/pictures/$input-$n.pic" "$gcount" "$mcount"; then
       if [ -n "$phase" ]; then
         echo "FAIL - $input picture $n matches groff, but is listed as pending (Phase $phase)"
         bad=$((bad + 1))

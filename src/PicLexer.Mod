@@ -28,7 +28,8 @@ MODULE PicLexer;
 
    Bodies (the text after "then", "else", "do", "sh", "thru" and a
    macro's name) are read by ReadBody, which the parser calls instead
-   of Next. *)
+   of Next. A macro's arguments are read as text by ReadArgs, and put
+   in its body by Substitute. *)
 
 IMPORT Strings, Ropes, PicIO, PicInput, PicTables, PicMath;
 
@@ -94,6 +95,7 @@ CONST
   Upper* = 137; Lower* = 138;
   Kinds = 139;
 
+  MaxArgs* = 32;  (* the most arguments a macro is given *)
   MaxExponent = 100000;  (* an exponent is held below this; 10^it is infinite *)
 
   (* a Corner's sub *)
@@ -101,6 +103,9 @@ CONST
   C* = 8; StartCorner* = 9; EndCorner* = 10;
 
 TYPE
+  (* a macro's arguments, [1 .. MaxArgs] (ReadArgs) *)
+  Args* = ARRAY MaxArgs + 1 OF Ropes.Rope;
+
   Token* = RECORD
     kind*, sub*: INTEGER;
     value*: LONGREAL;      (* a Number's or an Ordinal's *)
@@ -507,6 +512,92 @@ BEGIN
   END;
   ReadBody(t)
 END ReadThru;
+
+(* Macros' arguments *)
+
+(* Whether a macro's name just read has arguments: a "(" follows it at
+   once, in the same source. *)
+PROCEDURE ArgsFollow*(): BOOLEAN;
+BEGIN
+  RETURN ~PicInput.AtEnd() & (PicInput.Peek(0) = "(")
+END ArgsFollow;
+
+(* Reads a macro's arguments, after its name (ArgsFollow), into
+   args[1 .. n]: the text, as written, between the "(" and the ")"
+   that matches it, split at each "," outside parentheses and strings.
+   They may run past the end of the source on top into the one under
+   it, which is popped, as gpic reads them. The arguments after the
+   32nd are dropped, with a warning; at the end of the picture, the
+   error is reported and the argument not finished is dropped. *)
+PROCEDURE ReadArgs*(VAR args: Args; VAR n: INTEGER);
+  VAR ch: CHAR; depth: LONGINT; inString, warned: BOOLEAN; arg: Ropes.Rope;
+    file: PicInput.Name;
+BEGIN
+  PicInput.Advance;
+  n := 0; depth := 0; inString := FALSE; warned := FALSE; arg := NIL;
+  LOOP
+    IF PicInput.AtEnd() THEN
+      IF PicInput.Depth() > 1 THEN PicInput.Pop
+      ELSE Error("end of input while scanning macro arguments", FALSE); EXIT
+      END
+    ELSE
+      ch := PicInput.Peek(0);
+      IF inString THEN
+        IF (ch = "\") & (PicInput.Peek(1) = '"') THEN
+          arg := Ropes.AppendChar(arg, ch); PicInput.Advance; ch := '"'
+        ELSIF ch = '"' THEN inString := FALSE
+        END;
+        arg := Ropes.AppendChar(arg, ch); PicInput.Advance
+      ELSIF (depth = 0) & ((ch = ",") OR (ch = ")")) THEN
+        IF n < MaxArgs THEN INC(n); args[n] := arg
+        ELSIF ~warned THEN
+          warned := TRUE; file := PicInput.File();
+          PicIO.Warning(file^, MessageLine(),
+            "pic supports at most 32 macro arguments; ignoring excess")
+        END;
+        arg := NIL; PicInput.Advance;
+        IF ch = ")" THEN EXIT END
+      ELSE
+        IF ch = '"' THEN inString := TRUE
+        ELSIF ch = "(" THEN INC(depth)
+        ELSIF ch = ")" THEN DEC(depth)
+        END;
+        arg := Ropes.AppendChar(arg, ch); PicInput.Advance
+      END
+    END
+  END
+END ReadArgs;
+
+(* body, a macro's text, with each "$" and the digits after it replaced
+   by the argument they number, args[1 .. n], or by nothing if there is
+   no such argument; a number above 32 is reported. *)
+PROCEDURE Substitute*(body: Ropes.Rope; VAR args: Args; n: INTEGER): Ropes.Rope;
+  VAR r, digits: Ropes.Rope; i, j, len, k: LONGINT; ch: CHAR;
+    file: PicInput.Name;
+BEGIN
+  r := NIL; len := Ropes.Length(body); i := 0;
+  WHILE i < len DO
+    ch := Ropes.Fetch(body, i);
+    IF (ch = "$") & (i + 1 < len) & IsDigit(Ropes.Fetch(body, i + 1)) THEN
+      j := i + 1; k := 0;
+      WHILE (j < len) & IsDigit(Ropes.Fetch(body, j)) DO
+        IF k <= MaxArgs THEN k := k * 10 + ORD(Ropes.Fetch(body, j)) - ORD("0") END;
+        INC(j)
+      END;
+      IF k > MaxArgs THEN
+        digits := Ropes.Cat(Ropes.FromString("invalid macro argument number "),
+          Ropes.Substring(body, i, j - i));
+        file := PicInput.File();
+        PicIO.ErrorRopeUncounted(file^, MessageLine(), digits)
+      ELSIF (k >= 1) & (k <= n) THEN r := Ropes.Cat(r, args[k])
+      END;
+      i := j
+    ELSE
+      r := Ropes.AppendChar(r, ch); INC(i)
+    END
+  END;
+  RETURN r
+END Substitute;
 
 (* How a message shows t: its text as written, up to a new line. *)
 PROCEDURE Shown*(VAR t: Token): Ropes.Rope;

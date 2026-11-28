@@ -102,15 +102,26 @@ any other character, which closes itself.
 
 ```
 NAME = VARIABLE | LABEL .
+use  = NAME [ "(" ARG { "," ARG } ")" ] .   (* the "(" right after NAME *)
 ```
 
 - **A macro is defined when its `define` is parsed**, and stays
   defined in the pictures after it until `undef`. A name that is a
   macro is a use of it wherever it is met, except right after
   `define` and `undef`.
-- **mppic does not yet expand macros** (Phase 7.2). At the first use
-  of one it stops checking the picture. groff reports the syntax
-  errors in the expansion, and mppic will too then. (`macros`)
+- **A use is expanded in the lexer**, before the parser sees it:
+  wherever a token is read, also as the token read ahead, in an
+  expression, as a label or a `for` loop's variable, but not inside a
+  string. Its text, with its arguments put in if a `(` follows its
+  name at once, is read in its place, with no new line added (unlike
+  the body of `if` or `for`). Its tokens join the statements around
+  it, so `define m {print 1+}` then `m; 2` is a syntax error before
+  `;`. `define m {...} m` on one line defines `m` and uses it.
+  (`macro-args`, `macro-errors`, `macro-draw`; dialect-notes.md,
+  "Macros")
+- **An ARG is text**, not tokens: what lies between the `(` and the
+  matching `)`, split at each `,` outside parentheses and strings. It
+  may run on past the end of the macro's text it began in.
 - **`define` or `undef` without a name** (a number, a string, a new
   line, `;` or the end of the picture after it) is reported as
   `can only define variable or placename` at the line of the bad
@@ -320,8 +331,8 @@ mppic:file:line: error: giving up on this picture
   syntax error mppic reports later in it. mppic evaluates expressions
   and variables as it parses, as groff does (Phase 4.1), so these come
   in groff's order; `Here` is (Phase 4.2), and other places (Phases
-  5.2 and 5.3), and in the bodies of `if` and `for` (Phase 7.1), but
-  not yet after `copy` and macros, until Phases 7.2 and 7.3 (see
+  5.2 and 5.3), in the bodies of `if` and `for` (Phase 7.1) and in
+  macros (Phase 7.2), but not yet after `copy`, until Phase 7.3 (see
   dialect-notes.md, the end).
 - **Error recovery across pictures** (decision 24, on purpose).
   After a then, else, do or sh body that has no delimiter or no
@@ -334,6 +345,3 @@ mppic:file:line: error: giving up on this picture
   When groff gives up on a picture after it has read a token ahead,
   after `north` ... `center`, `upper` or `lower`, that token begins
   the next picture in the file. mppic drops it. (`lex-carry-over`)
-- **Unexpanded macros.** See Macros above: groff finds the syntax
-  errors in these when it expands them, and mppic will once it
-  expands them (Phase 7.2).
