@@ -63,7 +63,10 @@ TYPE
     dashLen*: LONGREAL;           (* the dashes' length or dots' spacing, inches *)
     outline*: BOOLEAN;            (* whether the line or outline is drawn *)
     fill*: BOOLEAN;               (* whether a closed shape is filled, first *)
-    fillVal*: LONGREAL            (* how dark: 0 white, 1 black; may be > 1 *)
+    fillVal*: LONGREAL;           (* how dark: 0 white, 1 black; may be > 1 *)
+    stroke*: Ropes.Rope;          (* the colour of the lines and heads, or NIL *)
+    shaded*: BOOLEAN;             (* whether it is filled with shade, not fillVal's grey *)
+    shade*: Ropes.Rope            (* the fill's colour; NIL (empty) is black *)
   END;
 
   Driver* = POINTER TO DriverDesc;
@@ -111,12 +114,15 @@ PROCEDURE (d: Driver) Spline*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: Style);
 BEGIN
 END Spline;
 
-(* The string s, the kth (from 0) of the n strings centred at c, placed
-   as just says (PicObjects.LJust, RJust, Above, Below): groff stacks
-   the strings one line apart about c, then puts the start (LJust) or
+(* The string s (s.text), the kth (from 0) of the n strings centred
+   at c, placed as s.just says (PicObjects.LJust, RJust, Above, Below):
+   groff stacks the strings one line apart about c, then puts the start (LJust) or
    the end (RJust) of each at its place, or its middle, and moves it up
-   (Above) or down (Below) half a line. *)
-PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; just: SET; k, n: INTEGER);
+   (Above) or down (Below) half a line. It is drawn in the colour
+   named colour, its object's outline colour, or as text is by default
+   if colour is NIL. *)
+PROCEDURE (d: Driver) Text*(c: Point; s: PicObjects.String; k, n: INTEGER;
+  colour: Ropes.Rope);
 BEGIN
 END Text;
 
@@ -287,6 +293,7 @@ BEGIN
   st.heads := o.heads; st.headWid := o.headWid * f; st.headHt := o.headHt * f;
   st.solid := o.solid; st.thick := o.thick; st.factor := f;
   st.dash := o.dash; st.dashLen := o.dashLen * f; st.fillVal := o.fillVal;
+  st.stroke := o.stroke; st.shade := o.shade; st.shaded := o.shaded;
   visible := ~o.invis OR (o.dash # PicObjects.Solid);
   st.outline := visible &
     ((o.dash = PicObjects.Solid) OR (o.dashLen > 0) OR (o.kind = PicObjects.Spline));
@@ -349,7 +356,7 @@ BEGIN
       StringsAt(o, c); Scaled(c, f, c);
       s := o.strings; k := 0;
       WHILE s # NIL DO
-        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s.text, s.just, k, o.count) END;
+        IF Ropes.Length(s.text) > 0 THEN d.Text(c, s, k, o.count, o.stroke) END;
         INC(k); s := s.next
       END;
       o := o.next

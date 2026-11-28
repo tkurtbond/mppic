@@ -51,7 +51,7 @@ MODULE PicObjects;
    it ("B.A", FindIn), and its objects are not counted by "last" and
    "nth" after it ends. *)
 
-IMPORT Ropes, PicTables, PicEnv, PicMath;
+IMPORT Ropes, PicTables, PicEnv, PicMath, PicInput;
 
 CONST
   (* the kinds of object *)
@@ -92,7 +92,9 @@ TYPE
   String* = POINTER TO StringDesc;
   StringDesc* = RECORD
     text*: Ropes.Rope;
-    just*: SET;  (* LJust, RJust, Above, Below *)
+    just*: SET;      (* LJust, RJust, Above, Below *)
+    file*: PicInput.Name;
+    line*: LONGINT;  (* where it was given, for messages about it *)
     next*: String
   END;
 
@@ -111,6 +113,9 @@ TYPE
     dashLen*: LONGREAL;    (* its dashes' length, or dots' spacing *)
     fill*: BOOLEAN;        (* whether it is filled *)
     fillVal*: LONGREAL;    (* how dark: 0 white, 1 black *)
+    stroke*: Ropes.Rope;   (* the colour of its lines, heads and strings, or NIL *)
+    shaded*: BOOLEAN;      (* whether it has a fill colour, shade *)
+    shade*: Ropes.Rope;    (* the fill colour; NIL (empty) is black *)
     unknown*: BOOLEAN;     (* whether where it is is not known *)
     inner*: BOOLEAN;       (* in a [ ] block that has ended *)
     next*: Object          (* the next in the picture *)
@@ -189,6 +194,8 @@ TYPE
     fill*: BOOLEAN;         (* "fill", "filled" *)
     fillVal*: LONGREAL;     (* the last "fill e" *)
     haveFillVal*: BOOLEAN;  (* whether every "fill" had an e *)
+    stroke*, shade*: Ropes.Rope;  (* the last colours given; NIL: none or empty *)
+    shaded*: BOOLEAN;       (* whether a fill colour was given *)
     inexact*: BOOLEAN       (* whether an attribute could not be followed *)
   END;
 
@@ -308,6 +315,7 @@ BEGIN
   s.invis := FALSE; s.thick := 0; s.haveThick := FALSE; s.heads := {};
   s.dash := Solid; s.dashLen := 0; s.haveDashLen := FALSE;
   s.fill := FALSE; s.fillVal := 0; s.haveFillVal := FALSE;
+  s.stroke := NIL; s.shade := NIL; s.shaded := FALSE;
   s.inexact := FALSE
 END Begin;
 
@@ -332,6 +340,29 @@ BEGIN
   END;
   s.fill := TRUE
 END SetFill;
+
+(* "color", "colour", "colored", "coloured" name: the colour of the
+   object's lines and strings and what it is filled with; a box,
+   circle, ellipse or polygon is filled. As groff's, the last colour
+   given for each wins. *)
+PROCEDURE SetColour*(VAR s: Spec; name: Ropes.Rope);
+BEGIN
+  s.stroke := name; s.shade := name; s.shaded := TRUE
+END SetColour;
+
+(* "outline", "outlined" name: the colour of the object's lines and
+   strings. *)
+PROCEDURE SetOutline*(VAR s: Spec; name: Ropes.Rope);
+BEGIN
+  s.stroke := name
+END SetOutline;
+
+(* "shaded" name: the colour a box, circle, ellipse or polygon is
+   filled with, which fills it. *)
+PROCEDURE SetShade*(VAR s: Spec; name: Ropes.Rope);
+BEGIN
+  s.shade := name; s.shaded := TRUE
+END SetShade;
 
 (* "thick e", "thickness e": the line's thickness in points. *)
 PROCEDURE SetThickness*(VAR s: Spec; e: LONGREAL);
@@ -517,11 +548,11 @@ BEGIN
   RETURN s.with = ByPath
 END IsPathWith;
 
-(* A string, in or beside the object. *)
-PROCEDURE AddString*(VAR s: Spec; text: Ropes.Rope);
+(* A string, in or beside the object, given at line line of file. *)
+PROCEDURE AddString*(VAR s: Spec; text: Ropes.Rope; file: PicInput.Name; line: LONGINT);
   VAR t: String;
 BEGIN
-  NEW(t); t.text := text; t.just := {}; t.next := NIL;
+  NEW(t); t.text := text; t.just := {}; t.file := file; t.line := line; t.next := NIL;
   IF s.lastString = NIL THEN s.strings := t ELSE s.lastString.next := t END;
   s.lastString := t; INC(s.count)
 END AddString;
@@ -1062,7 +1093,8 @@ BEGIN
   o.solid := PicEnv.Get("arrowhead") # 0;
   o.dash := s.dash;
   IF s.haveDashLen THEN o.dashLen := s.dashLen ELSE o.dashLen := PicEnv.Get("dashwid") END;
-  o.fill := s.fill;
+  o.fill := s.fill OR s.shaded;
+  o.stroke := s.stroke; o.shade := s.shade; o.shaded := s.shaded;
   IF s.haveFillVal THEN o.fillVal := s.fillVal ELSE o.fillVal := PicEnv.Get("fillval") END;
   IF s.inexact THEN lost := TRUE END;
   o.unknown := wasLost OR s.inexact; o.inner := FALSE;

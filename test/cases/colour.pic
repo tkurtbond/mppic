@@ -1,0 +1,37 @@
+% Colours (decisions 40, 41): what each attribute sets, the last given
+% winning, which shapes are filled, and the names each output writes.
+.PS
+box color "red" "both"
+box outline "blue" shaded "yellow" "outline"
+box shaded "red" color "blue"
+box color "red" outline "blue"
+box fill 0.5 shaded "green"
+box shaded "aliceblue" fill 0.2
+move to (0, -1)
+circle shaded "grey50" invis
+ellipse colour "lightslategrey" dashed
+box coloured "grey" "grey"
+box colored "dimgrey" outlined "slategrey"
+box shaded "grey100"
+move to (0, -2)
+polygon from (0, -2) to (0.5, -2.2) to (0.25, -2.5) shaded "red" invis
+polygon from (1, -2) to (1.5, -2.2) to (1.25, -2.5) shaded "red"
+box shaded ""
+box color "" "empty"
+box color "nosuch" "unknown"
+box shaded "#ff8000"
+move to (0, -3)
+arrow color "darkgreen" "above" above
+arrow shaded "red"
+arrowhead = 0
+arrow <-> outline "orange"
+arrowhead = 1
+arc -> outlined "purple"
+spline right then up color "navy"
+move to (0, -4)
+box color "red"
+box same
+[ box "in" ] "block" color "red"
+"text" color "blue"
+box shaded sprintf("lightgray")
+.PE

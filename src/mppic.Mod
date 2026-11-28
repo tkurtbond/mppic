@@ -193,6 +193,7 @@ BEGIN
   ELSIF form = MPost THEN d.mp := PicMetaPost.New(); d.driver := d.mp
   ELSE d.mp := PicMetaPost.NewMetaFun(); d.driver := d.mp
   END;
+  IF d.mp # NIL THEN PicMetaPost.SetTroffText(d.mp, troffText) END;
   f := files;
   WHILE f # NIL DO Translate(f, d); f := f.next END;
   IF d.mp # NIL THEN PicMetaPost.Finish(d.mp) END;

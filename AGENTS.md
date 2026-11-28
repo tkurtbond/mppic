@@ -39,7 +39,9 @@ corpus compared picture by picture, with `tools/corpus-pending`),
 and Phase 6.1, plain MetaPost (`PicMetaPost`, `--mpost`, `make
 mpost`), and Phase 6.2, MetaFun, the default (`\startMPcode`,
 `\startuseMPgraphic{figname}`, `textext`, `make context`, `make
-images`). Phase 6.3, text and colour, is next. See PLAN.md's State.
+images`), and Phase 6.3, text and colour (`PicColours`, `PicTroff`,
+`--troff-text`). Phase 7.1, `for` and `if`, is next. See PLAN.md's
+State.
 
 ## Reference material
 

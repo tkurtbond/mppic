@@ -45,6 +45,36 @@ one picture. Other lines are copied through.
 `-t`, `-n`, `-D` and `-T dev` are accepted for gpic's sake and
 ignored; `-c` and `-z` are ignored with a warning.
 
+### Colours
+
+pic's colours are X11's, as groff knows them (`grey`, `slategrey`,
+`grey50`). Plain MetaPost output writes them as numbers. MetaFun
+output writes their names, which ConTeXt knows only after
+
+```tex
+\usecolors[x11]
+```
+
+in the document's setup. A name groff does not know is drawn black.
+
+### Text
+
+pic's strings are set by TeX, as they are. troff's escapes in them,
+such as `\fB` and `\(em`, are translated only under `--troff-text`:
+
+| troff | TeX |
+|---|---|
+| `\fB`, `\fI`, `\f(BI`, `\fR`, `\fP` | bold, italic, bold italic, roman, the font before |
+| `\f(CW`, `\f[HB]`, `\f[TI]` … | typewriter, sans serif, serif, in a style |
+| `\s+2`, `\s8`, `\s[12]`, `\s0` | a size relative to the body font (10 is the body font) |
+| `\(em`, `\(*a`, `\['e]`, `\C'co'` … | the character: dashes, quotes, maths, Greek, accented letters |
+| `\e`, `\-`, `\ `, `\0`, `\^`, `\&` | `\`, a minus, spaces, nothing |
+
+Each string starts in the document's font and size. What TeX cannot
+follow, such as `\h` or `\v`, is warned of and dropped. TeX's own
+special characters (`# $ % & _ { } ~ ^ \`) are printed, as troff
+prints them.
+
 ## Licence
 
 BSD 3-Clause; see [LICENSE](LICENSE).

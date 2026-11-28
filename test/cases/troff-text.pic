@@ -1,0 +1,13 @@
+% --troff-text: troff's fonts, sizes and special characters as TeX
+% (PicTroff), and TeX's special characters printed.
+.PS
+box wid 3 ht 1.2 "\fBbold\fP \fIitalic\fR \f(BIboth\fP \f[]back \f3three\f1" \
+  "\f(CWtype\fP \f[HB]sans\fP \f(CBcb\fR \f[ZCMI]chancery\fP \fSsym" \
+  "\s+4big\s0 \s8small\s0 \s[12]twelve\s-2 \s(14x\s'9'y\s[10.5]z" \
+  "\fB\s14Big\fP\s0 plain"
+box wid 3 ht 1.2 "a\(em b\(en c \(*a\(*b\(*G\(*W \(<= \(-> \(+- \(mu" \
+  "\('e\(:u\(,c\(ss\(~n\(:y \['E]\C'oA' \(co\(de\(12" \
+  "#$%&_{}~^ <>| \e\\ \- \(lq\(rq \(oq\(cq" \
+  "x\ y\~z w\|v\^u\0t\&s\c r\/q\.p\_o\'n\`m\%l\t.\#k" with .w at last box.e + (0.3,0)
+"\s-2small text\s0" at last box.s - (0,0.2)
+.PE

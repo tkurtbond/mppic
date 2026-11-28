@@ -984,6 +984,7 @@ END Direction;
    change only how it is drawn are left to the output (Phase 5.4). *)
 PROCEDURE Attributes(VAR s: PicObjects.Spec);
   VAR k: INTEGER; v: Value; r: Ropes.Rope; p: PicObjects.Point; before: BOOLEAN;
+    line: LONGINT;
 BEGIN
   before := unknown; unknown := FALSE;
   LOOP
@@ -1045,9 +1046,12 @@ BEGIN
     ELSIF k = PicLexer.Below THEN Advance; PicObjects.Justify(s, PicObjects.Below)
     ELSIF (k = PicLexer.Solid) OR (k >= PicLexer.Same) & (k <= PicLexer.Aligned) THEN
       Advance
-    ELSIF (k = PicLexer.Color) OR (k = PicLexer.Outline) OR (k = PicLexer.Shaded) THEN
-      Advance; Text(r)
-    ELSIF IsText() THEN Text(r); PicObjects.AddString(s, r)
+    ELSIF k = PicLexer.Color THEN Advance; Text(r); PicObjects.SetColour(s, r)
+    ELSIF k = PicLexer.Outline THEN Advance; Text(r); PicObjects.SetOutline(s, r)
+    ELSIF k = PicLexer.Shaded THEN Advance; Text(r); PicObjects.SetShade(s, r)
+    ELSIF IsText() THEN
+      line := PicLexer.MessageLine(); Text(r);
+      PicObjects.AddString(s, r, PicInput.File(), line)
     ELSIF IsExprStart() THEN Expr({}, v); PicObjects.AddLength(s, v.x)
     ELSE EXIT
     END
@@ -1394,16 +1398,18 @@ END Labelled;
    closing bracket need follow it ("{...}", define, undef). *)
 PROCEDURE Command(VAR block: BOOLEAN);
   VAR k: INTEGER; v: Value; r, name: Ropes.Rope; s: PicObjects.Spec;
-    state: PicObjects.State;
+    state: PicObjects.State; line: LONGINT;
 BEGIN
   k := tok.kind; BindHere;
   IF (k >= PicLexer.Box) & (k <= PicLexer.Move) THEN Advance; Primitive(k, s); Object(s)
   ELSIF k = PicLexer.Plot THEN  (* not followed yet *)
-    Advance; Expr({}, v); Text(r);
-    PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r);
+    Advance; Expr({}, v); line := PicLexer.MessageLine(); Text(r);
+    PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r, PicInput.File(), line);
     s.inexact := TRUE; Object(s)
   ELSIF IsText() THEN
-    Text(r); PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r); Object(s)
+    line := PicLexer.MessageLine(); Text(r);
+    PicObjects.Begin(s, PicObjects.Text); PicObjects.AddString(s, r, PicInput.File(), line);
+    Object(s)
   ELSIF k = PicLexer.LBracket THEN Advance; Block
   ELSIF k = PicLexer.LBrace THEN
     Advance; PicObjects.Save(state); Statements(PicLexer.RBrace);

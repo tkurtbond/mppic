@@ -1,0 +1,22 @@
+% --troff-text: escapes mppic does not translate, and troff's
+% warnings and errors, each at its string's line.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("move"), (27,0+1mppicskip));
+label(textext("q8"), (27,0));
+label(textext(""), (27,0-1mppicskip));
+draw ((108,-18)--(108,18)--(54,18)--(54,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("a"), (81,0+3.5mppicskip));
+label(textext(""), (81,0+2.5mppicskip));
+label(textext(""), (81,0+1.5mppicskip));
+label(textext("2f"), (81,0+0.5mppicskip));
+label(textext("{\switchtobodyfont[\the\dimexpr\bodyfontsize*22000/10000\relax]g}"), (81,0-0.5mppicskip));
+label(textext("d"), (81,0-1.5mppicskip));
+label(textext("e"), (81,0-2.5mppicskip));
+label(textext(""), (81,0-3.5mppicskip));
+label(textext("z"), (108,0+0.5mppicskip));
+label(textext("x"), (108,0-0.5mppicskip));
+\stopMPcode

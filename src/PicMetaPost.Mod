@@ -42,7 +42,8 @@ MODULE PicMetaPost;
      among its object's strings, mppicbaselineskip apart; ljust and
      rjust with label.rt and label.lft, labeloffset 0 (interim), above
      and below moving it half a line, as groff does. The string is TeX,
-     as it is written.
+     as it is written, or with --troff-text troff's text, which PicTroff
+     writes as TeX.
 
    MetaFun, for ConTeXt, draws the same, but each picture is a graphic
    of its own (decision 7): if it names itself with figname (the last
@@ -66,7 +67,7 @@ MODULE PicMetaPost;
    textext("s"), each " in it as "&ditto&". Nothing follows the last
    graphic. *)
 
-IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput;
+IMPORT Ropes, PicIO, PicFormat, PicMath, PicObjects, PicOutput, PicColours, PicTroff;
 
 CONST
   Pi = 3.14159265358979323846D0;
@@ -81,6 +82,7 @@ TYPE
     count: LONGINT;     (* the figures so far *)
     justified: BOOLEAN; (* labeloffset is 0 in this figure *)
     metafun: BOOLEAN;   (* MetaFun, not plain MetaPost *)
+    troff: BOOLEAN;     (* strings are troff's, to be translated (--troff-text) *)
     name: Rope          (* MetaFun: the next graphic's name, or NIL *)
   END;
 
@@ -88,7 +90,8 @@ TYPE
 PROCEDURE New*(): Driver;
   VAR d: Driver;
 BEGIN
-  NEW(d); d.count := 0; d.justified := FALSE; d.metafun := FALSE; d.name := NIL;
+  NEW(d); d.count := 0; d.justified := FALSE; d.metafun := FALSE; d.troff := FALSE;
+  d.name := NIL;
   RETURN d
 END New;
 
@@ -99,6 +102,13 @@ BEGIN
   d := New(); d.metafun := TRUE;
   RETURN d
 END NewMetaFun;
+
+(* Whether d translates the strings' troff escapes into TeX
+   (--troff-text, PicTroff). *)
+PROCEDURE SetTroffText*(d: Driver; on: BOOLEAN);
+BEGIN
+  d.troff := on
+END SetTroffText;
 
 (* Names the next picture d draws (figname), or with NIL does not. *)
 PROCEDURE SetName*(d: Driver; name: Rope);
@@ -155,10 +165,56 @@ BEGIN
   Num(r, x); PicIO.WriteRope(r)
 END WriteNum;
 
-(* " withpen ...", and the dashes, for an outline drawn as st says *)
-PROCEDURE Pen(VAR st: PicOutput.Style; dashes: BOOLEAN);
+(* Whether name is one of groff's numbered greys, "grey0" to
+   "grey100", which ConTeXt does not know *)
+PROCEDURE NumberedGrey(name: Rope): BOOLEAN;
+  VAR i, n: LONGINT; c: CHAR; r, g, b: INTEGER;
+BEGIN
+  n := Ropes.Length(name);
+  IF (n <= 4) OR (Ropes.CompareString(Ropes.Substring(name, 0, 4), "grey") # 0) THEN
+    RETURN FALSE
+  END;
+  FOR i := 4 TO n - 1 DO
+    c := Ropes.Fetch(name, i); IF (c < "0") OR (c > "9") THEN RETURN FALSE END
+  END;
+  RETURN PicColours.Find(name, r, g, b)
+END NumberedGrey;
+
+(* " withcolor C" for the colour named name; nothing, which is black,
+   for NIL, an empty name, or, in plain MetaPost, a name groff does not
+   know. Plain MetaPost: its red, green and blue as groff gives them
+   (decision 40). MetaFun: the name, as ConTeXt knows it, with groff's
+   grey spellings as gray, and a numbered grey as its grey (decision
+   41). *)
+PROCEDURE Colour(d: Driver; name: Rope);
+  VAR r, g, b: INTEGER;
+BEGIN
+  IF (name = NIL) OR (Ropes.Length(name) = 0) THEN RETURN END;
+  IF ~d.metafun THEN
+    IF PicColours.Find(name, r, g, b) THEN
+      PicIO.WriteString(" withcolor ("); WriteNum(r / 255.0D0); PicIO.WriteChar(",");
+      WriteNum(g / 255.0D0); PicIO.WriteChar(","); WriteNum(b / 255.0D0);
+      PicIO.WriteChar(")")
+    END
+  ELSIF NumberedGrey(name) THEN
+    IF PicColours.Find(name, r, g, b) THEN END;
+    PicIO.WriteString(" withcolor "); WriteNum(r / 255.0D0); PicIO.WriteString("white")
+  ELSE
+    IF Ropes.EqualString(name, "grey") OR Ropes.EqualString(name, "dimgrey")
+      OR Ropes.EqualString(name, "slategrey") OR Ropes.EqualString(name, "lightslategrey") THEN
+      name := Ropes.Cat(Ropes.Substring(name, 0, Ropes.Length(name) - 4),
+        Ropes.FromString("gray"))
+    END;
+    PicIO.WriteString(" withcolor "); WriteString(name)
+  END
+END Colour;
+
+(* " withpen ...", the dashes, and the colour, for an outline drawn as
+   st says *)
+PROCEDURE Pen(d: Driver; VAR st: PicOutput.Style; dashes: BOOLEAN);
   VAR l: LONGREAL;
 BEGIN
+  Colour(d, st.stroke);
   PicIO.WriteString(" withpen pencircle scaled ");
   IF st.thick < 0 THEN PicIO.WriteString("mppiclinewidth")
   ELSE WriteNum(st.thick); PicIO.WriteString("pt")
@@ -177,33 +233,37 @@ END Pen;
 
 (* Statements *)
 
-(* Fills the closed path p, then outlines it, as st says. *)
-PROCEDURE Closed(p: Rope; VAR st: PicOutput.Style);
+(* Fills the closed path p, then outlines it, as st says: filled with
+   its shade, if it has one, and otherwise its fill value's grey. *)
+PROCEDURE Closed(d: Driver; p: Rope; VAR st: PicOutput.Style);
   VAR g: LONGREAL;
 BEGIN
   IF st.fill THEN
     g := 1 - st.fillVal; IF g < 0 THEN g := 0 END;
     PicIO.WriteString("fill "); PicIO.WriteRope(p);
-    PicIO.WriteString(" withcolor "); WriteNum(g); PicIO.WriteString("white;"); PicIO.WriteLn
+    IF st.shaded THEN Colour(d, st.shade)
+    ELSE PicIO.WriteString(" withcolor "); WriteNum(g); PicIO.WriteString("white")
+    END;
+    PicIO.WriteChar(";"); PicIO.WriteLn
   END;
   IF st.outline THEN
-    PicIO.WriteString("draw "); PicIO.WriteRope(p); Pen(st, TRUE);
+    PicIO.WriteString("draw "); PicIO.WriteRope(p); Pen(d, st, TRUE);
     PicIO.WriteChar(";"); PicIO.WriteLn
   END
 END Closed;
 
 (* The head at the end of p, or (reverse) at its start. *)
-PROCEDURE Head(p: Rope; reverse: BOOLEAN; VAR st: PicOutput.Style);
+PROCEDURE Head(d: Driver; p: Rope; reverse: BOOLEAN; VAR st: PicOutput.Style);
 BEGIN
   IF st.solid THEN PicIO.WriteString("filldraw arrowhead ")
   ELSE PicIO.WriteString("draw mppicopenhead ")
   END;
   IF reverse THEN PicIO.WriteString("reverse ") END;
-  PicIO.WriteRope(p); Pen(st, FALSE); PicIO.WriteChar(";"); PicIO.WriteLn
+  PicIO.WriteRope(p); Pen(d, st, FALSE); PicIO.WriteChar(";"); PicIO.WriteLn
 END Head;
 
 (* Draws the open path p, with the heads st has. *)
-PROCEDURE Open(p: Rope; VAR st: PicOutput.Style);
+PROCEDURE Open(d: Driver; p: Rope; VAR st: PicOutput.Style);
   VAR start, end: BOOLEAN;
 BEGIN
   start := PicObjects.StartHead IN st.heads; end := PicObjects.EndHead IN st.heads;
@@ -219,14 +279,14 @@ BEGIN
     ELSIF start THEN PicIO.WriteString("drawarrow reverse ")
     ELSE PicIO.WriteString("drawarrow ")
     END;
-    PicIO.WriteRope(p); Pen(st, FALSE); PicIO.WriteChar(";"); PicIO.WriteLn
+    PicIO.WriteRope(p); Pen(d, st, FALSE); PicIO.WriteChar(";"); PicIO.WriteLn
   ELSE
     IF st.outline THEN
-      PicIO.WriteString("draw "); PicIO.WriteRope(p); Pen(st, TRUE);
+      PicIO.WriteString("draw "); PicIO.WriteRope(p); Pen(d, st, TRUE);
       PicIO.WriteChar(";"); PicIO.WriteLn
     END;
-    IF start THEN Head(p, TRUE, st) END;
-    IF end THEN Head(p, FALSE, st) END
+    IF start THEN Head(d, p, TRUE, st) END;
+    IF end THEN Head(d, p, FALSE, st) END
   END
 END Open;
 
@@ -270,7 +330,7 @@ BEGIN
   r := Ropes.FromString("(");
   FOR i := 0 TO n - 1 DO AddPoint(r, p[i]); Add(r, "--") END;
   Add(r, "cycle)");
-  Closed(r, st)
+  Closed(d, r, st)
 END Polygon;
 
 PROCEDURE (d: Driver) Circle*(c: Point; rad: LONGREAL; VAR st: PicOutput.Style);
@@ -278,7 +338,7 @@ PROCEDURE (d: Driver) Circle*(c: Point; rad: LONGREAL; VAR st: PicOutput.Style);
 BEGIN
   r := Ropes.FromString("(fullcircle scaled "); AddNum(r, 2 * rad * 72);
   Add(r, " shifted "); AddPoint(r, c); Add(r, ")");
-  Closed(r, st)
+  Closed(d, r, st)
 END Circle;
 
 PROCEDURE (d: Driver) Ellipse*(c: Point; wid, ht: LONGREAL; VAR st: PicOutput.Style);
@@ -287,7 +347,7 @@ BEGIN
   r := Ropes.FromString("(fullcircle xscaled "); AddNum(r, wid * 72);
   Add(r, " yscaled "); AddNum(r, ht * 72);
   Add(r, " shifted "); AddPoint(r, c); Add(r, ")");
-  Closed(r, st)
+  Closed(d, r, st)
 END Ellipse;
 
 (* An arc counter-clockwise from s to e, in pieces of at most a quarter
@@ -318,7 +378,7 @@ BEGIN
     p0 := p1; t0 := t1
   END;
   Add(r, ")");
-  Open(r, st)
+  Open(d, r, st)
 END Arc;
 
 PROCEDURE (d: Driver) Line*(VAR p: ARRAY OF Point; n: INTEGER; VAR st: PicOutput.Style);
@@ -327,7 +387,7 @@ BEGIN
   r := Ropes.FromString("("); AddPoint(r, p[0]);
   FOR i := 1 TO n - 1 DO Add(r, "--"); AddPoint(r, p[i]) END;
   Add(r, ")");
-  Open(r, st)
+  Open(d, r, st)
 END Line;
 
 (* As groff draws it: a line from p[0] to the middle of the first
@@ -351,12 +411,15 @@ BEGIN
     END
   END;
   Add(r, "--"); AddPoint(r, p[n - 1]); Add(r, ")");
-  Open(r, st)
+  Open(d, r, st)
 END Spline;
 
-PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; just: SET; k, n: INTEGER);
-  VAR off: LONGREAL;
+PROCEDURE (d: Driver) Text*(c: Point; str: PicObjects.String; k, n: INTEGER;
+  colour: Ropes.Rope);
+  VAR off: LONGREAL; s: Rope; just: SET;
 BEGIN
+  s := str.text; just := str.just;
+  IF d.troff THEN PicTroff.Translate(s, d.metafun, str.file^, str.line, s) END;
   IF (just * {PicObjects.LJust, PicObjects.RJust} # {}) & ~d.justified THEN
     PicIO.WriteString("interim labeloffset := 0;"); PicIO.WriteLn; d.justified := TRUE
   END;
@@ -381,7 +444,7 @@ BEGIN
     ELSE PicIO.WriteString("mppicbaselineskip")
     END
   END;
-  PicIO.WriteString("));"); PicIO.WriteLn
+  PicIO.WriteString("))"); Colour(d, colour); PicIO.WriteChar(";"); PicIO.WriteLn
 END Text;
 
 PROCEDURE (d: Driver) End*;

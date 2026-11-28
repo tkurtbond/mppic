@@ -63,7 +63,8 @@ Made by the user on 2026-11-26, on the questions of §7.
    and paths within a tolerance, not decorations.
 9. **Colours and fill:** `fill` follows GNU's rule (0 is white, 1 is
    black). Colour names pass through to ConTeXt in MetaFun mode; a
-   small table of groff's colours serves plain MetaPost.
+   small table of groff's colours serves plain MetaPost (the table is
+   all of groff's colours: decision 40).
 10. **Input:** `.PS`/`.PE` blocks are read from any file, and a file
     with no `.PS` is one picture. Lines beginning with `\` pass through
     as TeX (replaced by decision 37: in a picture they are pic); lines
@@ -217,6 +218,31 @@ Made by the user on 2026-11-26, on the questions of §7.
     and a normalised RMSE of at most 0.02, so that a small change in
     a font or rasteriser does not fail them. It is skipped where a
     tool is missing.
+40. **Plain MetaPost knows every colour groff knows** (2026-11-27; in
+    place of decision 9's "small table"). The table is the 544 names
+    groff 1.25 knows writing PostScript or PDF (X11's colours, with
+    their `grey` spellings), with the values groff's `-Z` output gives
+    for them. A name not in it draws black, as an undefined colour
+    does in groff.
+41. **Under MetaFun, a colour is its name** (2026-11-27), as decision
+    7 says, `withcolor "name"`, but with groff's `grey` spellings
+    written `gray` (`grey`, `dimgrey`, `slategrey`, `lightslategrey`),
+    since ConTeXt has none. ConTeXt knows X11's names only after
+    `\usecolors[x11]`, which the manual tells the document to give;
+    an unknown name draws black, as in groff. groff's numbered greys,
+    `grey0` to `grey100`, which ConTeXt has in neither spelling, are
+    written as their grey, `withcolor 0.498white` for `grey50`
+    (the user, 2026-11-27).
+42. **`--troff-text` sizes are relative to the body font**
+    (2026-11-27). troff's size n (points, 10 the default) is n/10 of
+    the text's size: under MetaFun `\switchtobodyfont` at n/10 of the
+    body font where the string starts; in plain MetaPost the Computer
+    Modern font of the current style at n pt, since plain TeX's body
+    is 10pt.
+43. **`--troff-text` escapes TeX's special characters** (2026-11-27):
+    `#`, `$`, `%`, `&`, `_`, `{`, `}`, `~`, `^` and `\` are ordinary
+    in troff text, and are written so that TeX prints them. Without
+    `--troff-text` text still goes to TeX untouched (decision 6).
 
 ## Design
 
@@ -481,7 +507,7 @@ assigned.
   oracle` then requires each corpus picture to match, except those
   listed, with their phase, in `tools/corpus-pending` (decision 30).
 
-## Phase 6: MetaPost output
+## Phase 6: MetaPost output [done]
 
 ### Phase 6.1: Plain MetaPost [done]
 
@@ -501,7 +527,7 @@ assigned.
 - Milestone: the basic figures of `pic.ms` look the same in ConTeXt as
   in `groff -Tpdf`.
 
-### Phase 6.3: Text and colour
+### Phase 6.3: Text and colour [done]
 
 - `--troff-text` (`PicTroff`, decision 6): `\f`, `\s` and the common
   `\(xx` characters.
@@ -567,6 +593,9 @@ assigned.
   ConTeXt (decision 13).
 - Each object written as a named MetaFun path or picture, so that the
   document's own MetaFun can refer to `A.n` (§3.4).
+- `--troff-text`: groff's Unicode names (`\[u00E9]`), more of its
+  special characters, and the motions (`\h`, `\v`, `\u`, `\d`),
+  which mppic now warns of and drops.
 
 ## State
 
@@ -937,3 +966,39 @@ assigned.
   pictures match, 20 pending, 0 failed. `make corpus-syntax`: 3 of 3.
   `make mpost`: 5 of 5. `make context`: 29 of 29 typeset (24 with no
   graphic). `make images`: 6 of 6. No new halt codes.
+- 2026-11-27: Phase 6.3 done. Decisions 40 to 43 (the user's).
+  Colours: `PicColours`, made by `tools/colourtable` from groff run as
+  a black box, holds the 544 colours groff knows writing PostScript or
+  PDF, with groff's values; plain MetaPost writes a known name as its
+  red, green and blue, and an unknown or empty one as black (decision
+  40). MetaFun writes `withcolor "name"`, `gray` for groff's `grey`
+  spellings and `0.498white` for `grey50` (decision 41); the document
+  gives `\usecolors[x11]`, as the README now says, and `make images`'s
+  wrapper does. `color` sets an object's outline, strings and fill,
+  `outline` its outline and strings, `shaded` its fill, the last of
+  each winning. Text: `PicTroff` translates troff's escapes in strings
+  under `--troff-text` (decision 6): fonts (`\f`, mapped to the
+  document's families and styles, or to Computer Modern in plain
+  MetaPost), sizes (`\s`, relative to the body font: decision 42),
+  about 200 special characters (`\(xx`, `\[xx]`, `\C'xx'`), the
+  spaces and the escapes that print a character; TeX's special
+  characters are printed (decision 43). Each string starts in the
+  document's font and size, where troff carries a change on (a
+  difference, on purpose; I chose it, and it is in the dialect
+  notes). Size errors are troff's words; other escapes are warned of
+  and dropped, at the string's line (strings now carry their file and
+  line). Under MetaFun each font or size change closes a group and
+  opens one with the whole state, and each special character is
+  `{\char N}`, since `\startMPcode` expands its contents. New: halt
+  code 109; cases `colour`, `troff-text`, `troff-text-warnings`; unit
+  test `PicColoursTest`; image tests `colour` and `troff-text`
+  (`imagecheck` now reads `<name>.args`), both checked by eye, and
+  the colours compared with `groff -Tpdf` in colour: they match but
+  for groff's leak of an empty name. `pic.ms` picture 24 now matches
+  groff. New in GPIC-BUGS.md: §1, 16 and 17; §3, Colours and Text;
+  §4, 9 and 10, and §4, 3 is pinned. Verified: `make clean; make
+  test` passes under `-O2` and `-OC`: the unit tests and 83 of 83
+  case tests. `make oracle`: 18 of 18 cases match groff, 1 differs on
+  purpose; 33 of 52 corpus pictures match, 19 pending, 0 failed.
+  `make corpus-syntax`: 3 of 3. `make mpost`: 8 of 8. `make context`:
+  32 of 32 typeset (24 with no graphic). `make images`: 10 of 10.

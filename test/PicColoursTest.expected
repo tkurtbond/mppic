@@ -1,0 +1,18 @@
+ok   - 544 colours
+ok   - in byte order
+ok   - each found
+ok   - the first, aliceblue
+ok   - the last, yellowgreen
+ok   - red
+ok   - grey
+ok   - grey0
+ok   - grey50
+ok   - grey100
+ok   - lightgray
+ok   - gray: groff has none
+ok   - the empty name
+ok   - names compared exactly
+ok   - a longer name
+ok   - a shorter name
+ok   - after the last
+ok   - before the first

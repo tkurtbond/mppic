@@ -213,9 +213,11 @@ END Spline;
 
 (* "text x y k n [ljust|rjust] [above|below] "s"", with each " and \
    in s after a \. *)
-PROCEDURE (d: Driver) Text*(c: Point; s: Ropes.Rope; just: SET; k, n: INTEGER);
-  VAR i, len: LONGINT; ch: CHAR;
+PROCEDURE (d: Driver) Text*(c: Point; str: PicObjects.String; k, n: INTEGER;
+  colour: Ropes.Rope);
+  VAR i, len: LONGINT; ch: CHAR; s: Ropes.Rope; just: SET;
 BEGIN
+  s := str.text; just := str.just;
   PicIO.WriteString("text"); WritePoint(c);
   PicIO.WriteChar(" "); PicIO.WriteInt(k); PicIO.WriteChar(" "); PicIO.WriteInt(n);
   IF PicObjects.LJust IN just THEN PicIO.WriteString(" ljust")

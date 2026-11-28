@@ -1,0 +1,45 @@
+mppic:troff-text-warnings.pic:4: warning: escape '\h' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: escape '\v' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: ignoring escape character before 'q'
+mppic:troff-text-warnings.pic:4: warning: ignoring escape character before '8'
+mppic:troff-text-warnings.pic:4: warning: cannot select font 'X'
+mppic:troff-text-warnings.pic:4: warning: special character 'zz' not defined
+mppic:troff-text-warnings.pic:4: warning: escape '\n' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: escape '\n' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: escape '\n' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: escape '\*' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: escape '\*' is not translated; ignored
+mppic:troff-text-warnings.pic:4: warning: escape '\$' is not translated; ignored
+mppic:troff-text-warnings.pic:5: error: numeric expression containing character 'a' is invalid
+mppic:troff-text-warnings.pic:5: error: numeric expression containing character 'b' is invalid
+mppic:troff-text-warnings.pic:5: error: expected valid digit in type size escape sequence, got 'c'
+mppic:troff-text-warnings.pic:5: error: expected valid digit in type size escape sequence, got '+'
+mppic:troff-text-warnings.pic:5: error: numeric expression containing character ']' is invalid
+mppic:troff-text-warnings.pic:5: error: numeric expression containing character "'" is invalid
+mppic:troff-text-warnings.pic:5: warning: escape '\!' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\k' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\z' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\o' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\X' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\D' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\l' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\L' is not translated; ignored
+mppic:troff-text-warnings.pic:6: warning: escape '\w' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\g' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\m' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\M' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\Y' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\V' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\F' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\O' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\u' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\d' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\r' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\Z' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\x' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\A' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\B' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\H' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\S' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\N' is not translated; ignored
+mppic:troff-text-warnings.pic:7: warning: escape '\R' is not translated; ignored

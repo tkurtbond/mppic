@@ -1,0 +1,18 @@
+% --troff-text: troff's fonts, sizes and special characters as TeX
+% (PicTroff), and TeX's special characters printed.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+draw ((216,-43.2)--(216,43.2)--(0,43.2)--(0,-43.2)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("{\bf bold} {\it italic} {\bi both} {\bi back }{\bf three}"), (108,0+1.5mppicskip));
+label(textext("{\tt \tf type} {\ss \bf sans} {\tt \bf cb} {\rm \it chancery} sym"), (108,0+0.5mppicskip));
+label(textext("{\switchtobodyfont[\the\dimexpr\bodyfontsize*14000/10000\relax]big} {\switchtobodyfont[\the\dimexpr\bodyfontsize*8000/10000\relax]small} {\switchtobodyfont[\the\dimexpr\bodyfontsize*12000/10000\relax]twelve} {\switchtobodyfont[\the\dimexpr\bodyfontsize*14000/10000\relax]x}{\switchtobodyfont[\the\dimexpr\bodyfontsize*9000/10000\relax]y}{\switchtobodyfont[\the\dimexpr\bodyfontsize*10500/10000\relax]z}"), (108,0-0.5mppicskip));
+label(textext("{\switchtobodyfont[\the\dimexpr\bodyfontsize*14000/10000\relax]\bf Big} plain"), (108,0-1.5mppicskip));
+draw ((453.6,-43.2)--(453.6,43.2)--(237.6,43.2)--(237.6,-43.2)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("a{\char8212} b{\char8211} c $\alpha$$\beta$$\Gamma$$\Omega$ $\leq$ $\rightarrow$ $\pm$ $\times$"), (345.6,0+1.5mppicskip));
+label(textext("{\char233}{\char252}{\char231}{\char223}{\char241}{\char255} {\char201}{\char197} {\char169}{\char176}{\char189}"), (345.6,0+0.5mppicskip));
+label(textext("{\char35}{\char36}{\char37}{\char38}{\char95}{\char123}{\char125}{\char126}{\char94} <>| {\char92}{\char92} {\char8722} {\char8220}{\char8221} {\char8216}{\char8217}"), (345.6,0-0.5mppicskip));
+label(textext("x\ y\ z w\kern.1667em v\kern.0833em u\hphantom{0}ts r\/q.p{\char95}o{\char180}n{\char96}ml ."), (345.6,0-1.5mppicskip));
+label(textext("{\switchtobodyfont[\the\dimexpr\bodyfontsize*8000/10000\relax]small text}"), (345.6,-57.6));
+\stopMPcode

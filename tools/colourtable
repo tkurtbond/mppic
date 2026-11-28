@@ -1,0 +1,102 @@
+#!/bin/sh
+# colourtable GROFF TMACDIR
+#
+# Writes on standard output src/PicColours.Mod, the colours plain
+# MetaPost knows (decision 40): every colour groff knows when it writes
+# PostScript or PDF, with its value as groff gives it.
+#
+# groff is run as a black box (decision 2). The names are those
+# TMACDIR/ps.tmac defines (.defcolor NAME); GROFF -Tpdf -Z sets each in
+# turn, after a mark, and the value is read from the "mr R G B" it
+# writes (groff_out(5)), each in 0..65535, as 0..255.
+#
+# To remake the module:
+#   tools/colourtable /usr/local/sw/versions/groff/1.25.0/bin/groff \
+#     /usr/local/sw/versions/groff/1.25.0/share/groff/1.25.0/tmac \
+#     > src/PicColours.Mod
+
+if [ $# -ne 2 ]; then
+  echo "usage: colourtable groff tmacdir" >&2
+  exit 2
+fi
+groff=$1 tmac=$2
+[ -r "$tmac/ps.tmac" ] || { echo "colourtable: no $tmac/ps.tmac" >&2; exit 3; }
+
+names=$(sed -n 's/^\.defcolor[ 	][ 	]*\([^ 	]*\).*/\1/p' "$tmac/ps.tmac" | LC_ALL=C sort -u)
+[ -n "$names" ] || { echo "colourtable: no colours in $tmac/ps.tmac" >&2; exit 3; }
+
+values=$(
+  { echo .nf
+    echo "$names" | awk '{ printf "\\X\047c %s\047\\m[%s]x\\m[]\n", $1, $1 }'
+  } | "$groff" -Tpdf -Z 2>/dev/null |
+  awk '/^x X c / { n = $4; next }
+       n != "" && /^mr / { printf "%s %d %d %d\n", n, $2 / 257, $3 / 257, $4 / 257; n = "" }'
+)
+count=$(echo "$values" | wc -l | tr -d ' ')
+[ "$count" -eq "$(echo "$names" | wc -l | tr -d ' ')" ] || {
+  echo "colourtable: groff gave $count values for the names" >&2; exit 3; }
+
+cat <<EOF
+MODULE PicColours;
+(* PicColours: the colours plain MetaPost knows (decision 40): every
+   colour groff 1.25 knows when it writes PostScript or PDF, X11's
+   colours, with groff's spellings ("grey", "grey50"; groff does not
+   know "gray" itself), and the values groff gives them.
+
+   Made by tools/colourtable, which runs groff as a black box; do not
+   edit it. *)
+
+IMPORT Ropes;
+
+CONST
+  Count* = $count;  (* how many colours *)
+
+VAR
+  names: ARRAY Count OF ARRAY 24 OF CHAR;  (* sorted, by byte *)
+  values: ARRAY Count OF LONGINT;          (* red * 10000H + green * 100H + blue *)
+  n: INTEGER;
+
+(* The name of the ith colour, i from 0 to Count - 1, in byte order. *)
+PROCEDURE Name*(i: INTEGER; VAR name: ARRAY OF CHAR);
+BEGIN
+  COPY(names[i], name)
+END Name;
+
+(* Whether groff knows the colour name; if so, r, g and b are its red,
+   green and blue, each from 0 to 255. Names are compared exactly, as
+   groff compares them. *)
+PROCEDURE Find*(name: Ropes.Rope; VAR r, g, b: INTEGER): BOOLEAN;
+  VAR lo, hi, mid, c: INTEGER; v: LONGINT;
+BEGIN
+  lo := 0; hi := Count - 1;
+  WHILE lo <= hi DO
+    mid := (lo + hi) DIV 2; c := Ropes.CompareString(name, names[mid]);
+    IF c = 0 THEN
+      v := values[mid];
+      r := SHORT(v DIV 10000H); g := SHORT(v DIV 100H MOD 100H); b := SHORT(v MOD 100H);
+      RETURN TRUE
+    ELSIF c < 0 THEN hi := mid - 1
+    ELSE lo := mid + 1
+    END
+  END;
+  r := 0; g := 0; b := 0;
+  RETURN FALSE
+END Find;
+
+PROCEDURE C(name: ARRAY OF CHAR; v: LONGINT);
+BEGIN
+  COPY(name, names[n]); values[n] := v; INC(n)
+END C;
+
+PROCEDURE Init;
+BEGIN
+  n := 0;
+EOF
+echo "$values" | awk '{ printf "  C(\"%s\", 0%02X%02X%02XH);\n", $1, $2, $3, $4 }'
+cat <<EOF
+END Init;
+
+BEGIN
+  Init
+END PicColours.
+EOF

@@ -1,0 +1,65 @@
+% Colours (decisions 40, 41): what each attribute sets, the last given
+% winning, which shapes are filled, and the names each output writes.
+if unknown mppicbaselineskip: mppicbaselineskip := 12bp; fi
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+beginfig(1);
+fill ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withcolor (1,0,0);
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withcolor (1,0,0) withpen pencircle scaled mppiclinewidth;
+label(btex both etex, (27,0)) withcolor (1,0,0);
+fill ((108,-18)--(108,18)--(54,18)--(54,-18)--cycle) withcolor (1,1,0);
+draw ((108,-18)--(108,18)--(54,18)--(54,-18)--cycle) withcolor (0,0,1) withpen pencircle scaled mppiclinewidth;
+label(btex outline etex, (81,0)) withcolor (0,0,1);
+fill ((162,-18)--(162,18)--(108,18)--(108,-18)--cycle) withcolor (0,0,1);
+draw ((162,-18)--(162,18)--(108,18)--(108,-18)--cycle) withcolor (0,0,1) withpen pencircle scaled mppiclinewidth;
+fill ((216,-18)--(216,18)--(162,18)--(162,-18)--cycle) withcolor (1,0,0);
+draw ((216,-18)--(216,18)--(162,18)--(162,-18)--cycle) withcolor (0,0,1) withpen pencircle scaled mppiclinewidth;
+fill ((270,-18)--(270,18)--(216,18)--(216,-18)--cycle) withcolor (0,1,0);
+draw ((270,-18)--(270,18)--(216,18)--(216,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((324,-18)--(324,18)--(270,18)--(270,-18)--cycle) withcolor (0.9412,0.9725,1);
+draw ((324,-18)--(324,18)--(270,18)--(270,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+fill (fullcircle scaled 36 shifted (18,-72)) withcolor (0.498,0.498,0.498);
+fill (fullcircle xscaled 54 yscaled 36 shifted (63,-72)) withcolor (0.4667,0.5333,0.6);
+draw (fullcircle xscaled 54 yscaled 36 shifted (63,-72)) withcolor (0.4667,0.5333,0.6) withpen pencircle scaled mppiclinewidth dashed dashpattern(on 3.6 off 3.6);
+fill ((144,-90)--(144,-54)--(90,-54)--(90,-90)--cycle) withcolor (0.7451,0.7451,0.7451);
+draw ((144,-90)--(144,-54)--(90,-54)--(90,-90)--cycle) withcolor (0.7451,0.7451,0.7451) withpen pencircle scaled mppiclinewidth;
+label(btex grey etex, (117,-72)) withcolor (0.7451,0.7451,0.7451);
+fill ((198,-90)--(198,-54)--(144,-54)--(144,-90)--cycle) withcolor (0.4118,0.4118,0.4118);
+draw ((198,-90)--(198,-54)--(144,-54)--(144,-90)--cycle) withcolor (0.4392,0.502,0.5647) withpen pencircle scaled mppiclinewidth;
+fill ((252,-90)--(252,-54)--(198,-54)--(198,-90)--cycle) withcolor (1,1,1);
+draw ((252,-90)--(252,-54)--(198,-54)--(198,-90)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((72,-144)--(108,-158.4)--(90,-180)--cycle) withcolor (1,0,0);
+draw ((72,-144)--(108,-158.4)--(90,-180)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((144,-198)--(144,-162)--(90,-162)--(90,-198)--cycle);
+draw ((144,-198)--(144,-162)--(90,-162)--(90,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((198,-198)--(198,-162)--(144,-162)--(144,-198)--cycle);
+draw ((198,-198)--(198,-162)--(144,-162)--(144,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+label(btex empty etex, (171,-180));
+fill ((252,-198)--(252,-162)--(198,-162)--(198,-198)--cycle);
+draw ((252,-198)--(252,-162)--(198,-162)--(198,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+label(btex unknown etex, (225,-180));
+fill ((306,-198)--(306,-162)--(252,-162)--(252,-198)--cycle);
+draw ((306,-198)--(306,-162)--(252,-162)--(252,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((0,-216)--(36,-216)) withcolor (0,0.3922,0) withpen pencircle scaled mppiclinewidth;
+label(btex above etex, (18,-216+0.5mppicbaselineskip)) withcolor (0,0.3922,0);
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((36,-216)--(72,-216)) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+draw ((72,-216)--(108,-216)) withcolor (1,0.6471,0) withpen pencircle scaled mppiclinewidth;
+draw mppicopenhead reverse ((72,-216)--(108,-216)) withcolor (1,0.6471,0) withpen pencircle scaled mppiclinewidth;
+draw mppicopenhead ((72,-216)--(108,-216)) withcolor (1,0.6471,0) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((108,-216)..controls (117.9411,-216) and (126,-207.9411)..(126,-198)) withcolor (0.6275,0.1255,0.9412) withpen pencircle scaled mppiclinewidth;
+draw ((126,-198)--(144,-198)..controls (156,-198) and (162,-192)..(162,-180)--(162,-162)) withcolor (0,0,0.502) withpen pencircle scaled mppiclinewidth;
+fill ((27,-288)--(27,-252)--(-27,-252)--(-27,-288)--cycle) withcolor (1,0,0);
+draw ((27,-288)--(27,-252)--(-27,-252)--(-27,-288)--cycle) withcolor (1,0,0) withpen pencircle scaled mppiclinewidth;
+draw ((27,-252)--(27,-216)--(-27,-216)--(-27,-252)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((27,-216)--(27,-180)--(-27,-180)--(-27,-216)--cycle) withpen pencircle scaled mppiclinewidth;
+label(btex in etex, (0,-198));
+label(btex block etex, (0,-198)) withcolor (1,0,0);
+label(btex text etex, (0,-180)) withcolor (0,0,1);
+fill ((27,-180)--(27,-144)--(-27,-144)--(-27,-180)--cycle) withcolor (0.8275,0.8275,0.8275);
+draw ((27,-180)--(27,-144)--(-27,-144)--(-27,-180)--cycle) withpen pencircle scaled mppiclinewidth;
+endfig;
+end

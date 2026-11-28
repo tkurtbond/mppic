@@ -6,10 +6,13 @@
 # beside it:
 #
 #   <name>-metafun.png  MPPIC --metafun, typeset by CONTEXT on a page
-#                       of its own (\startTEXpage), the PDF rasterised
-#                       by pdftoppm at 100 dpi;
+#                       of its own (\startTEXpage), after
+#                       \usecolors[x11] (decision 41), the PDF
+#                       rasterised by pdftoppm at 100 dpi;
 #   <name>-mpost.png    MPPIC --mpost, run through MPOST, which writes
 #                       the figure as a PNG itself, at 100 dpi.
+#
+# The words of <name>.args, if there is one, are given to MPPIC too.
 #
 # Each is flattened on white and made grey (magick) and compared with
 # magick compare -metric RMSE: the images must be the same size, and
@@ -70,14 +73,19 @@ png() {
 for pic in "$imagedir"/*.pic; do
   [ -f "$pic" ] || continue
   name=$(basename "$pic" .pic)
+  args=
+  [ -f "$imagedir/$name.args" ] && args=$(cat "$imagedir/$name.args")
 
   # MetaFun, through ConTeXt
   dir=$outdir/$name-metafun
   rm -rf "$dir"; mkdir -p "$dir" || exit 2
   {
+    echo '\usecolors[x11]'
     echo '\starttext'
     echo '\startTEXpage[offset=2bp]'
-    "$mppic" --metafun "$pic"
+    # $args is split into words on purpose
+    # shellcheck disable=SC2086
+    "$mppic" --metafun $args "$pic"
     echo '\stopTEXpage'
     echo '\stoptext'
   } > "$dir/$name.tex" 2> "$dir/mppic.err"
@@ -98,7 +106,8 @@ for pic in "$imagedir"/*.pic; do
   {
     echo 'outputformat := "png"; outputformatoptions := "format=rgba";'
     echo 'hppp := 0.72; vppp := 0.72; outputtemplate := "%j-%c.png";'
-    "$mppic" --mpost "$pic"
+    # shellcheck disable=SC2086
+    "$mppic" --mpost $args "$pic"
   } > "$dir/$name.mp" 2> "$dir/mppic.err"
   if [ ! -s "$dir/mppic.err" ] &&
      (cd "$dir" && "$mpost" -interaction=nonstopmode "$name.mp") \

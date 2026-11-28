@@ -1,0 +1,64 @@
+% Colours (decisions 40, 41): what each attribute sets, the last given
+% winning, which shapes are filled, and the names each output writes.
+\startMPcode
+if unknown mppiclinewidth: mppiclinewidth := 0.4pt; fi
+vardef mppicskip = if known mppicbaselineskip: mppicbaselineskip else: LineHeight fi enddef;
+vardef mppicopenhead expr p = save q; path q; q = arrowhead p; subpath (0, length q - 1) of q enddef;
+fill ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withcolor "red";
+draw ((54,-18)--(54,18)--(0,18)--(0,-18)--cycle) withcolor "red" withpen pencircle scaled mppiclinewidth;
+label(textext("both"), (27,0)) withcolor "red";
+fill ((108,-18)--(108,18)--(54,18)--(54,-18)--cycle) withcolor "yellow";
+draw ((108,-18)--(108,18)--(54,18)--(54,-18)--cycle) withcolor "blue" withpen pencircle scaled mppiclinewidth;
+label(textext("outline"), (81,0)) withcolor "blue";
+fill ((162,-18)--(162,18)--(108,18)--(108,-18)--cycle) withcolor "blue";
+draw ((162,-18)--(162,18)--(108,18)--(108,-18)--cycle) withcolor "blue" withpen pencircle scaled mppiclinewidth;
+fill ((216,-18)--(216,18)--(162,18)--(162,-18)--cycle) withcolor "red";
+draw ((216,-18)--(216,18)--(162,18)--(162,-18)--cycle) withcolor "blue" withpen pencircle scaled mppiclinewidth;
+fill ((270,-18)--(270,18)--(216,18)--(216,-18)--cycle) withcolor "green";
+draw ((270,-18)--(270,18)--(216,18)--(216,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((324,-18)--(324,18)--(270,18)--(270,-18)--cycle) withcolor "aliceblue";
+draw ((324,-18)--(324,18)--(270,18)--(270,-18)--cycle) withpen pencircle scaled mppiclinewidth;
+fill (fullcircle scaled 36 shifted (18,-72)) withcolor 0.498white;
+fill (fullcircle xscaled 54 yscaled 36 shifted (63,-72)) withcolor "lightslategray";
+draw (fullcircle xscaled 54 yscaled 36 shifted (63,-72)) withcolor "lightslategray" withpen pencircle scaled mppiclinewidth dashed dashpattern(on 3.6 off 3.6);
+fill ((144,-90)--(144,-54)--(90,-54)--(90,-90)--cycle) withcolor "gray";
+draw ((144,-90)--(144,-54)--(90,-54)--(90,-90)--cycle) withcolor "gray" withpen pencircle scaled mppiclinewidth;
+label(textext("grey"), (117,-72)) withcolor "gray";
+fill ((198,-90)--(198,-54)--(144,-54)--(144,-90)--cycle) withcolor "dimgray";
+draw ((198,-90)--(198,-54)--(144,-54)--(144,-90)--cycle) withcolor "slategray" withpen pencircle scaled mppiclinewidth;
+fill ((252,-90)--(252,-54)--(198,-54)--(198,-90)--cycle) withcolor 1white;
+draw ((252,-90)--(252,-54)--(198,-54)--(198,-90)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((72,-144)--(108,-158.4)--(90,-180)--cycle) withcolor "red";
+draw ((72,-144)--(108,-158.4)--(90,-180)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((144,-198)--(144,-162)--(90,-162)--(90,-198)--cycle);
+draw ((144,-198)--(144,-162)--(90,-162)--(90,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+fill ((198,-198)--(198,-162)--(144,-162)--(144,-198)--cycle);
+draw ((198,-198)--(198,-162)--(144,-162)--(144,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("empty"), (171,-180));
+fill ((252,-198)--(252,-162)--(198,-162)--(198,-198)--cycle) withcolor "nosuch";
+draw ((252,-198)--(252,-162)--(198,-162)--(198,-198)--cycle) withcolor "nosuch" withpen pencircle scaled mppiclinewidth;
+label(textext("unknown"), (225,-180)) withcolor "nosuch";
+fill ((306,-198)--(306,-162)--(252,-162)--(252,-198)--cycle) withcolor "#ff8000";
+draw ((306,-198)--(306,-162)--(252,-162)--(252,-198)--cycle) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((0,-216)--(36,-216)) withcolor "darkgreen" withpen pencircle scaled mppiclinewidth;
+label(textext("above"), (18,-216+0.5mppicskip)) withcolor "darkgreen";
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((36,-216)--(72,-216)) withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+draw ((72,-216)--(108,-216)) withcolor "orange" withpen pencircle scaled mppiclinewidth;
+draw mppicopenhead reverse ((72,-216)--(108,-216)) withcolor "orange" withpen pencircle scaled mppiclinewidth;
+draw mppicopenhead ((72,-216)--(108,-216)) withcolor "orange" withpen pencircle scaled mppiclinewidth;
+interim ahlength := 7.2; interim ahangle := 28.0725;
+drawarrow ((108,-216)..controls (117.9411,-216) and (126,-207.9411)..(126,-198)) withcolor "purple" withpen pencircle scaled mppiclinewidth;
+draw ((126,-198)--(144,-198)..controls (156,-198) and (162,-192)..(162,-180)--(162,-162)) withcolor "navy" withpen pencircle scaled mppiclinewidth;
+fill ((27,-288)--(27,-252)--(-27,-252)--(-27,-288)--cycle) withcolor "red";
+draw ((27,-288)--(27,-252)--(-27,-252)--(-27,-288)--cycle) withcolor "red" withpen pencircle scaled mppiclinewidth;
+draw ((27,-252)--(27,-216)--(-27,-216)--(-27,-252)--cycle) withpen pencircle scaled mppiclinewidth;
+draw ((27,-216)--(27,-180)--(-27,-180)--(-27,-216)--cycle) withpen pencircle scaled mppiclinewidth;
+label(textext("in"), (0,-198));
+label(textext("block"), (0,-198)) withcolor "red";
+label(textext("text"), (0,-180)) withcolor "blue";
+fill ((27,-180)--(27,-144)--(-27,-144)--(-27,-180)--cycle) withcolor "lightgray";
+draw ((27,-180)--(27,-144)--(-27,-144)--(-27,-180)--cycle) withpen pencircle scaled mppiclinewidth;
+\stopMPcode

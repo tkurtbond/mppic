@@ -100,6 +100,17 @@ others, as each entry says.
     but a dashed ellipse whole, and a dotted one as a few strokes that
     do not follow it. mppic draws no outline for any of them
     (decision 32).
+16. **An empty colour name is the previous colour.** pic writes
+    `box shaded ""` as `.fcolor` with no name, which troff takes as
+    the colour before the current one: `box shaded "red"; box shaded
+    ""` fills both red, and `box color ""` takes an outline colour set
+    objects before. mppic draws an empty name black, as an unknown
+    one (decisions 40 and 41). (`colour`)
+17. **A font or size change in a string lasts past it, and past the
+    picture.** pic gives troff each string as it is, so `"\fBa"
+    "b"` sets both in bold, and the text after `.PE` too. mppic, under
+    `--troff-text`, starts each string in the document's font and
+    size. (`troff-text`)
 
 ## 2. Where the manuals and groff disagree
 
@@ -123,8 +134,8 @@ others, as each entry says.
    (`dump-attributes`)
 7. **`pic.pdf` says a fill value above 1 fills with the colour of text
    and lines**; groff writes the grey 1 - v for troff (`box fill 2` is
-   `\D'Fg -1.000'`). The dump does not show it; Phase 6.3 settles what
-   mppic draws.
+   `\D'Fg -1.000'`), which troff takes as 0, black, whatever colour
+   the lines are. mppic fills it black too (`mp-closed`).
 
 ## 3. Oddities
 
@@ -380,6 +391,42 @@ others, as each entry says.
   where the picture ends; the exit status stays 0. A move's heads are
   never drawn. (`dump-zero`)
 
+### Colours
+
+- **`gray` is not a colour; `grey` is.** groff knows X11's colours
+  with the `grey` spellings only (`grey`, `dimgrey`, `slategrey`,
+  `lightslategrey`, `grey0` to `grey100`); `gray` is drawn in the
+  default colour, with a warning from troff only under `-w color`.
+  mppic's plain MetaPost draws it black, as groff does; its MetaFun
+  writes `withcolor "gray"`, which ConTeXt knows (decision 41).
+  (`colour`)
+- **An unknown colour name is drawn in the default colour**, black,
+  and troff reports it only under `-w color`. mppic says nothing
+  either. (`colour`)
+- **Strings take the outline colour, not the fill colour.** `box
+  outline "blue" "t"` writes "t" in blue; `box shaded "red" "t"` in
+  black. `color` sets both. (`colour`)
+- **A block's colour reaches only its own strings.** In `[ box "in" ]
+  "block" color "red"`, "block" is red and the box in the block, and
+  its string, are black. (`colour`)
+
+### Text
+
+- **troff reports each fault in a string twice.** pic measures each
+  string with `\w` before it draws it, so troff reads it twice, and
+  writes `numeric expression containing character 'a' is invalid`
+  for `\s[abc]` once each time. mppic, under `--troff-text`, writes
+  each once. (`troff-text-warnings`)
+- **After a bad size, troff sets the rest of the argument as text.**
+  `"\s[abc]a"` prints `bc]a`; mppic drops the argument, `[abc]`.
+  (`troff-text-warnings`)
+- **`\fC` is deprecated, and not a font.** troff reports `cannot open
+  font description file 'C'`, `cannot select font 'C'` and `font name
+  'C' is deprecated`; mppic warns `cannot select font 'C'`.
+- **`\fR`, `\fI`, `\fB` and `\fBI` are styles of the family, which
+  `\f` does not change.** `\f(CBx\fRy` sets "y" in Times Roman, not
+  Courier; mppic sets it in the document's font. (`troff-text`)
+
 ## 4. Where groff differs from troff's pic
 
 Checked on 2026-11-27 against *PIC — A Graphics Language for
@@ -410,8 +457,9 @@ on each of its claims. mppic follows groff in each case (decision 5).
 3. **Fill values run the other way.** In troff's pic, as in
    PostScript, smaller is darker; in groff 0 is white and 1 black
    (`box fill 0.1` is drawn with grey 0.9). groff also fills polygons;
-   CSTR 116 fills only boxes, circles and ellipses. (To be pinned in
-   Phase 6.3.)
+   CSTR 116 fills only boxes, circles and ellipses. (The `attributes`
+   image test, `test/images`: `box fill 0.3` is light and `box fill 1`
+   black.)
 7. **Dashes and dots on any outline.** CSTR 116 says "dotted or
    dashed attributes apply only to lines and boxes"; groff dashes and
    dots circles, ellipses, arcs and polygons too, though not splines.
@@ -432,6 +480,13 @@ on each of its claims. mppic follows groff in each case (decision 5).
    into (`B.A`, `B.A.sw`); groff takes `B.A.C` too, and mppic follows
    it (`block-places`, `block-sizes`). CSTR 116's own two block
    examples are drawn alike by both.
+9. **Colours.** CSTR 116 has none: `color`, `outline` and `shaded`
+   are groff's, and so is the leak of an empty name (§1, 16).
+   (`colour`)
+10. **Font and size changes in strings** are troff's in both. CSTR
+    116's examples change them back themselves (`"\s-4tiny\s+4"`,
+    `"\s+2\f(HBSmile!\fP\s-2"`), and it says nothing of pic restoring
+    them, which groff does not do (§1, 17). (`troff-text`)
 
 What CSTR 116 documents, groff does, so these are troff pic's
 behaviour, not groff's oddities: `exp` and `log` are both to base 10

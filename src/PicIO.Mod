@@ -123,6 +123,13 @@ BEGIN
   Report(file, line, "warning", msg)
 END Warning;
 
+(* Warning, with the message a rope. *)
+PROCEDURE WarningRope*(file: ARRAY OF CHAR; line: LONGINT; msg: Ropes.Rope);
+  VAR t: Text;
+BEGIN
+  t := Chars(msg); Warning(file, line, t^)
+END WarningRope;
+
 (* Writes "mppic: fatal error: abcd", the strings a to d, and ends the
    program with FatalError. *)
 PROCEDURE Fatal*(a, b, c, d: ARRAY OF CHAR);

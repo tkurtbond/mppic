@@ -503,6 +503,49 @@ nothing):
   count it: the exit status stays 0. Its strings are drawn. An
   invisible one, or a move, is not reported. (`dump-zero`)
 
+### Colours
+
+- **`color` (`colour`, `colored`, `coloured`)** sets an object's
+  outline, its strings and, for a box, circle, ellipse or polygon, its
+  fill; **`outline` (`outlined`)** its outline and strings; **`shaded`**
+  its fill, which fills it. The last given of each wins, and a
+  `shaded` colour wins over `fill`'s grey: `box fill 0.5 shaded
+  "green"` is green. (`colour`)
+- **Strings take the outline colour**: `box shaded "red" "t"` writes
+  "t" in black. (`colour`)
+- **A block's colour reaches only its own strings**, not the objects
+  in it. (`colour`)
+- **An unknown name is drawn black**, with no message, as groff draws
+  it in troff's default colour and troff reports it only under `-w
+  color`. groff knows X11's colours with the `grey` spellings only:
+  `gray` is unknown. Plain MetaPost has groff's 544 colours, with
+  groff's values (decision 40); MetaFun writes the name, `gray` for
+  `grey` (decision 41). (`colour`)
+
+### Text under `--troff-text`
+
+- **Fonts.** `\fX`, `\f(XY` and `\f[NAME]` select a font. `R`, `I`,
+  `B` and `BI` (and `1` to `4`) are styles of the document's family,
+  as in troff, where they are styles of the current family, which
+  `\f` does not change: `\f(CBx\fRy` sets "y" in Roman. `P`, or `\f[]`,
+  is the font before. Other names are a family and a style: `T`, `N`,
+  `P` and `BM` are serif, `H`, `HN` and `A` sans, and `C` typewriter,
+  followed by `R`, `I`, `B` or `BI`; `CW` is typewriter and `ZCMI`
+  serif italic. `S`, `SS`, `ZD`, `ZDR` and `EURO`, troff's symbol
+  fonts, change nothing. Any other name is warned of, as troff warns,
+  `cannot select font 'X'`. (`troff-text`, `troff-text-warnings`)
+- **Sizes.** `\sN` (two digits if the first is 1, 2 or 3), `\s(NN`,
+  `\s[N]` and `\s'N'`, with any delimiter, each with `+` or `-`
+  before it, or inside it for all but `\sN` (`\s(+12`); `\s0` is the
+  size before. A bad size is reported in troff's words, `numeric
+  expression containing character 'a' is invalid` or `expected valid
+  digit in type size escape sequence, got 'c'` (`"'"` for a quote, as
+  troff writes it), and changes nothing. As troff's errors do not
+  change pic's exit status, these do not count. (`troff-text`,
+  `troff-text-warnings`)
+- **Messages are given at the line of the string**, as troff gives
+  them, since pic writes `.lf` lines. (`troff-text-warnings`)
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -522,7 +565,9 @@ The first three are decision 10 (PLAN.md). The next two, decisions 22
 and 23, follow C where glibc does not, and keep a NUL out of a
 message. The next two are decisions 24 and 29, and the rest avoid
 what look like groff's bugs, or follow `pic.pdf` where groff's reading
-is that of C's library, except the last, which is decision 10.
+is that of C's library, or follow from the colours ConTeXt knows and
+from setting troff's text with TeX, except the last, which is
+decision 10.
 
 - **A file with no `.PS` line is one picture**, if it has anything but
   blanks in it; gpic copies such a file through unchanged. A file of
@@ -584,6 +629,33 @@ is that of C's library, except the last, which is decision 10.
   none for a line, box, polygon, circle or arc, but a dashed ellipse
   whole and a dotted one as a few strokes that do not follow it.
   A spline, which gpic never dashes, is drawn whole by both.
+- **An empty colour name is black**, like an unknown one; in groff
+  it is the colour before the current one (`GPIC-BUGS.md` §1, 16).
+  (`colour`)
+- **Under MetaFun, a colour ConTeXt knows is drawn**, though groff
+  may not know it: `gray`, and ConTeXt's own colours (decision 41).
+- **Under `--troff-text`, each string starts in the document's font
+  and size.** troff carries a change in one string on to the next,
+  and past `.PE` (`GPIC-BUGS.md` §1, 17). (`troff-text`)
+- **Under `--troff-text`, a fault in a string is reported once**;
+  troff reports it twice, since pic measures the string first. After
+  a bad size, the argument is dropped; troff sets the rest of it as
+  text (`"\s[abc]a"` prints `bc]a`). (`troff-text-warnings`)
+- **Under `--troff-text`, what TeX cannot follow is warned of and
+  dropped**, in mppic's words, `escape '\h' is not translated;
+  ignored`: motions (`\h`, `\v`, `\u`, `\d`, `\r`), drawing
+  (`\D`, `\l`, `\L`), registers, strings and arguments (`\n`, `\*`,
+  `\$`, `\k`, `\w`), overstrikes (`\o`, `\z`, `\b`, `\Z`),
+  `\X`, `\!` (and the rest of its string), and the like.
+  `\#` drops the rest of its string, as a comment. Unknown escapes
+  are dropped as troff drops them, `ignoring escape character before
+  'q'`. Special characters are a subset of troff's: dashes, quotes,
+  the marks, fractions, mathematical signs, Greek, and the Latin
+  letters and accented letters of Latin-1, with `\['E]` and `\C'xx'`;
+  any other is warned of, as troff warns of an unknown one, `special
+  character 'zz' not defined`. TeX's special characters are printed
+  (decision 43); in plain TeX, `<`, `>` and `|`, which its text fonts
+  lack, are set in maths. (`troff-text`, `troff-text-warnings`)
 - **A picture is drawn where it is, unless it has a `figname`.**
   gpic, writing TeX, stores every picture in a box, `\graph` or its
   `figname`, and never places it: the document places it. mppic's
