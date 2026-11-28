@@ -50,7 +50,9 @@ shapes and lines (rounded boxes, `xslanted`, `yslanted`, `aligned`;
 8.2, what was left (`left A`, `docs/features.md`: every feature of
 `pic(1)` and `pic.pdf` with its test), and Phase 9.1, portability
 (`make test` passes on FreeBSD, NetBSD and OpenBSD, in the VMs on
-atla). Phase 9.2 is next. See PLAN.md's State.
+atla), and Phase 9.2, installing and documenting (`make install`,
+`docs/user/mppic.md`, `docs/user/mppic.1`): version 1 is finished.
+See PLAN.md's State.
 
 ## Reference material
 
@@ -124,7 +126,14 @@ and names the one that is missing or out of date.
 ## Building and testing
 
 - `make` builds `mppic` under `-O2` and `-OC` in `build/O2` and
-  `build/OC`.
+  `build/OC`. `make install` installs the one built under `MODEL`
+  (`OC` by default) in `$(PREFIX)/bin` (`~/.local` by default), with
+  `docs/user/mppic.1` and the documentation (`LICENSE`,
+  `docs/user/mppic.md`, `docs/dialect-notes.md`) in `share/man/man1`
+  and `share/doc/mppic`; `DESTDIR`, `BINDIR`, `MANDIR` and `DOCDIR`
+  are honoured. `make uninstall` removes them. The user's guide and
+  the manual page are kept with the options (`--help`) and the
+  output forms; lint the page with `mandoc -T lint`.
 - `make test` runs the unit tests (`test/<Name>Test.Mod`, printing
   `ok   - ` and `FAIL - ` lines, compared with `<Name>Test.expected`)
   and the case tests (`tools/runcases`: `test/cases/<name>.pic` with

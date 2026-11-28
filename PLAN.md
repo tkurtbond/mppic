@@ -616,14 +616,14 @@ assigned.
 - The corpus matches groff within the tolerance; each difference
   fixed or recorded.
 
-## Phase 9: Version 1, finished
+## Phase 9: Version 1, finished [done]
 
 ### Phase 9.1: Portability [done]
 
 - Build and test on FreeBSD, NetBSD and OpenBSD in the VMs, as podoc
   does, with clean checkouts of mppic and its libraries.
 
-### Phase 9.2: Installing and documenting
+### Phase 9.2: Installing and documenting [done]
 
 - `make install` (`PREFIX`, `~/.local` by default; `MODEL`,
   `DESTDIR`) and `make uninstall`.
@@ -1233,3 +1233,26 @@ assigned.
   images` were run on Fedora only (Phase 8.2), where groff 1.25,
   mpost and ConTeXt are installed. The VMs' scratch directories were
   removed.
+- 2026-11-28: Phase 9.2 done; version 1 is finished. `make install`
+  installs `build/$(MODEL)/mppic` (`MODEL` is `OC` by default) in
+  `$(BINDIR)`, `docs/user/mppic.1` in `$(MANDIR)/man1`, and `LICENSE`,
+  `docs/user/mppic.md` and `docs/dialect-notes.md` in `$(DOCDIR)`,
+  under `PREFIX` (`~/.local`) and `DESTDIR`, as pomermaid does; `make
+  uninstall` removes them. Installed and uninstalled into a `DESTDIR`
+  with `PREFIX=/usr/local` (`MODEL=OC`) and with the default `PREFIX`
+  (`MODEL=O2`): the installed mppic ran, and nothing was left but
+  empty directories. `docs/user/mppic.md`, the user's guide, gives the
+  options, the output forms, the variables, colours and text, make
+  rules for a ConTeXt document (decision 11) and the main
+  differences from gpic, pointing to the dialect notes for all of
+  them. Its examples were run: the make rules and the document,
+  with `\input`, `\useMPgraphic`, `\startMPinitializations` setting
+  `mppiclinewidth`, TeX in a string, and `.DELETE_ON_ERROR:` removing
+  the output of a picture with an error, typeset by ConTeXt LMTX with
+  no error, and checked by eye; a whole document through mppic,
+  typeset; and the plain MetaPost example, run by `mpost`, giving
+  `pics-1.mps` and `pics-2.mps`. `docs/user/mppic.1` is mdoc;
+  `mandoc -T lint` gives nothing but its missing database, and groff
+  1.25 `-mdoc -ww` no warning. README.md points to the guide and
+  describes installing. `make test` passed under both models (the
+  unit tests and 134 of 134 case tests).

@@ -1,0 +1,223 @@
+.\" mppic.1 - the manual page of mppic.
+.\" SPDX-License-Identifier: BSD-3-Clause
+.Dd November 28, 2026
+.Dt MPPIC 1
+.Os
+.Sh NAME
+.Nm mppic
+.Nd translate pic pictures into MetaPost and MetaFun
+.Sh SYNOPSIS
+.Nm
+.Op Fl -metafun | Fl -mpost | Fl -dump
+.Op Fl -troff-text
+.Op Fl CSU
+.Op Fl o Ar file
+.Op Ar
+.Nm
+.Fl v | Fl -version | Fl -help
+.Sh DESCRIPTION
+.Nm
+reads pictures in the pic language, as GNU pic in groff 1.25 reads
+them, and writes them in MetaPost: MetaFun, for ConTeXt, by default,
+or plain MetaPost.
+It reads each
+.Ar file
+in turn, or the standard input when there is none or a
+.Ar file
+is
+.Ql - ,
+and writes to the standard output.
+.Pp
+A picture starts with a line
+.Ql .PS
+and ends with
+.Ql .PE ,
+.Ql .PF
+or
+.Ql .PY .
+Each picture is translated, and the lines between pictures are copied
+through.
+A file with no
+.Ql .PS
+line is one picture.
+.Ql .PS
+may be followed by a width and a height, in inches, to which the
+picture is scaled, or by
+.Ql <
+and a file, which is read in its place.
+.Pp
+Under MetaFun, a picture is a
+.Ql \estartMPcode
+\&...
+.Ql \estopMPcode
+block, drawn where it is; a picture that sets
+.Va figname
+is a
+.Ql \estartuseMPgraphic{ Ns Ar name Ns }
+\&...
+.Ql \estopuseMPgraphic
+block, which the document places with
+.Ql \euseMPgraphic{ Ns Ar name Ns } .
+Text is set by ConTeXt with
+.Ql textext .
+.Pp
+Under plain MetaPost, each picture is a figure,
+.Ql beginfig( Ns Ar n Ns )
+\&...
+.Ql endfig ,
+numbered from 1 over all the input, and
+.Ql end
+follows the last.
+Text is set with
+.Ql btex
+\&...
+.Ql etex .
+.Pp
+The options are:
+.Bl -tag -width Ds
+.It Fl -metafun
+Write MetaFun, for ConTeXt (the default).
+.It Fl -mpost
+Write plain MetaPost.
+.It Fl -dump
+Write a geometry dump, as the tests use.
+.It Fl -troff-text
+Translate troff's escapes in text, such as
+.Ql \efB
+and
+.Ql \e(em ,
+into TeX, and print TeX's special characters.
+Without it, text is passed to TeX as it is.
+.It Fl o Ar file
+Write to
+.Ar file ,
+not the standard output.
+.It Fl S
+Safer mode:
+.Ql sh
+commands are ignored.
+This is the default.
+.It Fl U
+Unsafe mode:
+.Ql sh
+commands are run.
+.Fl S
+wins over it.
+.It Fl C
+.Ql .PS
+and
+.Ql .PE
+may be followed by any character.
+.It Fl v , Fl -version
+Show the version and stop.
+.It Fl -help
+Show the options and stop.
+.El
+.Pp
+.Fl t ,
+.Fl n ,
+.Fl D
+and
+.Fl T Ar dev
+are accepted, as gpic accepts them, and ignored.
+.Fl c
+and
+.Fl z ,
+which change only gpic's TeX output, and gpic's obsolete
+.Fl x
+and
+.Fl p ,
+are ignored with a warning.
+.Pp
+The output sets two MetaPost variables, unless they are already known,
+so that a document may set them first:
+.Bl -tag -width Ds
+.It Va mppiclinewidth
+The width of a line whose thickness is not given: 0.4pt.
+.It Va mppicbaselineskip
+The distance between an object's stacked strings: ConTeXt's
+.Va LineHeight
+under MetaFun, 12bp under plain MetaPost.
+.El
+.Pp
+pic's colours are X11's.
+Under MetaFun they are written by name, which ConTeXt knows after
+.Ql \eusecolors[x11] .
+.Sh EXIT STATUS
+.Bl -tag -width Ds -compact
+.It 0
+success
+.It 1
+an error in a picture
+.It 2
+a bad command line
+.It 3
+a fatal error, such as a file that cannot be opened
+.El
+.Pp
+A picture with an error is given up on, and the rest of the input is
+still translated and written.
+.Sh EXAMPLES
+Translate a picture, to be read in a ConTeXt document with
+.Ql \einput fig :
+.Bd -literal -offset indent
+mppic -o fig.tex fig.pic
+.Ed
+.Pp
+A make rule for that:
+.Bd -literal -offset indent
+\&.DELETE_ON_ERROR:
+
+%.tex: %.pic
+	mppic -o $@ $<
+.Ed
+.Pp
+Draw the pictures in
+.Pa pics.pic
+with MetaPost, as
+.Pa pics-1.mps
+and so on, where
+.Pa pics.pic
+sets
+.Ql outputtemplate := \(dq%j-%c.mps\(dq\&;
+before its first picture:
+.Bd -literal -offset indent
+mppic --mpost -o pics.mp pics.pic
+mpost pics.mp
+.Ed
+.Sh DIAGNOSTICS
+Messages are written to the standard error as gpic writes them:
+.Bd -literal -offset indent
+mppic:fig.pic:3: error: syntax error before 'bogus'
+.Ed
+.Sh SEE ALSO
+.Xr groff 1 ,
+.Xr mpost 1 ,
+.Xr pic 1
+.Pp
+.Pa share/doc/mppic/mppic.md
+and
+.Pa dialect-notes.md ,
+the full documentation, and where
+.Nm
+does what gpic does where its manuals are silent, and where it
+differs.
+.Pp
+.Rs
+.%A Eric S. Raymond
+.%T Making Pictures With GNU PIC
+.Re
+.Sh AUTHORS
+.An T. Kurt Bond
+.Sh BUGS
+Text is measured by pic's rules, not by TeX: a box is as big as pic
+makes it, whatever its text.
+The figure's bounding box is MetaPost's, around what it draws, and can
+differ a little from groff's.
+Under
+.Fl -troff-text ,
+what TeX cannot follow, such as
+.Ql \eh
+and
+.Ql \ev ,
+is warned of and dropped.

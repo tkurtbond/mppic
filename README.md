@@ -5,9 +5,13 @@ has it, and writes MetaPost for ConTeXt: MetaFun by default, or plain
 MetaPost. It is written in Oberon-2 and built with poc, the
 Peaseblossom Oberon Compiler.
 
-It is being written: see [PLAN.md](PLAN.md) for what is done and what
-is next, and [docs/research/metapost-gpic.md](docs/research/metapost-gpic.md)
-for why.
+The user's guide is [docs/user/mppic.md](docs/user/mppic.md), with
+make rules for a ConTeXt document, and the manual page
+[docs/user/mppic.1](docs/user/mppic.1). Where mppic follows groff
+beyond its manuals, and where it differs, is in
+[docs/dialect-notes.md](docs/dialect-notes.md); [PLAN.md](PLAN.md)
+records how it was built, and
+[docs/research/metapost-gpic.md](docs/research/metapost-gpic.md) why.
 
 ## Building
 
@@ -18,8 +22,13 @@ models in `~/.local/lib/poc`: Ropes and ArgParser
 ```sh
 make          # build/O2/mppic and build/OC/mppic
 make test     # the unit and case tests, under both
+make install  # build/OC/mppic, its manual page and guide, in ~/.local
+make uninstall
 make clean
 ```
+
+`make install` takes `PREFIX` (`~/.local` by default), `BINDIR`,
+`MANDIR`, `DOCDIR`, `DESTDIR`, and `MODEL` (`OC` by default, or `O2`).
 
 ## Using
 

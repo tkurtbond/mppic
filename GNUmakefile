@@ -36,6 +36,12 @@
 # ~/.local/lib/poc by default, where their own makefiles install them;
 # tools/checklibs checks that they are there, for both models, and were
 # built by this poc.
+#
+# `make install` installs the mppic built under $(MODEL), -OC by default,
+# in $(BINDIR), its manual page in $(MANDIR)/man1, and its documentation
+# (the user's guide, the dialect notes and the licence) in $(DOCDIR),
+# under $(PREFIX), ~/.local by default, or $(DESTDIR)$(PREFIX) for a
+# package; `make uninstall` removes them.
 
 POC ?= poc
 POCLIBDIR ?= $(HOME)/.local/lib/poc
@@ -44,6 +50,13 @@ BUILD := build
 # "heap exhausted" (trap 11), not a NIL pointer met later. It applies to
 # the NEWs poc compiles here, not to those in installed libraries.
 POCFLAGS ?= -trap-heap-exhausted
+
+PREFIX ?= $(HOME)/.local
+BINDIR ?= $(PREFIX)/bin
+MANDIR ?= $(PREFIX)/share/man
+DOCDIR ?= $(PREFIX)/share/doc/mppic
+MODEL ?= OC
+DOCS := LICENSE docs/user/mppic.md docs/dialect-notes.md
 
 # groff 1.25.0, the oracle, and the GPL corpus, read in place
 GROFF_PREFIX ?= /usr/local/sw/versions/groff/1.25.0
@@ -62,7 +75,8 @@ SRCS := $(wildcard src/*.Mod)
 TESTS := $(patsubst test/%.Mod,%,$(wildcard test/*Test.Mod))
 CASES := $(wildcard test/cases/*)
 
-.PHONY: all test test-o2 test-oc corpus-syntax oracle mpost context images clean FORCE
+.PHONY: all test test-o2 test-oc corpus-syntax oracle mpost context images \
+  install uninstall clean FORCE
 .SECONDEXPANSION:
 
 all: $(MODELS:%=$(BUILD)/%/mppic)
@@ -152,6 +166,17 @@ ifeq ($(and $(shell command -v $(CONTEXT)),$(shell command -v $(MPOST)),$(shell 
 else
 	tools/imagecheck $(BUILD)/O2/mppic $(CONTEXT) $(MPOST) $(BUILD)/images test/images
 endif
+
+install: $(BUILD)/$(MODEL)/mppic
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1 $(DESTDIR)$(DOCDIR)
+	install -m 755 $(BUILD)/$(MODEL)/mppic $(DESTDIR)$(BINDIR)/mppic
+	install -m 644 docs/user/mppic.1 $(DESTDIR)$(MANDIR)/man1/mppic.1
+	install -m 644 $(DOCS) $(DESTDIR)$(DOCDIR)
+
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/mppic $(DESTDIR)$(MANDIR)/man1/mppic.1 \
+	  $(addprefix $(DESTDIR)$(DOCDIR)/,$(notdir $(DOCS)))
+	-rmdir $(DESTDIR)$(DOCDIR)
 
 clean:
 	rm -rf $(BUILD)
