@@ -56,6 +56,7 @@ List each code here when it is assigned: the code, `HALT` or
 | 107 | `ASSERT` | `PicEnv` | the table of built-in variables does not have `Count` entries |
 | 108 | `HALT` | `PicObjects` | `Make` was given a kind of object it does not have |
 | 109 | `ASSERT` | `PicTroff` | its table of special characters overflows `MaxChars`, or is not in strictly increasing order |
+| 110 | `ASSERT` | `PicParser` | a `for` loop's variable is not found at the end of a pass, though the loop assigned it |
 
 ## Checking again
 

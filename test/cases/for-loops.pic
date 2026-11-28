@@ -1,0 +1,19 @@
+.PS
+for i = 1 to 3 do { print i }
+print i
+for i = 1 to 100 by *2 do { print i }
+for i = 5 to 1 by -2 do { print i }
+print i
+for i = 3 to 1 do { print "not run" }
+print i
+for i = 1 to 3 by *0 do { print "not run" }
+for i = 1 to 1 by 0 do { print i; i = 2 }
+print i
+for i = 2 to 2 by 1 do { print i }
+i = 1; for i = 5 to i+1 by -1 do { print i }
+for i = 1 to 2 do { for j = 1 to 2 do { print i*10+j } }
+for i = 1 to 2 do { [ i = 7; print i ] }; print i
+[ for k = 1 to 2 do { j = k } ; print j ]
+for i = 1 to 3 do { if i == 2 then { print "two" } else { print i } }
+for i = 0 to 1.4 by 0.1 do { print i }
+.PE

@@ -1,0 +1,18 @@
+.PS
+A: [ for i = 1 to 3 do { print i
+]
+B: [ }
+]
+print "after"
+.PE
+.PS
+A: [ for i = 1 to 3 do { print i } ]
+print "not reached: the body follows the ]"
+.PE
+.PS
+A: [ for i = 1 to 3 do { print i; ] ; B: [ } ]
+print "not reached"
+.PE
+.PS
+for i = 1 to 3 do { print i; { print "braces" } }
+.PE

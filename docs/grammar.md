@@ -69,7 +69,7 @@ args      = ( TEXT | item ) { TEXT | item } .
 ## Bodies
 
 A `BODY` is read by the lexer, not parsed; groff parses it only when
-it runs it (Phases 7.1 and 7.2). It starts at the first character
+it runs it. It starts at the first character
 after the keyword that is not a blank. That character is its
 delimiter: `{`, which `}` closes with the braces inside balanced, or
 any other character, which closes itself.
@@ -89,6 +89,14 @@ any other character, which closes itself.
   the next picture is read as usual. (`body-then`, `body-define`)
 - **`copy ... thru NAME`**, where NAME is a defined macro, takes the
   macro; anything else is a body.
+- **The body of `if` or `for` is run as input** that follows the token
+  after the command: the chosen body of an `if` once, a `for` loop's
+  on each pass, each with a new line added. Its tokens join the
+  statements around it, so the command must be followed by a
+  separator, and a body may close or open a `[ ]` or `{ }`. A body
+  that closes the `[ ]` its loop began in ends the loop, with
+  `body of 'for' terminated enclosing block`. (`body-errors`,
+  `body-splice`, `for-block`; dialect-notes.md, "`for` and `if`")
 
 ## Macros
 
@@ -312,7 +320,8 @@ mppic:file:line: error: giving up on this picture
   syntax error mppic reports later in it. mppic evaluates expressions
   and variables as it parses, as groff does (Phase 4.1), so these come
   in groff's order; `Here` is (Phase 4.2), and other places (Phases
-  5.2 and 5.3), but not yet the bodies of if and for, copy and macros until Phase 7 (see
+  5.2 and 5.3), and in the bodies of `if` and `for` (Phase 7.1), but
+  not yet after `copy` and macros, until Phases 7.2 and 7.3 (see
   dialect-notes.md, the end).
 - **Error recovery across pictures** (decision 24, on purpose).
   After a then, else, do or sh body that has no delimiter or no
@@ -325,6 +334,6 @@ mppic:file:line: error: giving up on this picture
   When groff gives up on a picture after it has read a token ahead,
   after `north` ... `center`, `upper` or `lower`, that token begins
   the next picture in the file. mppic drops it. (`lex-carry-over`)
-- **Unexpanded macros and for bodies.** See Bodies and Macros above:
-  groff finds the syntax errors in these when it runs them, and mppic
-  will once it runs them (Phase 7).
+- **Unexpanded macros.** See Macros above: groff finds the syntax
+  errors in these when it expands them, and mppic will once it
+  expands them (Phase 7.2).

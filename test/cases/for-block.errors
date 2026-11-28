@@ -1,0 +1,16 @@
+1
+mppic:for-block.pic:5: error: body of 'for' terminated enclosing block
+mppic:for-block.pic:5: error: syntax error before ']'
+mppic:for-block.pic:5: error: giving up on this picture
+mppic:for-block.pic:9: error: syntax error before 'print'
+mppic:for-block.pic:9: error: giving up on this picture
+mppic:for-block.pic:9: error: body of 'for' terminated enclosing block
+mppic:for-block.pic:13: error: syntax error before 'print'
+mppic:for-block.pic:13: error: giving up on this picture
+mppic:for-block.pic:13: error: body of 'for' terminated enclosing block
+1
+braces
+2
+braces
+3
+braces

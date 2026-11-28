@@ -1,0 +1,16 @@
+mppic:body-errors.pic:2: error: syntax error before 'print'
+mppic:body-errors.pic:2: error: giving up on this picture
+mppic:body-errors.pic:5: error: syntax error before newline
+mppic:body-errors.pic:5: error: giving up on this picture
+mppic:body-errors.pic:8: error: syntax error before 'box'
+mppic:body-errors.pic:8: error: giving up on this picture
+1
+mppic:body-errors.pic:15: error: syntax error before newline
+mppic:body-errors.pic:15: error: giving up on this picture
+a
+mppic:body-errors.pic:19: error: syntax error before 'else'
+mppic:body-errors.pic:19: error: giving up on this picture
+1
+2
+mppic:body-errors.pic:22: error: there is no variable 'undefined'
+mppic:body-errors.pic:22: error: giving up on this picture

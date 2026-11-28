@@ -1,0 +1,13 @@
+.PS
+if 1 then { print "then" } else { print "else" }
+if 0 then { print "then" } else { print "else" }
+if 0 then { print "not printed" }
+if 2 > 1 && !(1 == 2) then X print "delimiters" X
+if "a" == "a" then { print "strings equal" }
+if "a" != "b" then { print "strings differ" }
+if sprintf("%g", 2) == "2" then { print "sprintf" }
+if 1 then {}
+if 0 then X X else {print "empty then"}
+x = 1; if x then { x = 2 }; print x
+if 1 then { if 0 then { print "inner then" } else { print "inner else" } }
+.PE

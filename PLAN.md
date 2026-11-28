@@ -537,11 +537,12 @@ assigned.
 
 ## Phase 7: The language
 
-### Phase 7.1: `for` and `if`
+### Phase 7.1: `for` and `if` [done]
 
 - Bodies saved as text and re-read on each pass (Design); `for … to …
-  by [*] … do`, the fuzzy end test, `if … then … else`, string
-  comparison.
+  by [*] … do`, the end test, `if … then … else`, string
+  comparison. (The plan said "the fuzzy end test"; groff's turned out
+  to be exact, and mppic follows groff: see State, 2026-11-27.)
 
 ### Phase 7.2: Macros
 
@@ -1002,3 +1003,35 @@ assigned.
   purpose; 33 of 52 corpus pictures match, 19 pending, 0 failed.
   `make corpus-syntax`: 3 of 3. `make mpost`: 8 of 8. `make context`:
   32 of 32 typeset (24 with no graphic). `make images`: 10 of 10.
+- 2026-11-27: Phase 7.1 done. The chosen body of an `if`, and a `for`
+  loop's on each pass, is now run as gpic runs it: once the token
+  after the command is read, the body and a new line are pushed as
+  input (`PicInput.PushBody`, a `Body` whose `Ended` is called when
+  it is used up) and read as if they followed that token, so a body
+  may close or open a `[ ]` or `{ }` around it. A body's errors are
+  reported at the line the enclosing input has reached. `For`
+  evaluates `from`, `to` and `by`, sets the variable, decides as groff
+  does whether to run at all, and at the end of each pass
+  (`Loop.Ended`) steps the variable, found from the innermost scope
+  out and set in the innermost one, and pushes the body again while
+  the exact end test holds. A body that closes the `[ ]` its loop
+  began in ends the loop with groff's uncounted `body of 'for'
+  terminated enclosing block`. Labels on `if` and `for` now name
+  Here. Each rule was found by running groff 1.25.0 as a black box,
+  about 60 probes, and then checked by running both programs on about
+  35, message for message and status for status: all agree. Contrary
+  to this plan and the research notes, groff's end test has no
+  allowance for rounding (`for i = 0 to 1.4 by 0.1` stops at 1.3);
+  mppic follows groff, as the rule is (decision 5), so this needed no
+  new decision. New: halt code 110; cases `if-else`, `for-loops`,
+  `for-block`, `body-errors` and `body-splice` (with a `.dump`), whose
+  messages and statuses are groff's; the "`for` and `if`" sections of
+  `docs/dialect-notes.md` and GPIC-BUGS.md §3 (checked against CSTR
+  116, which says nothing on them, so nothing in §4); `docs/grammar.md`
+  on running bodies. `pic.ms` picture 45, a `for` loop that was listed
+  as pending for macros, now matches groff. Verified: `make clean;
+  make test` passes under `-O2` and `-OC`: the unit tests and 89 of 89
+  case tests. `make oracle`: 19 of 19 cases match groff, 1 differs on
+  purpose; 34 of 52 corpus pictures match, 18 pending, 0 failed. `make
+  corpus-syntax`: 3 of 3. `make mpost`: 8 of 8. `make context`: 34 of
+  34 typeset (27 with no graphic). `make images`: 10 of 10.

@@ -253,6 +253,28 @@ others, as each entry says.
   evaluates.** For a binary operator, that is after its right operand
   and the token after it. (`expr-errors`)
 
+### `for` and `if`
+
+Checked against CSTR 116 on 2026-11-27: it says nothing on any of
+these, so none is in §4.
+
+- **A body runs after the token that follows the command**, so `if
+  1 then {print "a"} print "b"` and `[ if 1 then {box} ]` are syntax
+  errors before `print` and `box`, and a new line before `else` is a
+  syntax error before `else`, once the then-body has run. mppic
+  copies it. (`body-errors`)
+- **The end test of `for` is exact.** `for i = 0 to 1.4 by 0.1` stops
+  at 1.3, as fourteen steps of 0.1 come to a little over 1.4. A reader
+  might expect an allowance for rounding, as mppic's plan did; there
+  is none. mppic copies it. (`for-loops`)
+- **`by 0` runs, and does not end** unless the body sets the variable
+  past the end; nor does `by *1`. There is no limit on the number of
+  passes. mppic copies it. (`for-loops`, with the body ending the loop)
+- **`body of 'for' terminated enclosing block` does not count as an
+  error**: the exit status stays 0, and the picture goes on after the
+  loop. After a syntax error in the body, it is still written, after
+  `giving up on this picture`. mppic copies both. (`for-block`)
+
 ### Placement
 
 - **Attributes an object doesn't take are silently ignored.** This

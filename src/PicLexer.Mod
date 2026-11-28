@@ -201,10 +201,13 @@ END LineEnds;
 (* The line messages are reported at. As in gpic, a word that is a
    keyword only before another ("north" before "of", "upper" before
    "left" or "right") and ends its line has counted that line's new
-   line already, until the new line is read. *)
+   line already, until the new line is read; but not in a body, whose
+   lines are not counted (PicInput.Counted). *)
 PROCEDURE MessageLine*(): LONGINT;
 BEGIN
-  IF ahead THEN RETURN PicInput.Line() + 1 ELSE RETURN PicInput.Line() END
+  IF ahead & PicInput.Counted() THEN RETURN PicInput.Line() + 1
+  ELSE RETURN PicInput.Line()
+  END
 END MessageLine;
 
 (* How many characters, from offset k, are a prefix of w. *)

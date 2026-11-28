@@ -21,21 +21,27 @@ MODULE PicParser;
 
    Objects are placed as they are parsed (PicObjects), so Here and
    places are known, unless something not followed yet ("plot", a
-   body passed by) has lost them. A "[ ]" block is laid out by itself,
+   macro's body passed by) has lost them. A "[ ]" block is laid out by itself,
    then placed (Block), and a "with" that names a place in it is found
    once its attributes are read (ResolveWith). Labels are bound as gpic binds them, after the command
    they label (Labelled). Once a value not known is used, no semantic
    error is reported for the rest of the picture (the picture is
    "inexact"). So for the rest of the run after a body that gpic would
-   run and this parser passes by (the chosen one of "if", a "for"
-   loop's, "copy"), or a macro's use: they may assign variables.
+   run and this parser passes by ("copy"'s), or a macro's use: they may
+   assign variables.
 
    Bodies (after "then", "else", "do", "sh", "thru" and a macro's name)
    are read whole and not parsed: groff parses them only when it runs
-   them. Macros are not expanded yet (Phase 7.2): define and undef are
-   followed, and at the first use of a defined macro the rest of the
-   picture is not checked. Nor is the rest of a picture after "copy
-   thru" with no file, whose data lines follow it (Phase 7.3). *)
+   them. The chosen body of an "if", and a "for" loop's on each pass,
+   is run as gpic runs it: once the token after the command has been
+   read, the body, and a new line, is pushed as input (PicInput.
+   PushBody) and read as if it followed that token, so that a body
+   may close a "[ ]" or "{ }" the command is in, or open one (If,
+   For, Loop). Macros are not expanded yet (Phase 7.2): define and
+   undef are followed, and at the first use of a defined macro the
+   rest of the picture is not checked. Nor is the rest of a picture
+   after "copy thru" with no file, whose data lines follow it (Phase
+   7.3). *)
 
 IMPORT Ropes, PicIO, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
   PicFormat, PicSprintf, PicObjects;
@@ -51,6 +57,7 @@ CONST
   Q = 2;  (* an expr-pair: "(expr, expr)" may be here *)
 
   peekedBody = 103;  (* ASSERT: a body was to be read after a peek *)
+  loopVariable = 110;  (* ASSERT: a "for" loop's variable is not found *)
 
   (* What a relative path names (Relative's how) *)
   RCorner = 0; RVertex = 1; RMid = 2;
@@ -80,6 +87,19 @@ TYPE
   Macro = POINTER TO MacroDesc;
   MacroDesc = RECORD (PicTables.EntryDesc) END;
 
+  (* A "[ ]" block that is open *)
+  Open = POINTER TO OpenDesc;
+  OpenDesc = RECORD next: Open END;
+
+  (* A "for" loop that is running: its body is on PicInput's stack *)
+  Loop = POINTER TO LoopDesc;
+  LoopDesc = RECORD (PicInput.BodyDesc)
+    name, body: Ropes.Rope;  (* its variable, and its body with a new line *)
+    from, to, by: LONGREAL;
+    times: BOOLEAN;          (* whether "by *" *)
+    block: Open              (* the block it is in, or NIL *)
+  END;
+
 VAR
   tok, ahead: PicLexer.Token;  (* the next token, and the one after *)
   haveAhead: BOOLEAN;          (* whether ahead has been read *)
@@ -88,6 +108,7 @@ VAR
   macros: PicTables.Table;     (* the macros defined, by name *)
   unknown: BOOLEAN;            (* whether a value in this picture is not known *)
   passed: BOOLEAN;             (* whether a body gpic would run was passed by *)
+  blocks: Open;                (* the "[ ]" blocks open, innermost first *)
   empty: Ropes.Rope;
 
   (* What a label on the last command names: the object boundObj, or
@@ -105,10 +126,13 @@ VAR
 (* Tokens *)
 
 (* Gives up on the picture, saying nothing: tok becomes EOF, and so
-   does every token after it. *)
+   does every token after it. The bodies being read are dropped, as
+   gpic drops them, reading on to the end of the picture: a "for"
+   loop's is not run again (Loop.Ended). *)
 PROCEDURE Stop;
 BEGIN
-  quit := TRUE; haveAhead := FALSE; tok.kind := PicLexer.EOF
+  quit := TRUE; haveAhead := FALSE; tok.kind := PicLexer.EOF;
+  WHILE PicInput.Depth() > 1 DO PicInput.Pop END
 END Stop;
 
 (* Reports a syntax error before tok, unless the picture is given up
@@ -1157,10 +1181,12 @@ END Object;
    their own, then its attributes, and the block placed. *)
 PROCEDURE Block;
   VAR state: PicObjects.State; sc: PicObjects.Scope; b: PicObjects.BlockObject;
-    s: PicObjects.Spec; o: PicObjects.Object;
+    s: PicObjects.Spec; o: PicObjects.Object; open: Open;
 BEGIN
   PicObjects.Save(state); PicExpr.Open; PicObjects.OpenBlock(sc);
+  NEW(open); open.next := blocks; blocks := open;
   Statements(PicLexer.RBracket);
+  blocks := open.next;
   PicObjects.CloseBlock(sc, b); PicExpr.Close; PicObjects.Restore(state);
   Expect(PicLexer.RBracket);
   PicObjects.Begin(s, PicObjects.Block); Attributes(s);
@@ -1281,26 +1307,83 @@ BEGIN
   IF ~file THEN Stop END  (* the data lines follow: Phase 7.3 *)
 END Copy;
 
-(* The body is passed by, not run (Phase 7.1). *)
-PROCEDURE For;
-  VAR v: Value;
+(* Whether a "for" loop goes round again, its variable now v. As
+   groff 1.25 tests it, exactly, with no allowance for rounding: v must
+   not have passed the end, on the side of it the start was on; if the
+   start was the end, v must be the end. *)
+PROCEDURE (l: Loop) Again(v: LONGREAL): BOOLEAN;
 BEGIN
-  Advance; Expect(PicLexer.Variable); Expect(PicLexer.Assign);
-  Expr({}, v); Expect(PicLexer.To); Expr({}, v);
+  RETURN ((l.from > l.to) OR (v <= l.to)) & ((l.from < l.to) OR (v >= l.to))
+END Again;
+
+(* At the end of a pass: unless the block the loop is in has been
+   closed by its body, which is reported and ends it, as in gpic, the
+   variable, found from the innermost scope out, is stepped and
+   assigned in the innermost scope ("="), and if the loop goes round
+   again its body is pushed again. Once the picture is given up, the
+   loop ends. *)
+PROCEDURE (l: Loop) Ended*;
+  VAR b: Open; var: PicExpr.Variable; v: LONGREAL; file: PicInput.Name;
+BEGIN
+  b := blocks; WHILE (b # NIL) & (b # l.block) DO b := b.next END;
+  IF b # l.block THEN
+    IF ~passed THEN
+      file := PicInput.File();
+      PicIO.ErrorUncounted(file^, PicLexer.MessageLine(),
+        "body of 'for' terminated enclosing block")
+    END
+  ELSIF ~quit THEN
+    var := PicExpr.Find(l.name); ASSERT(var # NIL, loopVariable);
+    IF l.times THEN v := var.value * l.by ELSE v := var.value + l.by END;
+    PicEnv.Assign(l.name, v);
+    IF l.Again(v) THEN PicInput.PushBody(l.body, l) END
+  END
+END Ended;
+
+(* "for name = expr to expr [by [*] expr] do body". As in gpic, the
+   variable is assigned once the three expressions are evaluated, and
+   the loop not run at all if "by" goes away from the end, or if "by *"
+   is not positive or the start is past the end. *)
+PROCEDURE For;
+  VAR name, body: Ropes.Rope; from, to, by: Value; times, run: BOOLEAN; l: Loop;
+BEGIN
+  Advance; name := tok.text; Expect(PicLexer.Variable); Expect(PicLexer.Assign);
+  Expr({}, from); Expect(PicLexer.To); Expr({}, to);
+  times := FALSE; by.x := 1;
   IF tok.kind = PicLexer.By THEN
-    Advance; IF tok.kind = PicLexer.Star THEN Advance END; Expr({}, v)
+    Advance; IF tok.kind = PicLexer.Star THEN times := TRUE; Advance END; Expr({}, by)
   END;
-  IF tok.kind = PicLexer.Do THEN AdvanceBody; passed := TRUE; ExpectBody ELSE SyntaxError END
+  IF tok.kind = PicLexer.Do THEN
+    AdvanceBody; body := tok.text; ExpectBody;
+    IF ~quit THEN
+      PicEnv.Assign(name, from.x);
+      IF times THEN run := (by.x > 0) & (from.x <= to.x)
+      ELSE run := ~((by.x > 0) & (from.x > to.x) OR (by.x < 0) & (from.x < to.x))
+      END;
+      IF run THEN
+        NEW(l); l.name := name; l.body := Ropes.AppendChar(body, 0AX);
+        l.from := from.x; l.to := to.x; l.by := by.x; l.times := times; l.block := blocks;
+        PicInput.PushBody(l.body, l)
+      END
+    END
+  ELSE SyntaxError
+  END
 END For;
 
-(* The condition is evaluated; the bodies are passed by (Phase 7.1). *)
+(* "if any-expr then body [else body]": the chosen body, if there is
+   one, is run once the token after the command is read. *)
 PROCEDURE If;
-  VAR v: Value;
+  VAR v: Value; yes, no: Ropes.Rope;
 BEGIN
   Advance; AnyExpr({A}, v);
   IF tok.kind = PicLexer.Then THEN
-    AdvanceBody; passed := TRUE; ExpectBody;
-    IF tok.kind = PicLexer.Else THEN AdvanceBody; ExpectBody END
+    AdvanceBody; yes := tok.text; ExpectBody; no := NIL;
+    IF tok.kind = PicLexer.Else THEN AdvanceBody; no := tok.text; ExpectBody END;
+    IF ~quit THEN
+      IF v.x # 0 THEN PicInput.PushBody(Ropes.AppendChar(yes, 0AX), NIL)
+      ELSIF no # NIL THEN PicInput.PushBody(Ropes.AppendChar(no, 0AX), NIL)
+      END
+    END
   ELSE SyntaxError
   END
 END If;
@@ -1426,8 +1509,8 @@ BEGIN
   ELSIF k = PicLexer.Command THEN Advance; PrintArgs(r)  (* written out: Phase 7.3 *)
   ELSIF k = PicLexer.Sh THEN AdvanceBody; ExpectBody
   ELSIF k = PicLexer.Copy THEN Copy; BindUnknown
-  ELSIF k = PicLexer.For THEN For; BindUnknown
-  ELSIF k = PicLexer.If THEN If; BindUnknown
+  ELSIF k = PicLexer.For THEN For  (* a label names Here, before the body *)
+  ELSIF k = PicLexer.If THEN If
   ELSIF k = PicLexer.Reset THEN Reset
   ELSIF k = PicLexer.Define THEN Define; block := TRUE
   ELSIF k = PicLexer.Undef THEN Undef; block := TRUE
@@ -1464,11 +1547,11 @@ END Statements;
 (* Recognises the picture that is PicInput's only source. *)
 PROCEDURE Parse*;
 BEGIN
-  quit := FALSE; haveAhead := FALSE; unknown := FALSE; figname := NIL;
+  quit := FALSE; haveAhead := FALSE; unknown := FALSE; figname := NIL; blocks := NIL;
   PicExpr.CloseAll; PicObjects.Start; Advance; Statements(PicLexer.EOF)
 END Parse;
 
 BEGIN
   macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE; figname := NIL;
-  unknown := FALSE; passed := FALSE; empty := Ropes.FromString("")
+  unknown := FALSE; passed := FALSE; blocks := NIL; empty := Ropes.FromString("")
 END PicParser.

@@ -1,0 +1,10 @@
+.PS
+if 1 then { [ box "in" }
+]
+X: for i = 1 to 2 do { circle; move }
+line from X to last circle
+Y: if 1 then { box wid 0.2 }
+arrow from Y to last box.n
+for i = 1 to 3 do { A: box at (i, 1) }
+spline from 1st last box to 3rd last box
+.PE

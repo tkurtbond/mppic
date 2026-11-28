@@ -286,7 +286,8 @@ There are three ways to run the program from a document:
   - `same`;
   - `arc` direction (`cw`);
   - `last` within blocks;
-  - fuzzy comparison in `for`;
+  - fuzzy comparison in `for` (groff's turned out to be exact: Phase 7.1,
+    `docs/dialect-notes.md`);
   - the meaning of `fill` values (see section 2);
   - `scale` interacting with the built-in variables.
 - **troff-specific text.** GNU pic strings often contain troff escapes

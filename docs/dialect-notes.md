@@ -546,6 +546,61 @@ nothing):
 - **Messages are given at the line of the string**, as troff gives
   them, since pic writes `.lf` lines. (`troff-text-warnings`)
 
+### `for` and `if`
+
+- **A body runs after the token that follows the command.** groff
+  reads the token after the whole `if` or `for` before it runs the
+  body, then reads the body, with a new line added, as if it came
+  next. So the command must end with a separator: `if 1 then {print
+  "a"} print "b"` is a syntax error before `print`, and nothing is
+  printed; `[ if 1 then {box} ]` is a syntax error before `box`; and
+  a new line before `else` is a syntax error before `else`, after the
+  then-body has run. The new line shows in `if 1 then {print 1+}; 2`,
+  a syntax error before newline. (`body-errors`)
+- **A body is spliced into the input**, so it may close a `[ ]` or
+  `{ }` the command is in, or open one that the text after it closes:
+  `if 1 then { [ box }` then `]` on the next line is a block.
+  (`body-splice`)
+- **Errors in a body are reported at the line the picture has reached**:
+  the body's own lines are not counted. That is the line after the
+  body's end when a new line follows it, or the same line when `;`
+  does. (`body-errors`)
+- **A label on `if` or `for` names Here before the body runs**: in
+  `X: for ... do { circle; move }`, `X` is where the first circle
+  begins. (`body-splice`)
+- **The loop's expressions** are evaluated `from`, `to`, `by`, in that
+  order; then the variable is set to `from`, as `=` sets it, in the
+  innermost `[ ]`. So `i = 1; for i = 5 to i+1 by -1` runs to 2. The
+  variable is set even when the loop does not run. (`for-loops`)
+- **Whether the loop runs at all**: with `by`, not if `by` is positive
+  and `from` is past `to`, or negative and `from` is before `to`; with
+  `by 0`, it runs. With `by *`, only if the factor is positive and
+  `from` is not past `to`. (`for-loops`)
+- **At the end of each pass** the variable is found, from the
+  innermost `[ ]` out, stepped by `by` (added, or multiplied with
+  `by *`), and set as `=` sets it, in the innermost `[ ]`. The loop
+  goes round again while the variable has not passed `to` on the side
+  `from` started on; when `from` is `to`, while it equals `to`. So a
+  body may end the loop by setting the variable. (`for-loops`)
+- **The end test is exact.** `for i = 0 to 1.4 by 0.1` stops at 1.3,
+  since the sum of fourteen 0.1s is a little over 1.4. groff makes no
+  allowance for rounding, though mppic's plan had expected one.
+  (`for-loops`; GPIC-BUGS.md §3)
+- **A loop that does not end** (`by 0`, `by *1`) runs for ever in
+  groff, and in mppic. A step that overflows gives `inf`, with no
+  error.
+- **A body that closes the `[ ]` its loop began in** is reported as
+  `body of 'for' terminated enclosing block` at the end of the pass,
+  before the step, and the loop stops. It does not count towards the
+  exit status, and the picture goes on. It is the block that counts,
+  not the depth: a body that closes it and opens another (`] ; B: [`)
+  is reported too. Braces do not count. After a syntax error in the
+  pass, groff still writes it, after `giving up on this picture`.
+  (`for-block`; GPIC-BUGS.md §3)
+- **String comparison**: `==` and `!=` compare two strings, also from
+  `sprintf`, and the result may be combined with `&&`, `||` and `!`.
+  Empty bodies (`{}`, `X X`) do nothing. (`if-else`)
+
 ### Messages and exit statuses
 
 - Messages are `mppic:file:line: error: msg` or `warning:`, with no
@@ -674,10 +729,8 @@ in `docs/grammar.md`, "Where mppic differs from groff"):
   no error that evaluation finds (division by zero, `there is no ...`
   and the like) for the rest of it, and `print` writes 0 for it.
   (`place-inexact`)
-- **`if` and `for` bodies, `copy` and macro uses** are passed by, not
-  run, until Phase 7; after the first, mppic reports no error that
-  evaluation finds for the rest of the run, since the variables may
-  not have the values gpic would give them. A label on one (`A: if 1
-  then {box}`, where gpic names (0, 0)) is not known.
-- **Macro uses and `for` bodies** are not checked until Phase 7
-  expands and runs them.
+- **`copy` and macro uses** are passed by, not run, until Phases 7.2
+  and 7.3; after the first, mppic reports no error that evaluation
+  finds for the rest of the run, since the variables may not have the
+  values gpic would give them.
+- **Macro uses** are not checked until Phase 7.2 expands them.

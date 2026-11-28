@@ -5,8 +5,13 @@ MODULE PicInput;
    the number of its current line. The lexer reads the source on top
    of the stack, a character at a time; when that is used up it is
    popped (Pop) and the one under it is read again. A picture is one
-   source; a macro body or a for loop's body (Phase 7) is pushed on top
-   of it as another.
+   source; the body of an "if" or a "for" loop, or a macro's (Phase
+   7.2), is pushed on top of it as another (PushBody). A body has the
+   name of the source it was pushed on and, as in gpic, its line: the
+   lines in a body are not counted, and a message about it is given
+   the line the source under it has reached. When a body is used up
+   and popped, its Body's Ended is called: a "for" loop's goes round
+   again there.
 
    A source ends at its first NUL, if it has one: groff 1.25's pic
    stops reading a picture there, with no message (docs/dialect-notes.md).
@@ -29,6 +34,11 @@ CONST
 TYPE
   Name* = POINTER TO ARRAY OF CHAR;
 
+  (* What a body was pushed for; an extension says what is done when
+     it is used up (Ended). *)
+  Body* = POINTER TO BodyDesc;
+  BodyDesc* = RECORD END;
+
   Source = POINTER TO SourceDesc;
   SourceDesc = RECORD
     it: Ropes.Iterator;
@@ -36,6 +46,8 @@ TYPE
     name: Name;
     line: LONGINT;    (* the line its next character is in *)
     lineStart: BOOLEAN;  (* whether the next character starts a line *)
+    body: Body;       (* a body's, or NIL *)
+    base: Source;     (* a body's: the source whose line it has; or NIL *)
     next: Source      (* the source under it *)
   END;
 
@@ -73,21 +85,48 @@ BEGIN
   RETURN n
 END NewName;
 
-(* Pushes text as a new source, named name, its first line line. *)
-PROCEDURE Push*(text: Ropes.Rope; name: Name; line: LONGINT);
+(* Called when the source b was pushed with is used up and popped
+   (Pop), after it is: here, nothing is done. *)
+PROCEDURE (b: Body) Ended*;
+END Ended;
+
+PROCEDURE New(text: Ropes.Rope; name: Name; line: LONGINT): Source;
   VAR s: Source;
 BEGIN
   NEW(s); s.it := Ropes.NewIterator(text, 0);
   s.len := Ropes.IndexChar(text, 0X, 0);
   IF s.len < 0 THEN s.len := Ropes.Length(text) END;
-  s.name := name; s.line := line; s.lineStart := TRUE;
-  s.next := top; top := s; INC(depth)
+  s.name := name; s.line := line; s.lineStart := TRUE; s.body := NIL; s.base := NIL;
+  s.next := top; top := s; INC(depth);
+  RETURN s
+END New;
+
+(* Pushes text as a new source, named name, its first line line. *)
+PROCEDURE Push*(text: Ropes.Rope; name: Name; line: LONGINT);
+  VAR s: Source;
+BEGIN
+  s := New(text, name, line)
 END Push;
 
-(* Pops the source on top. *)
-PROCEDURE Pop*;
+(* Pushes text, a body, as a new source on the one on top, which there
+   must be, with its name and its line; b's Ended is called when it is
+   popped, if b is not NIL. *)
+PROCEDURE PushBody*(text: Ropes.Rope; b: Body);
+  VAR s, base: Source;
 BEGIN
-  IF top # NIL THEN top := top.next; DEC(depth) END
+  base := top; IF base.base # NIL THEN base := base.base END;
+  s := New(text, base.name, 0); s.body := b; s.base := base
+END PushBody;
+
+(* Pops the source on top; if it is a body, its Body's Ended is called
+   then. *)
+PROCEDURE Pop*;
+  VAR s: Source;
+BEGIN
+  IF top # NIL THEN
+    s := top; top := s.next; DEC(depth);
+    IF s.body # NIL THEN s.body.Ended END
+  END
 END Pop;
 
 (* Drops every source. *)
@@ -153,12 +192,22 @@ BEGIN
   RETURN (top # NIL) & top.lineStart
 END AtLineStart;
 
-(* The line the next character of the source on top is in. *)
+(* The line the next character of the source on top is in; in a
+   body, the line the source it was pushed on has reached. *)
 PROCEDURE Line*(): LONGINT;
 BEGIN
-  IF top = NIL THEN RETURN 0 END;
+  IF top = NIL THEN RETURN 0
+  ELSIF top.base # NIL THEN RETURN top.base.line
+  END;
   RETURN top.line
 END Line;
+
+(* Whether the lines of the source on top are counted: it is not a
+   body. *)
+PROCEDURE Counted*(): BOOLEAN;
+BEGIN
+  RETURN (top = NIL) OR (top.base = NIL)
+END Counted;
 
 (* The name of the source on top. *)
 PROCEDURE File*(): Name;
