@@ -99,9 +99,9 @@ mppic is BSD-3.
   16 and 32 bits; under `-OC` they are 32 and 64. Every module must
   compile and pass its tests under both. Index text with `LONGINT`.
   pic's numbers are `LONGREAL`.
-- **`-trap-heap-exhausted`** is in the GNUmakefile's `POCFLAGS`: a
-  `NEW` that finds no memory stops mppic with "heap exhausted"
-  (trap 11) instead of leaving NIL.
+- **A `NEW` that finds no memory** stops mppic with "heap exhausted"
+  (trap 11), never leaving NIL: always since poc 0.16.0, which removed
+  `-trap-heap-exhausted`.
 - **Functions cannot return records or arrays** in poc; they come back
   through a `VAR` parameter.
 - **Module names** must not collide with poc's runtime modules or

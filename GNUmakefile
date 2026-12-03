@@ -46,10 +46,9 @@
 POC ?= poc
 POCLIBDIR ?= $(HOME)/.local/lib/poc
 BUILD := build
-# -trap-heap-exhausted: a NEW that finds no memory stops mppic with
-# "heap exhausted" (trap 11), not a NIL pointer met later. It applies to
-# the NEWs poc compiles here, not to those in installed libraries.
-POCFLAGS ?= -trap-heap-exhausted
+# Since poc 0.16.0 a NEW that finds no memory always stops mppic with
+# "heap exhausted" (trap 11), so -trap-heap-exhausted is gone.
+POCFLAGS ?=
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
