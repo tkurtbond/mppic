@@ -24,14 +24,8 @@ END R;
 
 (* "k" and the decimal digits of n *)
 PROCEDURE Key(n: LONGINT): Ropes.Rope;
-  VAR s: ARRAY 24 OF CHAR; d: ARRAY 24 OF CHAR; i, k: INTEGER;
 BEGIN
-  i := 0;
-  REPEAT d[i] := CHR(ORD("0") + n MOD 10); n := n DIV 10; INC(i) UNTIL n = 0;
-  s[0] := "k"; k := 1;
-  WHILE i > 0 DO DEC(i); s[k] := d[i]; INC(k) END;
-  s[k] := 0X;
-  RETURN Ropes.FromString(s)
+  RETURN Ropes.PrependString("k", Ropes.FromInt(n))
 END Key;
 
 PROCEDURE Put(t: T.Table; key: ARRAY OF CHAR; n: LONGINT): Item;

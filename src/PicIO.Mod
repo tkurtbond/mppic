@@ -81,28 +81,18 @@ BEGIN
   Report(file, line, "error", msg)
 END ErrorUncounted;
 
-(* The characters of r, followed by 0X. *)
-PROCEDURE Chars(r: Ropes.Rope): Text;
-  VAR t: Text; n: LONGINT;
-BEGIN
-  n := Ropes.Length(r); NEW(t, n + 1);
-  IF n > 0 THEN Ropes.Blit(r, 0, t^, 0, n) END;
-  t[n] := 0X;
-  RETURN t
-END Chars;
-
 (* Error, with the message a rope. *)
 PROCEDURE ErrorRope*(file: ARRAY OF CHAR; line: LONGINT; msg: Ropes.Rope);
-  VAR t: Text;
+  VAR t: Ropes.Chars;
 BEGIN
-  t := Chars(msg); Error(file, line, t^)
+  t := Ropes.ToChars(msg); Error(file, line, t^)
 END ErrorRope;
 
 (* ErrorUncounted, with the message a rope. *)
 PROCEDURE ErrorRopeUncounted*(file: ARRAY OF CHAR; line: LONGINT; msg: Ropes.Rope);
-  VAR t: Text;
+  VAR t: Ropes.Chars;
 BEGIN
-  t := Chars(msg); ErrorUncounted(file, line, t^)
+  t := Ropes.ToChars(msg); ErrorUncounted(file, line, t^)
 END ErrorRopeUncounted;
 
 (* Writes the characters of a chunk to standard error. *)
@@ -130,9 +120,9 @@ END Warning;
 
 (* Warning, with the message a rope. *)
 PROCEDURE WarningRope*(file: ARRAY OF CHAR; line: LONGINT; msg: Ropes.Rope);
-  VAR t: Text;
+  VAR t: Ropes.Chars;
 BEGIN
-  t := Chars(msg); Warning(file, line, t^)
+  t := Ropes.ToChars(msg); Warning(file, line, t^)
 END WarningRope;
 
 (* Writes "mppic: fatal error: abcd", the strings a to d, and ends the
@@ -334,10 +324,10 @@ END WriteRope;
 (* Runs cmd, pic's "sh" under -U, with the shell, once what is written
    so far is out; its status is not used, as in gpic. *)
 PROCEDURE Shell*(cmd: Ropes.Rope);
-  VAR t: Text; status: INTEGER;
+  VAR t: Ropes.Chars; status: INTEGER;
 BEGIN
   FlushBuf; Out.Flush; Err.Flush;
-  t := Chars(cmd); status := Platform.System(t^)
+  t := Ropes.ToChars(cmd); status := Platform.System(t^)
 END Shell;
 
 (* Writes what is buffered and closes the output if it is a file. *)

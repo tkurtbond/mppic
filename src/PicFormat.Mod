@@ -14,7 +14,6 @@ IMPORT SYSTEM, Ropes, RealDigits;
 CONST
   MaxDigits = 800;   (* more than any LONGREAL's exact decimal digits *)
   MaxDecimals = 1100; (* more than the smallest subnormal's decimal places *)
-  BufSize = 128;
 
 TYPE
   (* A conversion: %[flags][width][.precision]conv. *)
@@ -29,49 +28,7 @@ TYPE
     conv*: CHAR          (* "f", "e", "E", "g" or "G" *)
   END;
 
-  (* Text being made: buf[0 .. n-1] after r. *)
-  Builder = RECORD
-    r: Ropes.Rope;
-    buf: ARRAY BufSize OF CHAR;
-    n: INTEGER
-  END;
-
   Digits = ARRAY MaxDigits + 1 OF CHAR;
-
-(* Builders *)
-
-PROCEDURE Start(VAR b: Builder);
-BEGIN
-  b.r := NIL; b.n := 0
-END Start;
-
-PROCEDURE Flush(VAR b: Builder);
-BEGIN
-  IF b.n > 0 THEN
-    IF b.r = NIL THEN b.r := Ropes.FromSubchars(b.buf, 0, b.n)
-    ELSE b.r := Ropes.Cat(b.r, Ropes.FromSubchars(b.buf, 0, b.n))
-    END;
-    b.n := 0
-  END
-END Flush;
-
-PROCEDURE Put(VAR b: Builder; ch: CHAR);
-BEGIN
-  IF b.n = BufSize THEN Flush(b) END;
-  b.buf[b.n] := ch; INC(b.n)
-END Put;
-
-PROCEDURE PutString(VAR b: Builder; s: ARRAY OF CHAR);
-  VAR i: INTEGER;
-BEGIN
-  i := 0; WHILE (i < LEN(s)) & (s[i] # 0X) DO Put(b, s[i]); INC(i) END
-END PutString;
-
-PROCEDURE Done(VAR b: Builder; VAR r: Ropes.Rope);
-BEGIN
-  Flush(b);
-  IF b.r = NIL THEN r := Ropes.FromString("") ELSE r := b.r END
-END Done;
 
 (* Numbers *)
 
@@ -95,7 +52,7 @@ END IsInf;
    10^exponent, with decimals places after the point; places outside
    the digits are 0. With no digits (count = 0) the number is 0. A
    point is written when there are places after it, or when alt. *)
-PROCEDURE PutFixed(VAR b: Builder; VAR ds: Digits; count, exponent: INTEGER;
+PROCEDURE PutFixed(VAR b: Ropes.Builder; VAR ds: Digits; count, exponent: INTEGER;
                    decimals: LONGINT; alt: BOOLEAN);
   VAR k: LONGINT;
 
@@ -103,38 +60,35 @@ PROCEDURE PutFixed(VAR b: Builder; VAR ds: Digits; count, exponent: INTEGER;
     VAR i: LONGINT;
   BEGIN
     i := exponent - place;
-    IF (i >= 0) & (i < count) THEN Put(b, ds[i]) ELSE Put(b, "0") END
+    IF (i >= 0) & (i < count) THEN Ropes.PutChar(b, ds[i]) ELSE Ropes.PutChar(b, "0") END
   END Digit;
 
 BEGIN
   IF count = 0 THEN exponent := 0 END;
-  IF exponent < 0 THEN Put(b, "0")
+  IF exponent < 0 THEN Ropes.PutChar(b, "0")
   ELSE k := exponent; WHILE k >= 0 DO Digit(k); DEC(k) END
   END;
-  IF (decimals > 0) OR alt THEN Put(b, ".") END;
+  IF (decimals > 0) OR alt THEN Ropes.PutChar(b, ".") END;
   k := 1; WHILE k <= decimals DO Digit(-k); INC(k) END
 END PutFixed;
 
 (* Writes ds[0 .. count-1] as d0.d1d2...e+XX, with decimals places after
    the point, the rest 0s, and an exponent of at least two digits. *)
-PROCEDURE PutScientific(VAR b: Builder; VAR ds: Digits; count, exponent: INTEGER;
+PROCEDURE PutScientific(VAR b: Ropes.Builder; VAR ds: Digits; count, exponent: INTEGER;
                         decimals: LONGINT; alt, capital: BOOLEAN);
-  VAR k: LONGINT; e: ARRAY 8 OF CHAR; i: INTEGER;
+  VAR k: LONGINT;
 BEGIN
-  IF count = 0 THEN Put(b, "0") ELSE Put(b, ds[0]) END;
-  IF (decimals > 0) OR alt THEN Put(b, ".") END;
+  IF count = 0 THEN Ropes.PutChar(b, "0") ELSE Ropes.PutChar(b, ds[0]) END;
+  IF (decimals > 0) OR alt THEN Ropes.PutChar(b, ".") END;
   k := 1;
   WHILE k <= decimals DO
-    IF k < count THEN Put(b, ds[k]) ELSE Put(b, "0") END;
+    IF k < count THEN Ropes.PutChar(b, ds[k]) ELSE Ropes.PutChar(b, "0") END;
     INC(k)
   END;
-  IF capital THEN Put(b, "E") ELSE Put(b, "e") END;
-  IF exponent < 0 THEN Put(b, "-"); exponent := -exponent ELSE Put(b, "+") END;
-  i := 0;
-  REPEAT e[i] := CHR(ORD("0") + exponent MOD 10); exponent := exponent DIV 10; INC(i)
-  UNTIL exponent = 0;
-  IF i = 1 THEN Put(b, "0") END;
-  WHILE i > 0 DO DEC(i); Put(b, e[i]) END
+  IF capital THEN Ropes.PutChar(b, "E") ELSE Ropes.PutChar(b, "e") END;
+  IF exponent < 0 THEN Ropes.PutChar(b, "-"); exponent := -exponent ELSE Ropes.PutChar(b, "+") END;
+  IF exponent < 10 THEN Ropes.PutChar(b, "0") END;
+  Ropes.PutInt(b, exponent)
 END PutScientific;
 
 PROCEDURE Min(a, b: LONGINT): INTEGER;
@@ -143,7 +97,7 @@ BEGIN
 END Min;
 
 (* x, which is finite and not negative, as %f with decimals places. *)
-PROCEDURE BodyFixed(VAR b: Builder; x: LONGREAL; decimals: LONGINT; alt: BOOLEAN);
+PROCEDURE BodyFixed(VAR b: Ropes.Builder; x: LONGREAL; decimals: LONGINT; alt: BOOLEAN);
   VAR ds: Digits; count, exponent: INTEGER;
 BEGIN
   IF x = 0 THEN count := 0; exponent := 0
@@ -166,7 +120,7 @@ BEGIN
 END Significant;
 
 (* x, which is finite and not negative, as %e with decimals places. *)
-PROCEDURE BodyScientific(VAR b: Builder; x: LONGREAL; decimals: LONGINT;
+PROCEDURE BodyScientific(VAR b: Ropes.Builder; x: LONGREAL; decimals: LONGINT;
                          alt, capital: BOOLEAN);
   VAR ds: Digits; count, exponent: INTEGER;
 BEGIN
@@ -177,7 +131,7 @@ END BodyScientific;
 (* x, which is finite and not negative, as %g with precision p > 0: as
    %e if its exponent, rounded to p digits, is below -4 or not below p,
    otherwise as %f; without trailing zeros (and point) unless alt. *)
-PROCEDURE BodyGeneral(VAR b: Builder; x: LONGREAL; p: LONGINT; alt, capital: BOOLEAN);
+PROCEDURE BodyGeneral(VAR b: Ropes.Builder; x: LONGREAL; p: LONGINT; alt, capital: BOOLEAN);
   VAR ds: Digits; count, exponent, shown: INTEGER;
 BEGIN
   Significant(x, p, ds, count, exponent);
@@ -202,18 +156,15 @@ END BodyGeneral;
 (* r := s padded with spaces to width characters: on the right when left,
    otherwise on the left. *)
 PROCEDURE Pad*(VAR r: Ropes.Rope; s: Ropes.Rope; width: LONGINT; left: BOOLEAN);
-  VAR n: LONGINT;
 BEGIN
-  n := width - Ropes.Length(s);
-  IF n <= 0 THEN r := s
-  ELSIF left THEN r := Ropes.Cat(s, Ropes.Make(n, " "))
-  ELSE r := Ropes.Cat(Ropes.Make(n, " "), s)
+  IF left THEN r := Ropes.PadRight(s, width, " ")
+  ELSE r := Ropes.PadLeft(s, width, " ")
   END
 END Pad;
 
 (* r := x written as spec says, as printf would write it. *)
 PROCEDURE Format*(VAR r: Ropes.Rope; x: LONGREAL; VAR spec: Spec);
-  VAR b: Builder; body: Ropes.Rope; sign: CHAR; p, n: LONGINT;
+  VAR b: Ropes.Builder; body: Ropes.Rope; sign: CHAR; p, w: LONGINT;
     capital, finite: BOOLEAN;
 BEGIN
   capital := (spec.conv = "E") OR (spec.conv = "G");
@@ -223,12 +174,12 @@ BEGIN
   ELSIF spec.space THEN sign := " "
   ELSE sign := 0X
   END;
-  Start(b);
+  Ropes.StartBuilder(b);
   finite := ~IsNaN(x) & ~IsInf(x);
   IF IsNaN(x) THEN
-    IF capital THEN PutString(b, "NAN") ELSE PutString(b, "nan") END
+    IF capital THEN Ropes.PutString(b, "NAN") ELSE Ropes.PutString(b, "nan") END
   ELSIF IsInf(x) THEN
-    IF capital THEN PutString(b, "INF") ELSE PutString(b, "inf") END
+    IF capital THEN Ropes.PutString(b, "INF") ELSE Ropes.PutString(b, "inf") END
   ELSIF spec.conv = "f" THEN BodyFixed(b, x, p, spec.alt)
   ELSIF (spec.conv = "e") OR (spec.conv = "E") THEN
     BodyScientific(b, x, p, spec.alt, capital)
@@ -236,12 +187,10 @@ BEGIN
     IF p = 0 THEN p := 1 END;
     BodyGeneral(b, x, p, spec.alt, capital)
   END;
-  Done(b, body);
-  n := spec.width - Ropes.Length(body);
-  IF sign # 0X THEN DEC(n) END;
-  IF (n > 0) & spec.zero & ~spec.left & finite THEN
-    body := Ropes.Cat(Ropes.Make(n, "0"), body)
-  END;
+  body := Ropes.Built(b);
+  w := spec.width;
+  IF sign # 0X THEN DEC(w) END;
+  IF spec.zero & ~spec.left & finite THEN body := Ropes.PadLeft(body, w, "0") END;
   IF sign # 0X THEN body := Ropes.Cat(Ropes.FromChar(sign), body) END;
   Pad(r, body, spec.width, spec.left)
 END Format;

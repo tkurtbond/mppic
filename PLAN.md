@@ -1256,3 +1256,22 @@ assigned.
   1.25 `-mdoc -ww` no warning. README.md points to the guide and
   describes installing. `make test` passed under both models (the
   unit tests and 134 of 134 case tests).
+- 2026-12-10: Rope helpers moved into Ropes (Ropes' PLAN.md, Phase
+  E1.4), with the Ropes poc library from Ropes commit 49d7cb3
+  installed for both models. `PicFormat` and `PicTroff` use
+  `Ropes.Builder` in place of their own builders, and `PicFormat`'s
+  padding uses `Ropes.PadLeft`/`PadRight`; `PicMetaPost` uses
+  `RIndexSet`, `IndexSet`, `HasPrefix`, `ReplaceAll` and `Map`;
+  `PicDump` quotes with `ReplaceAll`; `PicIO`'s private `Chars` gave
+  way to `Ropes.ToChars`; `PicParser.Fields` uses `FindToken`, and
+  `ReadCopied` takes the file name with `ToChars`, so a name is no
+  longer cut at 4096 characters; `PicLexer`, `PicSprintf` and `PicTroff`
+  scan with `IndexChar`; the empty rope is written `NIL`; the tests'
+  own `WriteRope`s gave way to `Ropes.Write`, and `PicLexerTest` maps
+  with `Translate`. Kept: `PicTroff.Number` and `PicSprintf.Number`
+  (a fraction; a saturating, unsigned parse) and `PicIO.WriteInt`.
+  `make test` passed under both models, with as many `ok` lines as
+  before the change (268) and 134 of 134 case tests; `make oracle
+  mpost`: 28 of 28 cases and 50 of 52 corpus pictures match groff (2
+  differ on purpose each, 0 pending, 0 failed), and 17 of 17
+  MetaPost files ran without error.

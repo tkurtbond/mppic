@@ -261,7 +261,7 @@ END Spline;
    in s after a \. The angle is not written (geometry-dump.md). *)
 PROCEDURE (d: Driver) Text*(c: Point; str: PicObjects.String; k, n: INTEGER;
   colour: Ropes.Rope; angle: LONGREAL);
-  VAR i, len: LONGINT; ch: CHAR; s: Ropes.Rope; just: SET;
+  VAR s: Ropes.Rope; just: SET;
 BEGIN
   s := str.text; just := str.just;
   PicIO.WriteString("text"); WritePoint(c);
@@ -273,12 +273,8 @@ BEGIN
   ELSIF PicObjects.Below IN just THEN PicIO.WriteString(" below")
   END;
   PicIO.WriteString(' "');
-  len := Ropes.Length(s);
-  FOR i := 0 TO len - 1 DO
-    ch := Ropes.Fetch(s, i);
-    IF (ch = '"') OR (ch = "\") THEN PicIO.WriteChar("\") END;
-    PicIO.WriteChar(ch)
-  END;
+  PicIO.WriteRope(Ropes.ReplaceAll(Ropes.ReplaceAll(s, "\", Ropes.FromString("\\")),
+    '"', Ropes.FromString('\"')));
   PicIO.WriteChar('"'); PicIO.WriteLn
 END Text;
 

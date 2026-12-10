@@ -1371,10 +1371,10 @@ END Undef;
    directory) is empty, with no message. *)
 PROCEDURE ReadCopied(name: Ropes.Rope; VAR t: PicIO.Text; VAR len: LONGINT;
   VAR file: PicInput.Name): BOOLEAN;
-  VAR n: ARRAY 4096 OF CHAR; why: ARRAY 64 OF CHAR;
+  VAR n: Ropes.Chars; why: ARRAY 64 OF CHAR;
 BEGIN
-  Ropes.ToString(name, n); file := PicInput.NewName(n);
-  IF PicIO.TryReadFile(n, t, len, why) = PicIO.Unopened THEN
+  n := Ropes.ToChars(name); file := PicInput.NewName(n^);
+  IF PicIO.TryReadFile(n^, t, len, why) = PicIO.Unopened THEN
     Uncounted(Ropes.Cat(Quoted("can't open ", name), Ropes.FromString(why)));
     RETURN FALSE
   END;
@@ -1407,15 +1407,15 @@ END Insert;
 (* line's fields, split at spaces, into args[1 .. n]: those after the
    32nd are dropped. *)
 PROCEDURE Fields(line: Ropes.Rope; VAR args: PicLexer.Args; VAR n: INTEGER);
-  VAR i, j, len: LONGINT;
+  VAR start, len: LONGINT; space: Ropes.CharSet;
 BEGIN
-  n := 0; i := 0; len := Ropes.Length(line);
+  Ropes.MakeCharSet(" ", space);
+  n := 0; start := 0;
   LOOP
-    WHILE (i < len) & (Ropes.Fetch(line, i) = " ") DO INC(i) END;
-    IF i >= len THEN EXIT END;
-    j := i; WHILE (j < len) & (Ropes.Fetch(line, j) # " ") DO INC(j) END;
-    IF n < PicLexer.MaxArgs THEN INC(n); args[n] := Ropes.Substring(line, i, j - i) END;
-    i := j
+    Ropes.FindToken(line, space, FALSE, start, start, len);
+    IF len = 0 THEN EXIT END;
+    IF n < PicLexer.MaxArgs THEN INC(n); args[n] := Ropes.Substring(line, start, len) END;
+    INC(start, len)
   END
 END Fields;
 
@@ -1777,5 +1777,5 @@ END Parse;
 
 BEGIN
   macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE; figname := NIL;
-  unknown := FALSE; unsafe := FALSE; blocks := NIL; empty := Ropes.FromString("")
+  unknown := FALSE; unsafe := FALSE; blocks := NIL; empty := NIL
 END PicParser.

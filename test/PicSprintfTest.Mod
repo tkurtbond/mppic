@@ -16,12 +16,6 @@ BEGIN
   Out.String(name); Out.Ln
 END Report;
 
-PROCEDURE WriteRope(r: Ropes.Rope);
-  VAR i: LONGINT;
-BEGIN
-  FOR i := 0 TO Ropes.Length(r) - 1 DO Out.Char(Ropes.Fetch(r, i)) END
-END WriteRope;
-
 (* sprintf(fmt, args[0 .. n-1]) should give text, and the message msg
    ("" for none). *)
 PROCEDURE Case(fmt: ARRAY OF CHAR; n: INTEGER; text, msg: ARRAY OF CHAR);
@@ -36,7 +30,7 @@ BEGIN
   IF msg # "" THEN Strings.Append(" ", name); Strings.Append(msg, name) END;
   Report(ok, name);
   IF ~ok THEN
-    Out.String("     got ["); WriteRope(r); Out.String("] "); Out.String(m); Out.Ln
+    Out.String("     got ["); Ropes.Write(r); Out.String("] "); Out.String(m); Out.Ln
   END
 END Case;
 

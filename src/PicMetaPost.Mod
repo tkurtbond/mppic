@@ -86,6 +86,9 @@ TYPE
     name: Rope          (* MetaFun: the next graphic's name, or NIL *)
   END;
 
+VAR
+  zero, digits: Ropes.CharSet;  (* "0"; "0" to "9" *)
+
 (* A new plain MetaPost driver. *)
 PROCEDURE New*(): Driver;
   VAR d: Driver;
@@ -124,15 +127,14 @@ PROCEDURE Num(VAR r: Rope; x: LONGREAL);
 BEGIN
   IF ABS(x) < 0.00005D0 THEN x := 0 END;  (* no "-0" *)
   PicFormat.Fixed(r, x, 4);
-  n := Ropes.Length(r);
-  WHILE Ropes.Fetch(r, n - 1) = "0" DO DEC(n) END;
-  IF Ropes.Fetch(r, n - 1) = "." THEN DEC(n) END;
-  r := Ropes.Substring(r, 0, n)
+  n := Ropes.RIndexSet(r, zero, FALSE, Ropes.Length(r) - 1);
+  IF Ropes.Fetch(r, n) = "." THEN DEC(n) END;
+  r := Ropes.Substring(r, 0, n + 1)
 END Num;
 
 PROCEDURE Add(VAR r: Rope; s: ARRAY OF CHAR);
 BEGIN
-  r := Ropes.Cat(r, Ropes.FromString(s))
+  r := Ropes.AppendString(r, s)
 END Add;
 
 PROCEDURE AddNum(VAR r: Rope; x: LONGREAL);
@@ -149,13 +151,9 @@ END AddPoint;
 
 (* s as a MetaPost string: in quotes, each " in it as "&ditto&" *)
 PROCEDURE WriteString(s: Rope);
-  VAR i, n: LONGINT; c: CHAR;
 BEGIN
-  PicIO.WriteChar(22X); n := Ropes.Length(s);
-  FOR i := 0 TO n - 1 DO
-    c := Ropes.Fetch(s, i);
-    IF c = 22X THEN PicIO.WriteString('"&ditto&"') ELSE PicIO.WriteChar(c) END
-  END;
+  PicIO.WriteChar(22X);
+  PicIO.WriteRope(Ropes.ReplaceAll(s, '"', Ropes.FromString('"&ditto&"')));
   PicIO.WriteChar(22X)
 END WriteString;
 
@@ -168,16 +166,10 @@ END WriteNum;
 (* Whether name is one of groff's numbered greys, "grey0" to
    "grey100", which ConTeXt does not know *)
 PROCEDURE NumberedGrey(name: Rope): BOOLEAN;
-  VAR i, n: LONGINT; c: CHAR; r, g, b: INTEGER;
+  VAR r, g, b: INTEGER;
 BEGIN
-  n := Ropes.Length(name);
-  IF (n <= 4) OR (Ropes.CompareString(Ropes.Substring(name, 0, 4), "grey") # 0) THEN
-    RETURN FALSE
-  END;
-  FOR i := 4 TO n - 1 DO
-    c := Ropes.Fetch(name, i); IF (c < "0") OR (c > "9") THEN RETURN FALSE END
-  END;
-  RETURN PicColours.Find(name, r, g, b)
+  RETURN (Ropes.Length(name) > 4) & Ropes.HasPrefix(name, "grey")
+    & (Ropes.IndexSet(name, digits, FALSE, 4) < 0) & PicColours.Find(name, r, g, b)
 END NumberedGrey;
 
 (* " withcolor C" for the colour named name; nothing, which is black,
@@ -446,18 +438,19 @@ BEGIN
   Open(d, r, st)
 END Spline;
 
+(* A new line or carriage return as a space; a Ropes.Mapper. *)
+PROCEDURE LineToSpace(ch: CHAR): CHAR;
+BEGIN
+  IF (ch = 0AX) OR (ch = 0DX) THEN ch := " " END;
+  RETURN ch
+END LineToSpace;
+
 (* A "command"'s text, as a MetaPost comment on a line of its own
    (decision 45); a new line or carriage return in it is a space. *)
 PROCEDURE (d: Driver) Comment*(text: Rope);
-  VAR i, n: LONGINT; ch: CHAR;
 BEGIN
   PicIO.WriteString("% ");
-  n := Ropes.Length(text);
-  FOR i := 0 TO n - 1 DO
-    ch := Ropes.Fetch(text, i);
-    IF (ch = 0AX) OR (ch = 0DX) THEN ch := " " END;
-    PicIO.WriteChar(ch)
-  END;
+  PicIO.WriteRope(Ropes.Map(text, LineToSpace));
   PicIO.WriteLn
 END Comment;
 
@@ -516,4 +509,6 @@ BEGIN
   IF ~d.metafun THEN PicIO.WriteString("end"); PicIO.WriteLn END
 END Finish;
 
+BEGIN
+  Ropes.MakeCharSet("0", zero); Ropes.MakeCharSet("0123456789", digits)
 END PicMetaPost.

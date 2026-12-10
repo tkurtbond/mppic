@@ -51,10 +51,11 @@ PROCEDURE Sprintf*(VAR r: Ropes.Rope; fmt: Ropes.Rope; VAR args: ARRAY OF LONGRE
   END Copy;
 
 BEGIN
-  r := Ropes.FromString(""); result := Done; bad := 0X;
+  r := NIL; result := Done; bad := 0X;
   len := Ropes.Length(fmt); i := 0; start := 0; used := 0;
   WHILE (result = Done) & (i < len) DO
-    IF At(i) # "%" THEN INC(i)
+    IF At(i) # "%" THEN
+      i := Ropes.IndexChar(fmt, "%", i); IF i < 0 THEN i := len END
     ELSE
       Copy(start, i); start := i; INC(i);
       spec.left := FALSE; spec.plus := FALSE; spec.space := FALSE;

@@ -31,12 +31,6 @@ BEGIN
   Out.String(name); Out.Ln
 END Report;
 
-PROCEDURE WriteRope(r: Ropes.Rope);
-  VAR i: LONGINT;
-BEGIN
-  FOR i := 0 TO Ropes.Length(r) - 1 DO Out.Char(Ropes.Fetch(r, i)) END
-END WriteRope;
-
 (* The spec in s: "%", flags, width, ".precision", conversion. *)
 PROCEDURE Parse(s: ARRAY OF CHAR; VAR spec: PicFormat.Spec);
   VAR i: INTEGER;
@@ -76,7 +70,7 @@ BEGIN
       Strings.StrToLongReal(values[j], x);
       PicFormat.Format(r, x, spec);
       Out.String(formats[i]); Out.Char(" "); Out.String(values[j]);
-      Out.String(" ["); WriteRope(r); Out.Char("]"); Out.Ln
+      Out.String(" ["); Ropes.Write(r); Out.Char("]"); Out.Ln
     END
   END
 END Table;

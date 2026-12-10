@@ -314,7 +314,7 @@ END Add;
 PROCEDURE (r: Reader) Begin*(file: ARRAY OF CHAR; line: LONGINT;
   VAR t: ARRAY OF CHAR; start, len: LONGINT);
 BEGIN
-  r.text := Ropes.FromString(""); r.name := NewName(file);
+  r.text := NIL; r.name := NewName(file);
   IF len > 0 THEN r.first := line + 1 ELSE r.first := line END;
   r.next := r.first
 END Begin;

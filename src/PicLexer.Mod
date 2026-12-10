@@ -587,13 +587,15 @@ END ReadArgs;
    argument, or else, if keep, left as they are; a number above 32 is
    reported, and replaced by nothing. *)
 PROCEDURE Replace(body: Ropes.Rope; VAR args: Args; n: INTEGER; keep: BOOLEAN): Ropes.Rope;
-  VAR r, digits: Ropes.Rope; i, j, len, k: LONGINT; ch: CHAR;
+  VAR r, digits: Ropes.Rope; i, j, len, k: LONGINT;
     file: PicInput.Name;
 BEGIN
   r := NIL; len := Ropes.Length(body); i := 0;
   WHILE i < len DO
-    ch := Ropes.Fetch(body, i);
-    IF (ch = "$") & (i + 1 < len) & IsDigit(Ropes.Fetch(body, i + 1)) THEN
+    j := Ropes.IndexChar(body, "$", i); IF j < 0 THEN j := len END;
+    r := Ropes.Cat(r, Ropes.Substring(body, i, j - i)); i := j;
+    IF i = len THEN (* done *)
+    ELSIF (i + 1 < len) & IsDigit(Ropes.Fetch(body, i + 1)) THEN
       j := i + 1; k := 0;
       WHILE (j < len) & IsDigit(Ropes.Fetch(body, j)) DO
         IF k <= MaxArgs THEN k := k * 10 + ORD(Ropes.Fetch(body, j)) - ORD("0") END;
@@ -609,7 +611,7 @@ BEGIN
       END;
       i := j
     ELSE
-      r := Ropes.AppendChar(r, ch); INC(i)
+      r := Ropes.AppendChar(r, "$"); INC(i)
     END
   END;
   RETURN r
@@ -668,7 +670,7 @@ END D;
 PROCEDURE Init;
   VAR i: INTEGER;
 BEGIN
-  empty := Ropes.FromString(""); last := empty;
+  empty := NIL; last := empty;
   FOR i := 0 TO Kinds - 1 DO names[i] := "" END;
   names[EOF] := "end"; names[Newline] := "newline"; names[Number] := "number";
   names[Ordinal] := "ordinal"; names[String] := "string";

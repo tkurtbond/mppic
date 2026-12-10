@@ -15,6 +15,7 @@ IMPORT Out, Strings, Ropes, PicFormat, PicInput, PicLexer;
 VAR
   failures: INTEGER;
   name: PicInput.Name;
+  toAt, fromAt: Ropes.Mapping;  (* a new line to "@"; "@" to a new line *)
 
 PROCEDURE Report(ok: BOOLEAN; name: ARRAY OF CHAR);
 BEGIN
@@ -22,38 +23,30 @@ BEGIN
   Out.String(name); Out.Ln
 END Report;
 
-PROCEDURE WriteRope(r: Ropes.Rope);
-  VAR i: LONGINT;
+PROCEDURE InitMappings;
+  VAR lf: ARRAY 2 OF CHAR;
 BEGIN
-  FOR i := 0 TO Ropes.Length(r) - 1 DO Out.Char(Ropes.Fetch(r, i)) END
-END WriteRope;
+  lf[0] := 0AX; lf[1] := 0X;
+  IF ~Ropes.MakeMapping(lf, "@", toAt) OR ~Ropes.MakeMapping("@", lf, fromAt) THEN
+    Out.String("FAIL - the new line and @ mappings"); Out.Ln; INC(failures)
+  END
+END InitMappings;
 
 (* Adds r to s, a new line shown as "@". *)
 PROCEDURE Add(VAR s: Ropes.Rope; r: Ropes.Rope);
-  VAR i: LONGINT; ch: CHAR;
 BEGIN
-  FOR i := 0 TO Ropes.Length(r) - 1 DO
-    ch := Ropes.Fetch(r, i);
-    IF ch = 0AX THEN ch := "@" END;
-    s := Ropes.AppendChar(s, ch)
-  END
+  s := Ropes.Cat(s, Ropes.Translate(r, toAt))
 END Add;
 
 PROCEDURE Str(VAR r: Ropes.Rope; s: ARRAY OF CHAR);
 BEGIN
-  r := Ropes.Cat(r, Ropes.FromString(s))
+  r := Ropes.AppendString(r, s)
 END Str;
 
 (* The text s, "@" made a new line. *)
 PROCEDURE Text(s: ARRAY OF CHAR): Ropes.Rope;
-  VAR r: Ropes.Rope; i: INTEGER;
 BEGIN
-  r := Ropes.FromString(""); i := 0;
-  WHILE s[i] # 0X DO
-    IF s[i] = "@" THEN r := Ropes.AppendChar(r, 0AX) ELSE r := Ropes.AppendChar(r, s[i]) END;
-    INC(i)
-  END;
-  RETURN r
+  RETURN Ropes.Translate(Ropes.FromString(s), fromAt)
 END Text;
 
 PROCEDURE Show(VAR r: Ropes.Rope; VAR t: PicLexer.Token);
@@ -105,7 +98,7 @@ BEGIN
   Lex(text, r, line);
   s := "["; Strings.Append(label, s); Strings.Append("] ", s); Strings.Append(want, s);
   Report(Ropes.EqualString(r, want), s);
-  IF ~Ropes.EqualString(r, want) THEN Out.String("     got "); WriteRope(r); Out.Ln END
+  IF ~Ropes.EqualString(r, want) THEN Out.String("     got "); Ropes.Write(r); Out.Ln END
 END CaseRope;
 
 (* text gives the tokens want. *)
@@ -142,7 +135,7 @@ BEGIN
   PicLexer.Next(t); PicFormat.General(v, t.value, 17, FALSE);
   s := "["; Strings.Append(text, s); Strings.Append("] reads as ", s); Strings.Append(want, s);
   Report((t.kind = PicLexer.Number) & Ropes.EqualString(v, want), s);
-  IF ~Ropes.EqualString(v, want) THEN Out.String("     got "); WriteRope(v); Out.Ln END
+  IF ~Ropes.EqualString(v, want) THEN Out.String("     got "); Ropes.Write(v); Out.Ln END
 END Digits;
 
 PROCEDURE Sources;
@@ -162,7 +155,7 @@ BEGIN
 END Sources;
 
 BEGIN
-  failures := 0; name := PicInput.NewName("t");
+  failures := 0; name := PicInput.NewName("t"); InitMappings;
 
   (* numbers *)
   Case("1 2.5 .5 5. 1.e3", "number(1)=1 number(2.5)=2.5 number(.5)=0.5 number(5.)=5 number(1.e3)=1000");

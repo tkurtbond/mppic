@@ -70,7 +70,7 @@ VAR
   metafun: BOOLEAN;
   file: POINTER TO ARRAY OF CHAR;
   line: LONGINT;
-  out: Ropes.Rope;
+  out: Ropes.Builder;
 
   (* the state *)
   font, prevFont: Font;
@@ -81,18 +81,17 @@ VAR
 
 PROCEDURE Add(s: ARRAY OF CHAR);
 BEGIN
-  out := Ropes.Cat(out, Ropes.FromString(s))
+  Ropes.PutString(out, s)
 END Add;
 
 PROCEDURE AddChar(ch: CHAR);
 BEGIN
-  out := Ropes.AppendChar(out, ch)
+  Ropes.PutChar(out, ch)
 END AddChar;
 
 PROCEDURE AddInt(n: LONGINT);
 BEGIN
-  IF n >= 10 THEN AddInt(n DIV 10) END;
-  AddChar(CHR(ORD("0") + n MOD 10))
+  Ropes.PutInt(out, n)
 END AddInt;
 
 (* The size s, in thousandths of a point, in points: 12, 10.5. *)
@@ -221,12 +220,12 @@ END AtEnd;
 
 (* name := the characters up to the delimiter delim, which is passed. *)
 PROCEDURE Until(delim: CHAR; VAR name: Ropes.Rope);
-  VAR start: LONGINT;
+  VAR end: LONGINT;
 BEGIN
-  start := pos;
-  WHILE (pos < srcLen) & (Ropes.Fetch(src, pos) # delim) DO INC(pos) END;
-  name := Ropes.Substring(src, start, pos - start);
-  IF pos < srcLen THEN INC(pos) END
+  end := Ropes.IndexChar(src, delim, pos);
+  IF end < 0 THEN end := srcLen END;
+  name := Ropes.Substring(src, pos, end - pos);
+  pos := end; IF pos < srcLen THEN INC(pos) END
 END Until;
 
 (* r := the next two characters, or those there are. *)
@@ -477,7 +476,7 @@ PROCEDURE Translate*(s: Ropes.Rope; context: BOOLEAN; name: ARRAY OF CHAR; at: L
 BEGIN
   n := 0; WHILE name[n] # 0X DO INC(n) END;
   NEW(file, n + 1); COPY(name, file^); line := at;
-  src := s; srcLen := Ropes.Length(s); pos := 0; metafun := context; out := NIL;
+  src := s; srcLen := Ropes.Length(s); pos := 0; metafun := context; Ropes.StartBuilder(out);
   font.family := Document; font.style := Roman; prevFont := font;
   size := NormalSize; prevSize := NormalSize; changed := FALSE; inGroup := FALSE;
   WHILE ~AtEnd() DO
@@ -485,7 +484,7 @@ BEGIN
     IF ch = "\" THEN Escape ELSE PutChar(ch) END
   END;
   IF inGroup THEN AddChar("}") END;
-  result := out; src := NIL; out := NIL
+  result := Ropes.Built(out); src := NIL; Ropes.StartBuilder(out)
 END Translate;
 
 (* The table *)
