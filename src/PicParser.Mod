@@ -51,7 +51,7 @@ MODULE PicParser;
    the driver to write as a comment (decision 45); "plot" is text,
    sprintf of its format. *)
 
-IMPORT Ropes, PicIO, PicFile, PicInput, PicLexer, PicTables, PicExpr, PicEnv, PicMath,
+IMPORT Ropes, PicIO, PicFile, PicInput, PicLexer, RopeTables, PicExpr, PicEnv, PicMath,
   PicFormat, PicSprintf, PicObjects;
 
 CONST
@@ -92,7 +92,7 @@ TYPE
   END;
 
   Macro = POINTER TO MacroDesc;
-  MacroDesc = RECORD (PicTables.EntryDesc)
+  MacroDesc = RECORD (RopeTables.EntryDesc)
     body: Ropes.Rope  (* its text *)
   END;
 
@@ -126,7 +126,7 @@ VAR
   haveAhead: BOOLEAN;          (* whether ahead has been read *)
   quit-: BOOLEAN;              (* whether the picture is given up *)
   figname-: Ropes.Rope;        (* the picture's last "figname = NAME", or NIL *)
-  macros: PicTables.Table;     (* the macros defined, by name *)
+  macros: RopeTables.Table;     (* the macros defined, by name *)
   unknown: BOOLEAN;            (* whether a value in this picture is not known *)
   unsafe*: BOOLEAN;            (* whether "sh" runs its command: -U *)
   blocks: Open;                (* the "[ ]" blocks open, innermost first *)
@@ -238,12 +238,12 @@ END IsName;
    with its arguments if a "(" follows its name, is pushed as input
    (no new line is added, unlike a body), and read in its place. *)
 PROCEDURE Lex(VAR t: PicLexer.Token);
-  VAR e: PicTables.Entry; text: Ropes.Rope; args: PicLexer.Args; n: INTEGER;
+  VAR e: RopeTables.Entry; text: Ropes.Rope; args: PicLexer.Args; n: INTEGER;
 BEGIN
   PicLexer.Next(t);
   LOOP
     IF ~IsName(t.kind) THEN EXIT END;
-    e := PicTables.Find(macros, t.text);
+    e := RopeTables.Find(macros, t.text);
     IF e = NIL THEN EXIT END;
     text := e(Macro).body;
     IF PicLexer.ArgsFollow() THEN
@@ -1337,7 +1337,7 @@ BEGIN
     IF tok.kind = PicLexer.Bad THEN Stop
     ELSE
       IF ~quit THEN
-        NEW(m); m.body := tok.text; PicTables.Put(macros, name, m)
+        NEW(m); m.body := tok.text; RopeTables.Put(macros, name, m)
       END;
       ExpectBody
     END
@@ -1348,7 +1348,7 @@ END Define;
 PROCEDURE Undef;
 BEGIN
   IF MacroName() THEN
-    IF PicTables.Delete(macros, tok.text) THEN END;
+    IF RopeTables.Delete(macros, tok.text) THEN END;
     Advance
   END
 END Undef;
@@ -1445,7 +1445,7 @@ END Ended;
    text), until a line whose first field is the "until" word, which is
    passed. *)
 PROCEDURE Copy;
-  VAR name, body, until: Ropes.Rope; file: BOOLEAN; e: PicTables.Entry; th: Thru;
+  VAR name, body, until: Ropes.Rope; file: BOOLEAN; e: RopeTables.Entry; th: Thru;
     t: PicIO.Text; len: LONGINT; fileName: PicInput.Name;
 BEGIN
   Advance;
@@ -1458,7 +1458,7 @@ BEGIN
   ASSERT(~haveAhead, peekedBody);
   PicLexer.ReadThru(tok, macros);
   IF tok.kind = PicLexer.Body THEN body := tok.text
-  ELSIF IsName(tok.kind) THEN e := PicTables.Find(macros, tok.text); body := e(Macro).body
+  ELSIF IsName(tok.kind) THEN e := RopeTables.Find(macros, tok.text); body := e(Macro).body
   ELSE SyntaxError; RETURN
   END;
   Advance; until := NIL;
@@ -1764,6 +1764,6 @@ BEGIN
 END Parse;
 
 BEGIN
-  macros := PicTables.New(NIL); quit := FALSE; haveAhead := FALSE; figname := NIL;
+  macros := RopeTables.New(NIL); quit := FALSE; haveAhead := FALSE; figname := NIL;
   unknown := FALSE; unsafe := FALSE; blocks := NIL; empty := NIL
 END PicParser.

@@ -55,7 +55,7 @@ MODULE PicObjects;
    it ("B.A", FindIn), and its objects are not counted by "last" and
    "nth" after it ends. *)
 
-IMPORT Ropes, PicTables, PicEnv, PicMath, PicInput;
+IMPORT Ropes, RopeTables, PicEnv, PicMath, PicInput;
 
 CONST
   (* the kinds of object *)
@@ -153,7 +153,7 @@ TYPE
      block itself), and the labels set in it. *)
   BlockObject* = POINTER TO BlockDesc;
   BlockDesc* = RECORD (ClosedDesc)
-    labels*: PicTables.Table;
+    labels*: RopeTables.Table;
     first: Object
   END;
 
@@ -224,7 +224,7 @@ TYPE
   (* A label: the object it names, or, if obj is NIL, the position p;
      known is whether that is known. *)
   Label* = POINTER TO LabelDesc;
-  LabelDesc* = RECORD (PicTables.EntryDesc)
+  LabelDesc* = RECORD (RopeTables.EntryDesc)
     obj*: Object;
     p*: Point;          (* the position, if obj is NIL *)
     known*: BOOLEAN
@@ -233,7 +233,7 @@ TYPE
   (* What a "[ ]" block saves while it is read: the labels' scope
      around it, and the last object before it. *)
   Scope* = RECORD
-    labels: PicTables.Table;
+    labels: RopeTables.Table;
     last: Object
   END;
 
@@ -259,8 +259,8 @@ VAR
   boxWid, boxHt, circleRad, ellipseWid, ellipseHt: LONGREAL;
   lineVec, moveVec: Point;  (* from start to end *)
 
-  globalLabels: PicTables.Table;  (* the labels outside any block *)
-  labels: PicTables.Table;        (* the innermost block's *)
+  globalLabels: RopeTables.Table;  (* the labels outside any block *)
+  labels: RopeTables.Table;        (* the innermost block's *)
 
 (* Here and the direction are not known: after something not followed
    yet. *)
@@ -703,18 +703,18 @@ END Origin;
    copies, and the labels outside blocks, are kept, those that named
    objects now naming their places. *)
 PROCEDURE Start*;
-  VAR e: PicTables.Entry;
+  VAR e: RopeTables.Entry;
 BEGIN
   here.x := 0; here.y := 0; dir := Right; lost := FALSE; first := NIL; last := NIL;
   commands := NIL; lastCommand := NIL;
-  IF globalLabels = NIL THEN globalLabels := PicTables.New(NIL) END;
+  IF globalLabels = NIL THEN globalLabels := RopeTables.New(NIL) END;
   labels := globalLabels;
-  e := PicTables.First(labels);
+  e := RopeTables.First(labels);
   WHILE e # NIL DO
     WITH e: Label DO
       IF e.obj # NIL THEN Origin(e.obj, e.p); e.known := ~e.obj.unknown; e.obj := NIL END
     END;
-    e := PicTables.Next(e)
+    e := RopeTables.Next(e)
   END
 END Start;
 
@@ -838,25 +838,25 @@ PROCEDURE SetLabel*(name: Ropes.Rope; obj: Object; p: Point; known: BOOLEAN);
 BEGIN
   NEW(l); l.obj := obj; l.p := p; l.known := known;
   IF obj # NIL THEN l.known := ~obj.unknown END;
-  PicTables.Put(labels, name, l)
+  RopeTables.Put(labels, name, l)
 END SetLabel;
 
 (* The label name, in the innermost block or around it, or NIL. *)
 PROCEDURE FindLabel*(name: Ropes.Rope): Label;
-  VAR e: PicTables.Entry;
+  VAR e: RopeTables.Entry;
 BEGIN
-  e := PicTables.Lookup(labels, name);
+  e := RopeTables.Lookup(labels, name);
   IF e = NIL THEN RETURN NIL ELSE RETURN e(Label) END
 END FindLabel;
 
 (* The label name in the block o itself, not around it; NIL if there is
    none or o is not a block. *)
 PROCEDURE FindIn*(o: Object; name: Ropes.Rope): Label;
-  VAR e: PicTables.Entry;
+  VAR e: RopeTables.Entry;
 BEGIN
   e := NIL;
   IF o # NIL THEN
-    WITH o: BlockObject DO e := PicTables.Find(o.labels, name) ELSE END
+    WITH o: BlockObject DO e := RopeTables.Find(o.labels, name) ELSE END
   END;
   IF e = NIL THEN RETURN NIL ELSE RETURN e(Label) END
 END FindIn;
@@ -865,7 +865,7 @@ END FindIn;
    the direction there is. *)
 PROCEDURE OpenBlock*(VAR sc: Scope);
 BEGIN
-  sc.labels := labels; sc.last := last; labels := PicTables.New(labels);
+  sc.labels := labels; sc.last := last; labels := RopeTables.New(labels);
   here.x := 0; here.y := 0; lost := FALSE
 END OpenBlock;
 
@@ -898,15 +898,15 @@ END Shift;
 
 (* Moves the positions the labels in t name by d; they are not known if
    known is FALSE. *)
-PROCEDURE ShiftLabels(t: PicTables.Table; d: Point; known: BOOLEAN);
-  VAR e: PicTables.Entry;
+PROCEDURE ShiftLabels(t: RopeTables.Table; d: Point; known: BOOLEAN);
+  VAR e: RopeTables.Entry;
 BEGIN
-  e := PicTables.First(t);
+  e := RopeTables.First(t);
   WHILE e # NIL DO
     WITH e: Label DO
       IF e.obj = NIL THEN Shift(e.p, d); IF ~known THEN e.known := FALSE END END
     END;
-    e := PicTables.Next(e)
+    e := RopeTables.Next(e)
   END
 END ShiftLabels;
 

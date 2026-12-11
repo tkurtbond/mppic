@@ -14,7 +14,7 @@ MODULE PicExpr;
    only what gpic reports as an error is one here. Each procedure that
    can fail returns Ok or the error's code, whose words Message gives. *)
 
-IMPORT Ropes, PicTables, PicMath;
+IMPORT Ropes, RopeTables, PicMath;
 
 CONST
   (* what the procedures below return *)
@@ -29,38 +29,38 @@ CONST
 
 TYPE
   Variable* = POINTER TO VariableDesc;
-  VariableDesc* = RECORD (PicTables.EntryDesc)
+  VariableDesc* = RECORD (RopeTables.EntryDesc)
     value*: LONGREAL
   END;
 
 VAR
-  global-: PicTables.Table;  (* the outermost scope *)
-  scope-: PicTables.Table;   (* the innermost *)
+  global-: RopeTables.Table;  (* the outermost scope *)
+  scope-: RopeTables.Table;   (* the innermost *)
 
 (* Variables *)
 
 (* The variable name, from the innermost scope out, or NIL. *)
 PROCEDURE Find*(name: Ropes.Rope): Variable;
-  VAR e: PicTables.Entry;
+  VAR e: RopeTables.Entry;
 BEGIN
-  e := PicTables.Lookup(scope, name);
+  e := RopeTables.Lookup(scope, name);
   IF e = NIL THEN RETURN NIL END;
   RETURN e(Variable)
 END Find;
 
 (* name = value: in the innermost scope. *)
 PROCEDURE Set*(name: Ropes.Rope; value: LONGREAL);
-  VAR e: PicTables.Entry; v: Variable;
+  VAR e: RopeTables.Entry; v: Variable;
 BEGIN
-  e := PicTables.Find(scope, name);
-  IF e = NIL THEN NEW(v); PicTables.Put(scope, name, v) ELSE v := e(Variable) END;
+  e := RopeTables.Find(scope, name);
+  IF e = NIL THEN NEW(v); RopeTables.Put(scope, name, v) ELSE v := e(Variable) END;
   v.value := value
 END Set;
 
 (* Opens a scope, for a block. *)
 PROCEDURE Open*;
 BEGIN
-  scope := PicTables.New(scope)
+  scope := RopeTables.New(scope)
 END Open;
 
 (* Closes the innermost scope, which Open opened. *)
@@ -161,5 +161,5 @@ BEGIN
 END Message;
 
 BEGIN
-  global := PicTables.New(NIL); scope := global
+  global := RopeTables.New(NIL); scope := global
 END PicExpr.

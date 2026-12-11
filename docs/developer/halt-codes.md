@@ -26,7 +26,7 @@ under `~/Repos/Oberon`.
 | polibfyaml | 61–65 (`Fyaml.Assert...`) | `ASSERT` |
 | pofltk | 70–78 (its PLAN.md, "Halt codes") | `ASSERT` |
 | polibtls | 90–99 | `ASSERT` |
-| Ropes | 1, for misuse: an index out of range, a length that overflows (checked 2026-11-26) | `HALT`, exit status, no message |
+| Ropes | 1, for misuse: an index out of range, a length that overflows (checked 2026-11-26); and `RopeTables`, given an entry already in a table (2026-12-11) | `HALT`, exit status, no message; `ASSERT` for `RopeTables` |
 | ArgParser | none (2 for a bad command line, through `Platform.Exit`) | |
 | **mppic** | from 100 (below) | `HALT` and `ASSERT` |
 
@@ -47,7 +47,7 @@ List each code here when it is assigned: the code, `HALT` or
 | Code | Kind | Module | Meaning |
 |---|---|---|---|
 | 100 | `ASSERT` | `PicIO` | `WriteInt` was given a negative number |
-| 101 | `ASSERT` | `PicTables` | `Put` was given an entry that is in a table |
+| 101 | | | retired: `PicTables`' `Put` given an entry in a table. `PicTables` became Ropes' `RopeTables` (2026-12-11), which asserts with Ropes' code, 1 |
 | 102 | `ASSERT` | `PicFormat` | `Fixed`, `Scientific` or `General` was given a negative precision |
 | 103 | `ASSERT` | `PicParser` | a body was to be read when the token after the current one had already been read (peeked) |
 | 104 | `ASSERT` | `PicExpr` | `Close` was called with no scope open but the outermost |

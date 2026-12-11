@@ -31,7 +31,7 @@ MODULE PicLexer;
    of Next. A macro's arguments are read as text by ReadArgs, and put
    in its body by Substitute. *)
 
-IMPORT Strings, Ropes, PicIO, PicInput, PicTables, PicMath;
+IMPORT Strings, Ropes, PicIO, PicInput, RopeTables, PicMath;
 
 CONST
   (* token kinds *)
@@ -116,7 +116,7 @@ TYPE
   END;
 
   Keyword = POINTER TO KeywordDesc;
-  KeywordDesc = RECORD (PicTables.EntryDesc)
+  KeywordDesc = RECORD (RopeTables.EntryDesc)
     kind: INTEGER
   END;
 
@@ -126,7 +126,7 @@ TYPE
   END;
 
 VAR
-  keywords: PicTables.Table;
+  keywords: RopeTables.Table;
   names: ARRAY Kinds OF ARRAY 20 OF CHAR;
   dotWords: ARRAY 32 OF DotWord;
   nDotWords: INTEGER;
@@ -298,14 +298,14 @@ BEGIN
 END ScanNumber;
 
 PROCEDURE ScanName(VAR t: Token; start: LONGINT);
-  VAR i: LONGINT; e: PicTables.Entry; first: CHAR;
+  VAR i: LONGINT; e: RopeTables.Entry; first: CHAR;
 BEGIN
   first := PicInput.Peek(0);
   i := 1;
   WHILE IsNameChar(PicInput.Peek(i)) DO INC(i) END;
   Skip(i);
   Finish(t, Variable, start);
-  e := PicTables.Find(keywords, t.src);
+  e := RopeTables.Find(keywords, t.src);
   IF e # NIL THEN
     t.kind := e(Keyword).kind;
     IF (t.kind >= North) & (t.kind <= Center) & ~Followed(0, "of")
@@ -514,7 +514,7 @@ END ReadBody;
 
 (* Reads what follows "thru" into t: a name in macros, as a token, or
    else a body (ReadBody). *)
-PROCEDURE ReadThru*(VAR t: Token; macros: PicTables.Table);
+PROCEDURE ReadThru*(VAR t: Token; macros: RopeTables.Table);
   VAR k, n: LONGINT; name: Ropes.Rope;
 BEGIN
   k := 0;
@@ -522,7 +522,7 @@ BEGIN
   IF IsLetter(PicInput.Peek(k)) THEN
     n := k; WHILE IsNameChar(PicInput.Peek(n)) DO INC(n) END;
     name := PicInput.Text(PicInput.Pos() + k, n - k);
-    IF PicTables.Find(macros, name) # NIL THEN Next(t); RETURN END
+    IF RopeTables.Find(macros, name) # NIL THEN Next(t); RETURN END
   END;
   ReadBody(t)
 END ReadThru;
@@ -656,7 +656,7 @@ PROCEDURE K(word: ARRAY OF CHAR; kind: INTEGER);
   VAR k: Keyword;
 BEGIN
   NEW(k); k.kind := kind;
-  PicTables.Put(keywords, Ropes.FromString(word), k);
+  RopeTables.Put(keywords, Ropes.FromString(word), k);
   IF names[kind] = "" THEN COPY(word, names[kind]) END
 END K;
 
@@ -693,7 +693,7 @@ BEGIN
   names[RBracket] := "]"; names[LBrace] := "{"; names[RBrace] := "}";
   names[Backquote] := "`"; names[Th] := "'th";
 
-  keywords := PicTables.New(NIL);
+  keywords := RopeTables.New(NIL);
   K("box", Box); K("circle", Circle); K("ellipse", Ellipse);
   K("polygon", Polygon); K("arc", Arc); K("line", Line); K("arrow", Arrow);
   K("spline", Spline); K("move", Move); K("plot", Plot);

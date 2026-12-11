@@ -1275,3 +1275,12 @@ assigned.
   mpost`: 28 of 28 cases and 50 of 52 corpus pictures match groff (2
   differ on purpose each, 0 pending, 0 failed), and 17 of 17
   MetaPost files ran without error.
+- 2026-12-11: `PicTables` moved into Ropes as `RopeTables` (Ropes'
+  PLAN.md, Enhancement E3), in the Ropes poc library from Ropes commit
+  74ab104, installed for both models. The modules that used
+  `PicTables` use `RopeTables`, whose `New`, `Find`, `Lookup`, `Put`,
+  `Delete`, `First` and `Next` are `PicTables`' own; it grows through
+  prime bucket counts, not powers of two. `src/PicTables.Mod` and
+  `test/PicTablesTest` went: Ropes' `RopeTablesTest` checks it
+  against a naive oracle. Halt code 101 is retired. `make test` passed
+  under both models, with 134 of 134 case tests.
