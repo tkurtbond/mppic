@@ -85,10 +85,9 @@ TYPE
 
   (* A relative path: the corner c (RCorner), or the nth vertex or
      side's middle (RVertex, RMid) *)
-  Names = POINTER TO ARRAY OF Ropes.Rope;
   Relative = RECORD
     how, c: INTEGER; n: LONGREAL;
-    names: Names; nn: INTEGER;  (* RLabel: names[0 .. nn-1] *)
+    names: Ropes.PieceList;     (* RLabel: the labels, in order *)
     bare: BOOLEAN               (* RLabel: whether no corner follows *)
   END;
 
@@ -978,29 +977,18 @@ BEGIN
   END
 END PositionRest;
 
-(* Adds name to r's names. *)
-PROCEDURE AddName(VAR r: Relative; name: Ropes.Rope);
-  VAR t: Names; i: INTEGER;
-BEGIN
-  IF r.names = NIL THEN NEW(r.names, 4)
-  ELSIF r.nn = LEN(r.names^) THEN
-    NEW(t, 2 * r.nn); FOR i := 0 TO r.nn - 1 DO t[i] := r.names[i] END; r.names := t
-  END;
-  r.names[r.nn] := name; INC(r.nn)
-END AddName;
-
 (* ". LABEL [. LABEL ...] [corner]", or a corner, into r. In a block's
    place, ".v" and ".mid" are a syntax error: before them in a pair
    (inPair), after their expr otherwise, as gpic. *)
 PROCEDURE RelativePath(VAR r: Relative; inPair: BOOLEAN);
   VAR v: Value;
 BEGIN
-  r.how := RCorner; r.c := PicLexer.C; r.n := 0; r.names := NIL; r.nn := 0; r.bare := TRUE;
+  r.how := RCorner; r.c := PicLexer.C; r.n := 0; Ropes.ClearList(r.names); r.bare := TRUE;
   IF tok.kind = PicLexer.Dot THEN
     r.how := RLabel;
     REPEAT
       Advance;
-      IF tok.kind = PicLexer.Label THEN AddName(r, tok.text); Advance ELSE SyntaxError END
+      IF tok.kind = PicLexer.Label THEN Ropes.AppendPiece(r.names, tok.text); Advance ELSE SyntaxError END
     UNTIL tok.kind # PicLexer.Dot;
     IF tok.kind = PicLexer.Corner THEN r.c := tok.sub; r.bare := FALSE; Advance
     ELSIF (tok.kind = PicLexer.DotVertex) OR (tok.kind = PicLexer.DotMid) THEN
@@ -1153,13 +1141,13 @@ END Attributes;
    a place" names the first name not found. *)
 PROCEDURE Resolve(o: PicObjects.Object; VAR r: Relative; VAR p: PicObjects.Point;
   VAR ok: BOOLEAN);
-  VAR v: Value; l: PicObjects.Label; i: INTEGER;
+  VAR v: Value; l: PicObjects.Label; i: LONGINT;
 BEGIN
   v.obj := o; v.x := 0; v.y := 0; ok := TRUE; i := 0;
-  WHILE ok & (i < r.nn) DO
-    l := PicObjects.FindIn(v.obj, r.names[i]);
+  WHILE ok & (i < r.names.n) DO
+    l := PicObjects.FindIn(v.obj, r.names.items[i]);
     IF l = NIL THEN
-      SemanticRope(Quoted("object does not contain a place ", r.names[i]));
+      SemanticRope(Quoted("object does not contain a place ", r.names.items[i]));
       unknown := TRUE; ok := FALSE
     ELSIF l.obj # NIL THEN ObjectValue(l.obj, v)
     ELSE v.obj := NIL; v.x := l.p.x; v.y := l.p.y; IF ~l.known THEN unknown := TRUE END
@@ -1172,11 +1160,11 @@ END Resolve;
 
 (* Whether r and r2 are the same bare path. *)
 PROCEDURE SamePath(VAR r, r2: Relative): BOOLEAN;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
-  IF ~r.bare OR ~r2.bare OR (r.nn # r2.nn) THEN RETURN FALSE END;
-  FOR i := 0 TO r.nn - 1 DO
-    IF ~Ropes.Equal(r.names[i], r2.names[i]) THEN RETURN FALSE END
+  IF ~r.bare OR ~r2.bare OR (r.names.n # r2.names.n) THEN RETURN FALSE END;
+  FOR i := 0 TO r.names.n - 1 DO
+    IF ~Ropes.Equal(r.names.items[i], r2.names.items[i]) THEN RETURN FALSE END
   END;
   RETURN TRUE
 END SamePath;
